@@ -410,5 +410,19 @@
   "{0} — your binding “{1}”; click to rebind": "{0} — your binding “{1}”; click to rebind",
   "“{0}” works again.": "“{0}” works again.",
   "✓ Free.": "✓ Free.",
-  "✓ Tested — ran “{0}”.": "✓ Tested — ran “{0}”."
+  "✓ Tested — ran “{0}”.": "✓ Tested — ran “{0}”.",
+  "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.": "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.",
+  "Built-in action — can be disabled or replaced by a new shortcut": "Built-in action — can be disabled or replaced by a new shortcut",
+  "Could not read the desktop shortcuts": "Could not read the desktop shortcuts",
+  "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.": "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.",
+  "desktop default": "desktop default",
+  "{0} — desktop default “{1}”; click to rebind": "{0} — desktop default “{1}”; click to rebind",
+  "Two-step shortcuts work on Hyprland only": "Two-step shortcuts work on Hyprland only",
+  "Lua function": "Lua function",
+  "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.": "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.",
+  "KDE cannot bind the keys of “{0}”": "KDE cannot bind the keys of “{0}”",
+  "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher": "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher",
+  "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher": "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher",
+  "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session": "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session",
+  "KDE did not take the keys for {0}": "KDE did not take the keys for {0}"
 }

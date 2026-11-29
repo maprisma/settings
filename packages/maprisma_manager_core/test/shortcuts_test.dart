@@ -116,6 +116,109 @@ bind
       expect(categorizeShortcut({'entry_type': 'omarchy', 'description': 'Clipboard history', 'action_value': 'cliphist'}), 'clipboard');
       expect(categorizeShortcut({'entry_type': 'omarchy', 'description': 'Omarchy menu', 'action_value': 'omarchy-menu'}), 'system');
     });
+
+    test('keeps live Lua binds without a description', () {
+      const sample = '''
+bind
+\tflags: release
+\tmodmask: 64
+\tsubmap:
+\tkey: SUPER_L
+\tkeycode: 0
+\tdescription:
+\tdispatcher: HL.Dispatcher(global)
+\targ: 14
+
+bind
+\tflags:
+\tmodmask: 65
+\tsubmap:
+\tkey: 1
+\tkeycode: 0
+\tdescription:
+\tdispatcher: function: 0x55
+\targ: 31
+''';
+      final parsed = parseLiveHyprBinds(sample);
+      expect(parsed, hasLength(2));
+      expect(parsed[0]['flags'], 'release');
+      expect(liveDispatcherLabel('HL.Dispatcher(global)', '14'), 'Global');
+      expect(liveDispatcherLabel('function: 0x55', '31'), 'Lua function');
+    });
+
+    test('parses plain hl.bind with the description in the options table', () {
+      const lua = '''
+-- Close all windows
+hl.bind("CTRL + ALT + Delete", function()
+    hl.dispatch(hl.dsp.window.close())
+end)
+hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("claude"), { description = "Claude Code" })
+hl.bind("SUPER + TAB", hl.dsp.focus({ workspace = "m+1" }))
+o.bind("SUPER + B", "Browser", { omarchy = "browser" })
+''';
+      final (binds, _) = parseLuaBindings(lua, 'hypr-user.lua');
+      final byKey = {for (final b in binds) shortcutComboLabel(b['combo'] as Map<String, dynamic>): b};
+      expect(byKey['Super + Ctrl + Alt + Delete'] ?? byKey['Ctrl + Alt + Delete'], isNotNull);
+      expect((byKey['Ctrl + Alt + Delete'])!['description'], 'Close all windows');
+      expect(byKey['Super + Shift + A']!['description'], 'Claude Code');
+      expect(byKey['Super + Shift + A']!['action_value'], 'claude');
+      expect(byKey['Super + Tab']!['description'], 'Go to next workspace');
+      expect(byKey['Super + B']!['description'], 'Browser');
+    });
+
+    test('parses helper binds with vars, loops and pairs tables', () {
+      final vars = parseLuaVars('''
+return {
+    terminal   = "foot",
+    kbTerminal = "SUPER + T",
+    kbGoToWs   = "SUPER",
+    kbOff      = {},
+    kbClose    = { "SUPER + W", "SUPER + Q" },
+}
+''');
+      expect(vars['kbClose'], ['SUPER + W', 'SUPER + Q']);
+      expect(vars['kbOff'], isEmpty);
+      const lua = '''
+local function create_bind(keybinds, action, flags)
+    for _, key in ipairs(flatten_keybinds(keybinds)) do
+        hl.bind(key, action, flags)
+    end
+end
+create_bind(vars.kbTerminal, hl.dsp.exec_cmd(vars.terminal))
+create_bind(vars.kbOff, hl.dsp.window.close())
+create_bind(vars.kbCloseWindow, hl.dsp.window.close())
+create_bind({ vars.kbClose, "XF86AudioMute" }, hl.dsp.window.close())
+for i = 1, 10 do
+    local key = i % 10
+    create_bind(extend_keybind(vars.kbGoToWs, key), fn.wsaction("focus", "", i))
+end
+for _, dir in ipairs({ "left", "right" }) do
+    create_bind("SUPER + " .. dir, hl.dsp.focus({ direction = dir }))
+end
+local dirs = { left = "l", up = "u" }
+for dir, short in pairs(dirs) do
+    hl.bind("SUPER + CTRL + " .. dir, hl.dsp.window.move({ monitor = short }))
+end
+create_bind(
+    "XF86AudioRaiseVolume",
+    hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ " .. (vars.max / 100) .. "%+")
+)
+''';
+      final binds = parseHelperLuaBindings(lua, 'hyprland/keybinds.lua', vars);
+      final byKey = {for (final b in binds) shortcutComboLabel(b['combo'] as Map<String, dynamic>): b};
+      expect(byKey['Super + T']!['description'], 'Terminal');
+      expect(byKey['Super + T']!['action_kind'], 'command');
+      expect(byKey['Super + T']!['action_value'], 'foot');
+      expect(byKey['Super + W'], isNotNull);
+      expect(byKey['Super + Q'], isNotNull);
+      expect(byKey['Super + 1']!['description'], 'Switch to workspace 1');
+      expect(byKey['Super + 0']!['description'], 'Switch to workspace 10');
+      expect(byKey['Super + Left']!['description'], 'Focus on left window');
+      expect(byKey['Super + Ctrl + Up']!['description'], 'Move window to monitor up');
+      expect(byKey['Vol+']!['description'], 'Volume up');
+      // `kbOff = {}` and an unknown variable bind nothing; `hl.bind(key, …)` in the helper is skipped.
+      expect(binds.length, 1 + 3 + 10 + 2 + 2 + 1);
+    });
   });
 
   group('ShortcutsService', () {

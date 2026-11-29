@@ -410,5 +410,19 @@
   "{0} — your binding “{1}”; click to rebind": "{0} — seu atalho “{1}”; clique para reatribuir",
   "“{0}” works again.": "“{0}” voltou a funcionar.",
   "✓ Free.": "✓ Livre.",
-  "✓ Tested — ran “{0}”.": "✓ Testado — “{0}” executado."
+  "✓ Tested — ran “{0}”.": "✓ Testado — “{0}” executado.",
+  "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.": "Atalhos que definiu no Maprisma Settings ou na sua própria configuração do ambiente de trabalho.",
+  "Built-in action — can be disabled or replaced by a new shortcut": "Ação integrada — pode ser desativada ou substituída por um novo atalho",
+  "Could not read the desktop shortcuts": "Não foi possível ler os atalhos do ambiente de trabalho",
+  "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.": "Predefinição do ambiente de trabalho «{0}». Atribuir desativa-a enquanto este atalho existir; remover repõe-na.",
+  "desktop default": "predefinição do ambiente",
+  "{0} — desktop default “{1}”; click to rebind": "{0} — predefinição do ambiente «{1}»; clique para reatribuir",
+  "Two-step shortcuts work on Hyprland only": "Os atalhos de dois passos só funcionam no Hyprland",
+  "Lua function": "Função Lua",
+  "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.": "Também pode alterar {0} aqui: o Maprisma Settings guarda-os nas definições do próprio ambiente, por isso {1} também os mostra.",
+  "KDE cannot bind the keys of “{0}”": "O KDE não consegue atribuir as teclas de «{0}»",
+  "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher": "Este atalho pertence ao Maprisma Launcher: altere-o no Maprisma Launcher",
+  "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher": "{0}: um atalho do Maprisma Launcher, altere-o no Maprisma Launcher",
+  "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session": "O serviço de atalhos do KDE (kglobalaccel) não está a correr: os atalhos podem ser alterados numa sessão Plasma",
+  "KDE did not take the keys for {0}": "O KDE não aceitou as teclas para {0}"
 }

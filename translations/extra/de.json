@@ -410,5 +410,19 @@
   "{0} — your binding “{1}”; click to rebind": "{0} — Ihr Tastenkürzel „{1}“; zum Neubelegen klicken",
   "“{0}” works again.": "„{0}“ funktioniert wieder.",
   "✓ Free.": "✓ Frei.",
-  "✓ Tested — ran “{0}”.": "✓ Getestet — „{0}“ ausgeführt."
+  "✓ Tested — ran “{0}”.": "✓ Getestet — „{0}“ ausgeführt.",
+  "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.": "Tastenkürzel, die Sie in Maprisma Settings oder in Ihrer eigenen Desktop-Konfiguration festgelegt haben.",
+  "Built-in action — can be disabled or replaced by a new shortcut": "Eingebaute Aktion — kann deaktiviert oder durch ein neues Tastenkürzel ersetzt werden",
+  "Could not read the desktop shortcuts": "Die Tastenkürzel des Desktops konnten nicht gelesen werden",
+  "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.": "Desktop-Standard „{0}“. Zuweisen schaltet ihn aus, solange dieses Tastenkürzel besteht; Entfernen bringt ihn zurück.",
+  "desktop default": "Desktop-Standard",
+  "{0} — desktop default “{1}”; click to rebind": "{0} — Desktop-Standard „{1}“; zum Neubelegen klicken",
+  "Two-step shortcuts work on Hyprland only": "Zweistufige Tastenkürzel funktionieren nur unter Hyprland",
+  "Lua function": "Lua-Funktion",
+  "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.": "Sie können {0} auch hier ändern: Maprisma Settings speichert sie in den eigenen Einstellungen des Desktops, daher zeigt {1} sie ebenfalls.",
+  "KDE cannot bind the keys of “{0}”": "KDE kann die Tasten von „{0}“ nicht belegen",
+  "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher": "Dieses Tastenkürzel gehört zu Maprisma Launcher: Ändern Sie es in Maprisma Launcher",
+  "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher": "{0}: ein Tastenkürzel von Maprisma Launcher, ändern Sie es in Maprisma Launcher",
+  "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session": "Der Tastenkürzel-Dienst von KDE (kglobalaccel) läuft nicht: Tastenkürzel lassen sich in einer Plasma-Sitzung ändern",
+  "KDE did not take the keys for {0}": "KDE hat die Tasten für {0} nicht übernommen"
 }

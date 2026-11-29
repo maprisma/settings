@@ -7,6 +7,7 @@ import 'package:maprisma_manager_core/maprisma_manager_core.dart'
     show
         editableShortcutCategories,
         isMouseShortcut,
+        isOriginalOrigin,
         modLabels,
         modOrder,
         shortcutCategories,
@@ -27,7 +28,6 @@ import 'package:maprisma_ui/settings.dart';
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
 import 'desktop_page.dart';
-import 'input_page.dart' show ShortcutsSection;
 import 'theme.dart';
 
 /// Metadata for each shortcut subcategory group card.
@@ -36,7 +36,7 @@ typedef _CatMeta = ({String title, String description, IconData icon});
 _CatMeta _categoryMeta(String cat) => switch (cat) {
   'custom' => (
     title: tr('Custom & User'),
-    description: tr('Shortcuts you defined in Maprisma Settings or personal Hyprland config.'),
+    description: tr('Shortcuts you defined in Maprisma Settings or in your own desktop configuration.'),
     icon: Icons.star_outline,
   ),
   'apps' => (
@@ -152,14 +152,18 @@ class ShortcutsPage extends StatelessWidget {
     title: tr('Shortcuts'),
     what: tr('keyboard shortcuts'),
     own: (_) => _ShortcutsBody(core: core, searchFocus: searchFocus),
-    alsoNative: (_) => [ShortcutsSection(core: core)],
+    // KDE / COSMIC: the desktop's settings app stays one click away, the list works here too.
+    ownWithNative: (_, card) => _ShortcutsBody(core: core, searchFocus: searchFocus, nativeCard: card),
   );
 }
 
 class _ShortcutsBody extends StatefulWidget {
-  const _ShortcutsBody({required this.core, this.searchFocus});
+  const _ShortcutsBody({required this.core, this.searchFocus, this.nativeCard});
   final CoreCall core;
   final FocusNode? searchFocus;
+
+  /// "This is set in System Settings" with its button, shown above the list on KDE / COSMIC.
+  final Widget? nativeCard;
   @override
   State<_ShortcutsBody> createState() => _ShortcutsBodyState();
 }
@@ -304,6 +308,8 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
         item: item,
         initialSize: _savedDialogSize,
         onSizeChanged: _saveDialogSize,
+        // Two-step chords are Hyprland submaps; KDE and COSMIC bind single chords.
+        allowTwoStep: '${_data?['backend'] ?? 'hyprland'}' == 'hyprland',
       ),
     );
     if (res == null || !mounted) return;
@@ -412,6 +418,17 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
         else if (_error != null)
           Text(_error!, style: TextStyle(color: scheme.error))
         else ...[
+          ?widget.nativeCard,
+          if ('${_data?['readError'] ?? ''}'.isNotEmpty)
+            SettingsSection(
+              children: [
+                SettingsItem(
+                  leading: Icon(Icons.error_outline, color: scheme.error),
+                  title: tr('Could not read the desktop shortcuts'),
+                  description: '${_data?['readError']}',
+                ),
+              ],
+            ),
           if (_data?['liveOk'] == false)
             SettingsSection(
               children: [
@@ -585,7 +602,7 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
     ];
 
     final canEdit = item['can_rebind'] == true;
-    final canTest = const ['command', 'launch', 'omarchy_expr'].contains('${item['action_kind'] ?? ''}') &&
+    final canTest = const ['command', 'launch', 'omarchy_expr', 'native'].contains('${item['action_kind'] ?? ''}') &&
         '${item['action_value'] ?? ''}'.isNotEmpty &&
         !isMouseShortcut(combo);
 
@@ -639,7 +656,7 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
               ),
             IconButton(
-              tooltip: canEdit ? tr('Change shortcut') : tr('Built-in Hyprland closure — can be disabled or replaced by a new shortcut'),
+              tooltip: canEdit ? tr('Change shortcut') : tr('Built-in action — can be disabled or replaced by a new shortcut'),
               visualDensity: VisualDensity.compact,
               onPressed: (_busy || !canEdit) ? null : () => _openDialog(item),
               icon: const Icon(Icons.edit_outlined, size: 18),
@@ -775,8 +792,10 @@ class ShortcutDialog extends StatefulWidget {
     this.item,
     this.initialSize,
     this.onSizeChanged,
+    this.allowTwoStep = true,
   });
   final CoreCall core;
+  final bool allowTwoStep;
   final List<Map<String, dynamic>> items;
   final Map<String, String> keycodeMap;
   final Map<String, dynamic>? item;
@@ -970,7 +989,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
     }
 
     final now = DateTime.now();
-    if (heldMods.isEmpty && _key != null && !_twoStep && now.difference(_lastModPress).inSeconds < 3) {
+    if (widget.allowTwoStep && heldMods.isEmpty && _key != null && !_twoStep && now.difference(_lastModPress).inSeconds < 3) {
       _twoStep = true;
     }
     if (heldMods.isNotEmpty) _lastModPress = now;
@@ -1063,7 +1082,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
       if (editingId != null && it['id'] == editingId) continue;
       final ic = Map<String, dynamic>.from(it['combo'] as Map);
       if (shortcutModMask(ic) == mask && '${ic['key']}'.toLowerCase() == keyCf) {
-        return (it['origin'] == 'omarchy' ? 'omarchy' : 'custom', '${it['description']}');
+        return (isOriginalOrigin('${it['origin']}') ? 'omarchy' : 'custom', '${it['description']}');
       }
     }
     return ('free', '');
@@ -1071,7 +1090,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
 
   bool get _canTest {
     final (_, kind, val, _) = _resolvedTarget();
-    return val.isNotEmpty && const ['command', 'launch', 'omarchy_expr'].contains(kind);
+    return val.isNotEmpty && const ['command', 'launch', 'omarchy_expr', 'native'].contains(kind);
   }
 
   bool get _canApply {
@@ -1250,7 +1269,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
         statusColor = Colors.amber.shade400;
         applyLabel = tr('Rebind');
       } else {
-        statusText = trf('Omarchy default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.', [owner]);
+        statusText = trf('Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.', [owner]);
         statusColor = scheme.primary;
         applyLabel = tr('Rebind');
       }
@@ -1354,7 +1373,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        CheckboxListTile(
+                        if (widget.allowTwoStep) CheckboxListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
@@ -1451,7 +1470,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
                           children: [
                             Text('● ${tr('free')}', style: TextStyle(fontSize: 11, color: Colors.green.shade400)),
                             Text('● ${tr('yours')}', style: TextStyle(fontSize: 11, color: Colors.amber.shade400)),
-                            Text('● ${tr('Omarchy default')}', style: TextStyle(fontSize: 11, color: scheme.primary)),
+                            Text('● ${tr('desktop default')}', style: TextStyle(fontSize: 11, color: scheme.primary)),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -1816,7 +1835,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
         : switch (level) {
             'free' => trf('{0} — free', [shortcutComboLabel(combo, widget.keycodeMap)]),
             'same' => trf('{0} — current shortcut', [shortcutComboLabel(combo, widget.keycodeMap)]),
-            'omarchy' => trf('{0} — Omarchy default “{1}”; click to rebind', [shortcutComboLabel(combo, widget.keycodeMap), owner]),
+            'omarchy' => trf('{0} — desktop default “{1}”; click to rebind', [shortcutComboLabel(combo, widget.keycodeMap), owner]),
             _ => trf('{0} — your binding “{1}”; click to rebind', [shortcutComboLabel(combo, widget.keycodeMap), owner]),
           };
 

@@ -410,5 +410,19 @@
   "{0} — your binding “{1}”; click to rebind": "{0} — votre raccourci « {1} » ; cliquer pour réattribuer",
   "“{0}” works again.": "« {0} » fonctionne à nouveau.",
   "✓ Free.": "✓ Libre.",
-  "✓ Tested — ran “{0}”.": "✓ Testé — « {0} » exécuté."
+  "✓ Tested — ran “{0}”.": "✓ Testé — « {0} » exécuté.",
+  "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.": "Raccourcis définis dans Maprisma Settings ou dans votre propre configuration du bureau.",
+  "Built-in action — can be disabled or replaced by a new shortcut": "Action intégrée — peut être désactivée ou remplacée par un nouveau raccourci",
+  "Could not read the desktop shortcuts": "Impossible de lire les raccourcis du bureau",
+  "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.": "Valeur par défaut du bureau « {0} ». L’attribuer la désactive tant que ce raccourci existe ; le supprimer la rétablit.",
+  "desktop default": "par défaut du bureau",
+  "{0} — desktop default “{1}”; click to rebind": "{0} — par défaut du bureau « {1} » ; cliquer pour réattribuer",
+  "Two-step shortcuts work on Hyprland only": "Les raccourcis en deux étapes ne fonctionnent que sous Hyprland",
+  "Lua function": "Fonction Lua",
+  "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.": "Vous pouvez aussi modifier {0} ici : Maprisma Settings les enregistre dans les réglages du bureau, {1} les affiche donc aussi.",
+  "KDE cannot bind the keys of “{0}”": "KDE ne peut pas attribuer les touches de « {0} »",
+  "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher": "Ce raccourci appartient à Maprisma Launcher : modifiez-le dans Maprisma Launcher",
+  "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher": "{0} : un raccourci de Maprisma Launcher, modifiez-le dans Maprisma Launcher",
+  "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session": "Le service de raccourcis de KDE (kglobalaccel) ne fonctionne pas : les raccourcis se modifient dans une session Plasma",
+  "KDE did not take the keys for {0}": "KDE n’a pas accepté les touches pour {0}"
 }

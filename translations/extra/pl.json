@@ -410,5 +410,19 @@
   "{0} — your binding “{1}”; click to rebind": "{0} — twój skrót „{1}”; kliknij, aby zmienić",
   "“{0}” works again.": "„{0}” znowu działa.",
   "✓ Free.": "✓ Wolny.",
-  "✓ Tested — ran “{0}”.": "✓ Przetestowano — uruchomiono „{0}”."
+  "✓ Tested — ran “{0}”.": "✓ Przetestowano — uruchomiono „{0}”.",
+  "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.": "Skróty zdefiniowane w Maprisma Settings lub we własnej konfiguracji pulpitu.",
+  "Built-in action — can be disabled or replaced by a new shortcut": "Wbudowana akcja — można ją wyłączyć lub zastąpić nowym skrótem",
+  "Could not read the desktop shortcuts": "Nie udało się odczytać skrótów pulpitu",
+  "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.": "Domyślny skrót pulpitu „{0}”. Przypisanie wyłącza go, dopóki istnieje ten skrót; usunięcie go przywraca.",
+  "desktop default": "domyślny pulpitu",
+  "{0} — desktop default “{1}”; click to rebind": "{0} — domyślny pulpitu „{1}”; kliknij, aby przypisać ponownie",
+  "Two-step shortcuts work on Hyprland only": "Skróty dwuetapowe działają tylko w Hyprland",
+  "Lua function": "Funkcja Lua",
+  "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.": "Możesz też zmienić {0} tutaj: Maprisma Settings zapisuje je w ustawieniach pulpitu, więc {1} też je pokazuje.",
+  "KDE cannot bind the keys of “{0}”": "KDE nie może przypisać klawiszy „{0}”",
+  "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher": "Ten skrót należy do Maprisma Launcher: zmień go w Maprisma Launcher",
+  "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher": "{0}: skrót Maprisma Launcher, zmień go w Maprisma Launcher",
+  "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session": "Usługa skrótów KDE (kglobalaccel) nie działa: skróty można zmienić w sesji Plasma",
+  "KDE did not take the keys for {0}": "KDE nie przyjęło klawiszy dla {0}"
 }

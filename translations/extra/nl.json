@@ -410,5 +410,19 @@
   "{0} — your binding “{1}”; click to rebind": "{0} — jouw sneltoets “{1}”; klik om opnieuw toe te wijzen",
   "“{0}” works again.": "“{0}” werkt weer.",
   "✓ Free.": "✓ Vrij.",
-  "✓ Tested — ran “{0}”.": "✓ Getest — “{0}” uitgevoerd."
+  "✓ Tested — ran “{0}”.": "✓ Getest — “{0}” uitgevoerd.",
+  "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.": "Sneltoetsen die je in Maprisma Settings of in je eigen bureaubladconfiguratie hebt ingesteld.",
+  "Built-in action — can be disabled or replaced by a new shortcut": "Ingebouwde actie — kan worden uitgeschakeld of vervangen door een nieuwe sneltoets",
+  "Could not read the desktop shortcuts": "De sneltoetsen van het bureaublad konden niet worden gelezen",
+  "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.": "Bureaubladstandaard ‘{0}’. Toewijzen schakelt deze uit zolang deze sneltoets bestaat; verwijderen brengt hem terug.",
+  "desktop default": "bureaubladstandaard",
+  "{0} — desktop default “{1}”; click to rebind": "{0} — bureaubladstandaard ‘{1}’; klik om opnieuw toe te wijzen",
+  "Two-step shortcuts work on Hyprland only": "Sneltoetsen in twee stappen werken alleen onder Hyprland",
+  "Lua function": "Lua-functie",
+  "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.": "Je kunt {0} ook hier wijzigen: Maprisma Settings slaat ze op in de eigen instellingen van het bureaublad, dus {1} toont ze ook.",
+  "KDE cannot bind the keys of “{0}”": "KDE kan de toetsen van ‘{0}’ niet toewijzen",
+  "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher": "Deze sneltoets hoort bij Maprisma Launcher: wijzig hem in Maprisma Launcher",
+  "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher": "{0}: een sneltoets van Maprisma Launcher, wijzig hem in Maprisma Launcher",
+  "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session": "De sneltoetsdienst van KDE (kglobalaccel) draait niet: sneltoetsen kun je in een Plasma-sessie wijzigen",
+  "KDE did not take the keys for {0}": "KDE heeft de toetsen voor {0} niet overgenomen"
 }

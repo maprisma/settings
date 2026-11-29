@@ -22,8 +22,11 @@ String failure(ServiceError e) => trf('That did not work ({0}){1}', [e.code, e.r
 /// The card that sends a page to the desktop's own settings app (`native.*`): "Sound is set in
 /// COSMIC Settings" and a button per module (KDE splits some pages).
 class NativeSection extends StatelessWidget {
-  const NativeSection({super.key, required this.core, required this.native, required this.what});
+  const NativeSection({super.key, required this.core, required this.native, required this.what, this.alsoHere = false});
   final CoreCall core;
+
+  /// The page also works here (Shortcuts): say that changes made here show up there too.
+  final bool alsoHere;
 
   /// `native.get`'s answer (with links).
   final Map<String, dynamic> native;
@@ -53,7 +56,9 @@ class NativeSection extends StatelessWidget {
       children: [
         SettingsItem(
           title: trf('This is set in {0}', [name]),
-          description: trf('This desktop has its own settings app for {0}; Maprisma Settings leaves it to it.', [what]),
+          description: alsoHere
+              ? trf('You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.', [what, name])
+              : trf('This desktop has its own settings app for {0}; Maprisma Settings leaves it to it.', [what]),
           trailing: links.length == 1
               ? FilledButton.tonal(
                   key: const ValueKey('native-open-0'),
@@ -82,7 +87,7 @@ class NativeSection extends StatelessWidget {
 /// A page of the sidebar that COSMIC and KDE set in their own app: there the native card; on
 /// Hyprland (and other desktops) [own] builds the Manager's own sections.
 class DesktopSettingsPage extends StatefulWidget {
-  const DesktopSettingsPage({super.key, required this.core, required this.page, required this.title, required this.what, required this.own, this.actions, this.alsoNative});
+  const DesktopSettingsPage({super.key, required this.core, required this.page, required this.title, required this.what, required this.own, this.actions, this.alsoNative, this.ownWithNative});
   final CoreCall core;
   final String page, title, what;
 
@@ -93,6 +98,10 @@ class DesktopSettingsPage extends StatefulWidget {
   /// the title's buttons.
   final Widget Function(BuildContext context) own;
   final List<Widget> Function(BuildContext context)? actions;
+
+  /// Pages the Manager handles on COSMIC and KDE too (Shortcuts): their own page with the
+  /// native card on top, instead of the card alone.
+  final Widget Function(BuildContext context, Widget nativeCard)? ownWithNative;
   @override
   State<DesktopSettingsPage> createState() => _DesktopSettingsPageState();
 }
@@ -129,6 +138,9 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
             const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
         ],
       );
+    }
+    if ((n['links'] as List).isNotEmpty && widget.ownWithNative != null) {
+      return widget.ownWithNative!(context, NativeSection(core: widget.core, native: n, what: widget.what, alsoHere: true));
     }
     if ((n['links'] as List).isNotEmpty) {
       return SettingsPage(title: widget.title, children: [

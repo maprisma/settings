@@ -171,17 +171,23 @@ esac
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('COSMIC: Shortcuts page shows native link', (tester) async {
+  testWidgets('COSMIC: Shortcuts page shows native link above its own list', (tester) async {
     await openApp(tester, 'COSMIC', page: 'shortcuts');
     expect(find.text('This is set in COSMIC Settings'), findsOneWidget);
     expect(find.byKey(const ValueKey('native-open-0')), findsOneWidget);
+    // The list works on this desktop too (KDE / COSMIC backends of shortcuts.get).
+    expect(find.byKey(const ValueKey('shortcuts-search')), findsOneWidget);
+    expect(find.text('Hyprland is not reachable'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('KDE: Shortcuts page shows native link', (tester) async {
+  testWidgets('KDE: Shortcuts page shows native link above its own list', (tester) async {
     await openApp(tester, 'KDE', page: 'shortcuts');
     expect(find.text('This is set in System Settings'), findsOneWidget);
     expect(find.byKey(const ValueKey('native-open-0')), findsOneWidget);
+    // The list works on this desktop too (KDE / COSMIC backends of shortcuts.get).
+    expect(find.byKey(const ValueKey('shortcuts-search')), findsOneWidget);
+    expect(find.text('Hyprland is not reachable'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

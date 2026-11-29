@@ -20,6 +20,7 @@ import 'catalog.dart';
 import 'context.dart';
 import 'paths.dart' show appFolder;
 import 'run.dart' show isExecutableFile;
+import 'shortcuts_native.dart';
 import 'translations.dart';
 
 const captureSubmap = 'maprisma-settings-capture';
@@ -150,7 +151,10 @@ final _safeOmarchyExprs = <RegExp>[
 
 const _forbiddenExprTokens = ['os.', 'io.', 'dofile', 'loadfile', 'load(', 'require', ';', '\n', '\r', '--'];
 
-final _bindRe = RegExp(r'\b(o\.(?:re)?bind(?:_toggle|_hold)?|hl\.bind)\(\s*"([^"]+)"\s*,\s*(?:"([^"]*)"|nil)\s*,\s*(.*)');
+// `o.bind("KEYS", "Description", action)` (Omarchy) and `hl.bind("KEYS", action, { description = … })`
+// (plain Hyprland Lua): the quoted description in second place is optional. The key string must
+// be a whole literal (not `"SUPER + " .. dir`; parseHelperLuaBindings handles those).
+final _bindRe = RegExp(r'\b(o\.(?:re)?bind(?:_toggle|_hold)?|hl\.bind)\(\s*"([^"]+)"\s*,\s*(?:(?:"([^"]*)"|nil)\s*,\s*)?(.*)');
 final _bindConcatRe = RegExp(
   r'\b(o\.(?:re)?bind(?:_toggle)?)\(\s*"([^"]+)"\s*\.\.\s*([A-Za-z0-9_.("' "'" r')]+)\s*,\s*"([^"]*)"\s*,\s*(.*)',
 );
@@ -182,7 +186,7 @@ const _sysKeywords = [
   'menu', 'keybindings', 'lock', 'bar', 'notification', 'reminder', 'panel',
   'theme', 'background', 'zoom', 'share', 'weather', 'battery', 'show time',
   'display', 'audio', 'bluetooth', 'network', 'power', 'agents', 'agent',
-  'world clock', 'calendar', 'idle', 'hdr', 'settings',
+  'world clock', 'calendar', 'idle', 'hdr', 'settings', 'sleep', 'session', 'maprisma-shell',
 ];
 
 const builtinShortcutActions = <Map<String, String>>[
@@ -355,7 +359,8 @@ String _cleanText(Object? value, {int limit = 120}) {
 
 String _cleanCmd(Object? value, {int limit = 512}) {
   if (value is! String) return '';
-  final cleaned = value.replaceAll(_ctrlRe, '').trim();
+  // \x1f stays: it separates component and action in a KDE `native` value (kdeNativeSep).
+  final cleaned = value.replaceAll(RegExp(r'[\x00-\x1e\x7f]'), '').trim();
   return cleaned.length <= limit ? cleaned : cleaned.substring(0, limit);
 }
 
@@ -439,6 +444,10 @@ String categorizeShortcut(Map<String, dynamic> entry) {
   if (_appKeywords.any(desc.contains)) return 'apps';
   return 'originals';
 }
+
+/// Shortcuts that come with the desktop itself (Omarchy defaults, Maprisma Shell's keybinds,
+/// unexplained live Hyprland binds, KDE/COSMIC defaults) count as originals.
+bool isOriginalOrigin(String origin) => const ['omarchy', 'shell', 'hyprland', 'kde', 'cosmic'].contains(origin);
 
 // --- Lua & live binding parsing ----------------------------------------------------------------
 
@@ -528,11 +537,12 @@ String? _unquoteLua(String expr) {
   }
   final quoted = _unquoteLua(expr);
   if (quoted != null) return ('command', quoted, quoted);
-  if (isSafeOmarchyExpr(expr)) return ('omarchy_expr', expr, summarizeShortcutAction('omarchy_expr', expr));
+  // A plain command line first, so it can be edited as one.
   if (expr.startsWith('hl.dsp.exec_cmd(') && expr.endsWith(')')) {
     final inner = _unquoteLua(expr.substring('hl.dsp.exec_cmd('.length, expr.length - 1));
     if (inner != null && inner.isNotEmpty) return ('command', inner, inner);
   }
+  if (isSafeOmarchyExpr(expr)) return ('omarchy_expr', expr, summarizeShortcutAction('omarchy_expr', expr));
   return ('builtin', expr, '');
 }
 
@@ -544,9 +554,19 @@ String? _unquoteLua(String expr) {
   final binds = <Map<String, dynamic>>[];
   final unbinds = <String>{};
 
+  // The comment line just above a bind names it when nothing else does (`-- Close all windows`).
+  var lastComment = '';
   for (final rawLine in text.split('\n')) {
     final code = _stripLuaComment(rawLine).trim();
-    if (code.isEmpty) continue;
+    if (code.isEmpty) {
+      final t = rawLine.trim();
+      if (t.startsWith('--') && !t.startsWith('---')) {
+        lastComment = t.replaceFirst(RegExp(r'^-+\s*'), '').trim();
+      } else if (t.isEmpty) {
+        lastComment = '';
+      }
+      continue;
+    }
     final un = _unbindRe.firstMatch(code);
     if (un != null) {
       final combo = parseShortcutCombo(un.group(1), allowMouse: true);
@@ -599,6 +619,9 @@ String? _unquoteLua(String expr) {
         if (dm != null) desc = dm.group(1)!;
       }
       final (kind, val, summary) = _extractLuaAction(func, args.isNotEmpty ? args.first : '');
+      if (desc.isEmpty && args.isNotEmpty) desc = describeDispatch(args.first);
+      if (desc.isEmpty) desc = _xf86Labels['${combo['key']}'.toUpperCase()] ?? '';
+      if (desc.isEmpty && kind == 'builtin' && lastComment.length <= 80) desc = lastComment;
       unbinds.remove(shortcutComboId(combo));
       binds.add({
         'combo': combo,
@@ -668,6 +691,562 @@ String? _unquoteLua(String expr) {
   return (binds, unbinds);
 }
 
+// --- Helper-style Lua bindings (Maprisma Shell / Caelestia-like `create_bind(vars.kbX, …)`) ----
+
+/// Labels for the keybind variable names of Maprisma Shell's `variables.lua` (Caelestia
+/// heritage). `{n}` is the workspace number inside a `for i = 1, 10` loop.
+const _helperVarLabels = <String, String>{
+  'kbGoToWs': 'Switch to workspace {n}',
+  'kbGoToWsGroup': 'Switch to workspace group {n}',
+  'kbMoveWinToWs': 'Move window to workspace {n}',
+  'kbMoveWinToWsSilent': 'Move window silently to workspace {n}',
+  'kbMoveWinToWsGroup': 'Move window to workspace group {n}',
+  'kbMoveWinToWsSpecial': 'Move window to the special workspace',
+  'kbMoveWinFromWsSpecial': 'Move window out of the special workspace',
+  'kbMoveWinToWsNext': 'Move window to the next workspace',
+  'kbMoveWinToWsPrev': 'Move window to the previous workspace',
+  'kbNextWs': 'Next workspace',
+  'kbPrevWs': 'Previous workspace',
+  'kbNextWsGroup': 'Next workspace group',
+  'kbPrevWsGroup': 'Previous workspace group',
+  'kbWindowCycleNext': 'Cycle to the next window',
+  'kbWindowCyclePrev': 'Cycle to the previous window',
+  'kbWindowGroupCycleNext': 'Next window in the group',
+  'kbWindowGroupCyclePrev': 'Previous window in the group',
+  'kbUngroup': 'Move window out of the group',
+  'kbToggleGroup': 'Toggle window group',
+  'kbGroupLockActive': 'Lock the active group',
+  'kbWindowDecreaseWidth': 'Shrink window width',
+  'kbWindowIncreaseWidth': 'Expand window width',
+  'kbWindowDecreaseHeight': 'Shrink window height',
+  'kbWindowIncreaseHeight': 'Expand window height',
+  'kbMoveWindow': 'Move window with the mouse',
+  'kbResizeWindow': 'Resize window with the mouse',
+  'kbCenterWindow': 'Center window',
+  'kbNormalizeWindow': 'Normal window size',
+  'kbWindowPip': 'Picture-in-picture window',
+  'kbPinWindow': 'Pin window',
+  'kbWindowFullscreen': 'Full screen',
+  'kbWindowBorderedFullscreen': 'Full width',
+  'kbToggleWindowFloating': 'Toggle window floating/tiling',
+  'kbCloseWindow': 'Close window',
+  'kbSpecialWs': 'Toggle scratchpad workspace',
+  'kbSystemMonitorWs': 'Toggle system monitor workspace',
+  'kbMusicWs': 'Toggle music workspace',
+  'kbCommunicationWs': 'Toggle communication workspace',
+  'kbTodoWs': 'Toggle to-do workspace',
+  'kbTerminal': 'Terminal',
+  'kbBrowser': 'Browser',
+  'kbEditor': 'Editor',
+  'kbFileExplorer': 'File manager',
+  'kbAudioSettings': 'Audio settings',
+  'kbScreenshot': 'Screenshot',
+  'kbScreenshotFreeze': 'Screenshot (frozen screen)',
+  'kbScreenshotRegion': 'Screenshot of a region',
+  'kbRecord': 'Screenrecording',
+  'kbRecordSound': 'Screenrecording with sound',
+  'kbRecordRegion': 'Screenrecording of a region',
+  'kbColorPicker': 'Color picker',
+  'kbMediaToggle': 'Play/pause media',
+  'kbMediaNext': 'Next track',
+  'kbMediaPrev': 'Previous track',
+  'kbMediaStop': 'Stop media',
+  'kbVolumeMute': 'Mute audio',
+  'kbLauncher': 'Launcher',
+  'kbSession': 'Session menu (power)',
+  'kbShowSidebar': 'Notification sidebar',
+  'kbClearNotifs': 'Clear notifications',
+  'kbShowPanels': 'Show bar panels',
+  'kbLock': 'Lock system',
+  'kbRestoreLock': 'Restore the lock screen',
+  'kbSleep': 'Sleep',
+  'kbClipboard': 'Clipboard manager',
+  'kbClipboardDel': 'Delete from clipboard history',
+  'kbClipboardPasteLatest': 'Type the latest clipboard entry',
+  'kbEmoji': 'Emojis',
+};
+
+/// Names for the media keys when the bind itself gives none.
+const _xf86Labels = <String, String>{
+  'XF86AUDIORAISEVOLUME': 'Volume up', 'XF86AUDIOLOWERVOLUME': 'Volume down',
+  'XF86AUDIOMUTE': 'Mute audio', 'XF86AUDIOMICMUTE': 'Mute microphone',
+  'XF86AUDIOPLAY': 'Play/pause media', 'XF86AUDIOPAUSE': 'Play/pause media',
+  'XF86AUDIONEXT': 'Next track', 'XF86AUDIOPREV': 'Previous track', 'XF86AUDIOSTOP': 'Stop media',
+  'XF86MONBRIGHTNESSUP': 'Brightness up', 'XF86MONBRIGHTNESSDOWN': 'Brightness down',
+  'XF86KBDBRIGHTNESSUP': 'Keyboard brightness up', 'XF86KBDBRIGHTNESSDOWN': 'Keyboard brightness down',
+  'XF86CALCULATOR': 'Calculator', 'XF86TOUCHPADTOGGLE': 'Toggle touchpad',
+};
+
+/// Plain `name = "value"`, `name = 12` and `name = { "a", "b" }` assignments of a Lua
+/// variables table (e.g. `~/.config/hypr/variables.lua`). Values are lists of strings.
+Map<String, List<String>> parseLuaVars(String text) {
+  final out = <String, List<String>>{};
+  final strRe = RegExp(r'''^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|-?\d+(?:\.\d+)?)\s*,?\s*$''');
+  final listRe = RegExp(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\{(.*)\}\s*,?\s*$');
+  for (final raw in text.split('\n')) {
+    final line = _stripLuaComment(raw);
+    final sm = strRe.firstMatch(line);
+    if (sm != null) {
+      final v = sm.group(2)!;
+      out[sm.group(1)!] = [_unquoteLua(v) ?? v];
+      continue;
+    }
+    final lm = listRe.firstMatch(line);
+    if (lm != null) {
+      final body = lm.group(2)!;
+      final items = [for (final m in _quotedStringRe.allMatches(body)) _unquoteLua(m.group(0)!)!];
+      // `{}` switches a bind off; a table of something else (not key strings) is ignored.
+      if (items.isNotEmpty || body.trim().isEmpty) out[lm.group(1)!] = items;
+    }
+  }
+  return out;
+}
+
+/// Split [expr] on [sep] at the top level (outside quotes, parens and braces).
+List<String> _splitTopLevel(String expr, String sep) {
+  final parts = <String>[];
+  var depth = 0;
+  String? quote;
+  var start = 0;
+  for (var i = 0; i < expr.length; i++) {
+    final ch = expr[i];
+    if (quote != null) {
+      if (ch == r'\') {
+        i++;
+      } else if (ch == quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch == '"' || ch == "'") {
+      quote = ch;
+    } else if (ch == '(' || ch == '{' || ch == '[') {
+      depth++;
+    } else if (ch == ')' || ch == '}' || ch == ']') {
+      depth--;
+    } else if (depth == 0 && expr.startsWith(sep, i)) {
+      parts.add(expr.substring(start, i).trim());
+      start = i + sep.length;
+      i += sep.length - 1;
+    }
+  }
+  parts.add(expr.substring(start).trim());
+  return parts;
+}
+
+/// Evaluate a key expression to every key chord it stands for, plus the variable it came from.
+List<(String, String?)> _evalKeyExpr(String expr, Map<String, String> env, Map<String, List<String>> vars) {
+  final e = expr.trim();
+  if (e.isEmpty || e == 'nil') return const [];
+  final q = _unquoteLua(e);
+  if (q != null && _splitTopLevel(e, '..').length == 1) return [(q, null)];
+  if (e.startsWith('{') && e.endsWith('}')) {
+    return [for (final part in _splitTopLevel(e.substring(1, e.length - 1), ',')) ..._evalKeyExpr(part, env, vars)];
+  }
+  final ext = RegExp(r'^extend_keybind\((.*)\)$').firstMatch(e);
+  if (ext != null) {
+    final args = _splitTopLevel(ext.group(1)!, ',');
+    if (args.length != 2) return const [];
+    final suffix = _evalScalar(args[1], env, vars);
+    if (suffix == null) return const [];
+    return [for (final (base, v) in _evalKeyExpr(args[0], env, vars)) ('$base + $suffix', v)];
+  }
+  final vm = RegExp(r'^vars\.([A-Za-z_][A-Za-z0-9_]*)$').firstMatch(e);
+  if (vm != null) return [for (final v in vars[vm.group(1)!] ?? const <String>[]) (v, vm.group(1))];
+  final concat = _splitTopLevel(e, '..');
+  if (concat.length > 1) {
+    final buf = StringBuffer();
+    for (final part in concat) {
+      final v = _evalScalar(part, env, vars);
+      if (v == null) return const [];
+      buf.write(v);
+    }
+    return [(buf.toString(), null)];
+  }
+  final local = env[e];
+  return local != null ? [(local, null)] : const [];
+}
+
+/// Evaluate a scalar string expression (literal, loop variable, `vars.x`, `a .. b`).
+String? _evalScalar(String expr, Map<String, String> env, Map<String, List<String>> vars) {
+  final parts = _splitTopLevel(expr.trim(), '..');
+  final buf = StringBuffer();
+  for (final raw in parts) {
+    final part = raw.trim();
+    final q = _unquoteLua(part);
+    if (q != null) {
+      buf.write(q);
+      continue;
+    }
+    if (part.startsWith('[[') && part.endsWith(']]')) {
+      buf.write(part.substring(2, part.length - 2));
+      continue;
+    }
+    if (RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(part)) {
+      buf.write(part);
+      continue;
+    }
+    if (env.containsKey(part)) {
+      buf.write(env[part]);
+      continue;
+    }
+    final vm = RegExp(r'^vars\.([A-Za-z_][A-Za-z0-9_]*)$').firstMatch(part);
+    final vv = vm != null ? vars[vm.group(1)!] : null;
+    if (vv != null && vv.length == 1) {
+      buf.write(vv.first);
+      continue;
+    }
+    return null;
+  }
+  return buf.toString();
+}
+
+String _humanizeIdent(String name) {
+  final words = name
+      .replaceFirst(RegExp(r'^kb'), '')
+      .replaceAllMapped(RegExp(r'([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}')
+      .replaceAll(RegExp(r'[_:.-]+'), ' ')
+      .trim()
+      .toLowerCase();
+  return words.isEmpty ? name : '${words[0].toUpperCase()}${words.substring(1)}';
+}
+
+/// What a helper-bound action does: (kind, value, summary, description hint).
+(String, String, String, String) _helperAction(String expr, Map<String, String> env, Map<String, List<String>> vars) {
+  final e = expr.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
+  final exec = RegExp(r'^hl\.dsp\.exec_cmd\((.*)\)$').firstMatch(e);
+  if (exec != null) {
+    final cmd = _evalScalar(exec.group(1)!, env, vars);
+    if (cmd != null && cmd.trim().isNotEmpty) return ('command', cmd, cmd, cmd);
+    return ('builtin', e, 'exec_cmd', '');
+  }
+  final global = RegExp(r'''^hl\.dsp\.global\(\s*["']([^"']+)["']\s*\)$''').firstMatch(e);
+  if (global != null) {
+    final name = global.group(1)!;
+    return ('omarchy_expr', e, name, _humanizeIdent(name.contains(':') ? name.split(':').last : name));
+  }
+  final ws = RegExp(r'''^fn\.wsaction\(\s*["'](\w+)["']\s*,\s*["'](\w*)["']\s*,\s*(\w+)\s*\)$''').firstMatch(e);
+  if (ws != null) {
+    final n = env[ws.group(3)!] ?? ws.group(3)!;
+    final what = ws.group(1)!;
+    final group = ws.group(2)!.isNotEmpty ? ' group' : '';
+    final label = switch (what) {
+      'focus' => 'Switch to workspace$group $n',
+      'move' => 'Move window to workspace$group $n',
+      'move_silent' => 'Move window silently to workspace$group $n',
+      _ => '${_humanizeIdent(what)} workspace$group $n',
+    };
+    return ('builtin', e, 'wsaction($what, $n)', label);
+  }
+  final toggle = RegExp(r'''^fn\.toggle\(\s*["'](\w+)["']\s*\)$''').firstMatch(e);
+  if (toggle != null) {
+    return ('builtin', e, 'toggle(${toggle.group(1)})', 'Toggle ${toggle.group(1)} workspace');
+  }
+  if (e.startsWith('function')) return ('builtin', '', 'Lua function', '');
+  if (isSafeOmarchyExpr(e)) return ('omarchy_expr', e, summarizeShortcutAction('omarchy_expr', e), describeDispatch(e));
+  return ('builtin', e, e.startsWith('hl.dsp.') ? e.substring(7) : '', describeDispatch(e));
+}
+
+const _dirWords = {'l': 'left', 'r': 'right', 'u': 'up', 'd': 'down', 'left': 'left', 'right': 'right', 'up': 'up', 'down': 'down'};
+
+/// A readable name for a common `hl.dsp.*(…)` action, or '' when there is none.
+String describeDispatch(String expr) {
+  final e = expr.trim();
+  String? arg(String name) => RegExp('\\b$name\\s*=\\s*(?:"([^"]*)"|(-?[\\w.]+))').firstMatch(e)?.let((m) => m.group(1) ?? m.group(2));
+  final m = RegExp(r'^hl\.dsp\.([\w.]+)\(').firstMatch(e);
+  if (m == null) return '';
+  final fn = m.group(1)!;
+  final dir = _dirWords[arg('direction') ?? ''];
+  final ws = arg('workspace');
+  final mon = arg('monitor');
+  String wsName(String w) => switch (w) {
+        '+1' || 'm+1' || 'e+1' => 'next workspace',
+        '-1' || 'm-1' || 'e-1' => 'previous workspace',
+        'previous' || 'previous_per_monitor' => 'former workspace',
+        '+10' => 'next workspace group',
+        '-10' => 'previous workspace group',
+        'e+0' => 'current workspace',
+        _ => w.startsWith('special') ? 'special workspace' : 'workspace $w',
+      };
+  String monName(String v) => _dirWords[v] != null ? 'monitor ${_dirWords[v]}' : (v == '+1' ? 'next monitor' : (v == '-1' ? 'previous monitor' : 'monitor $v'));
+  switch (fn) {
+    case 'focus':
+      if (dir != null) return 'Focus on $dir window';
+      if (ws != null) return 'Go to ${wsName(ws)}';
+      if (mon != null) return 'Focus ${monName(mon)}';
+    case 'window.move':
+      if (dir != null) return 'Move window $dir';
+      if (ws != null) return 'Move window to ${wsName(ws)}';
+      if (mon != null) return 'Move window to ${monName(mon)}';
+      final into = _dirWords[arg('into_group') ?? ''];
+      if (into != null) return 'Move window into group $into';
+      if (arg('out_of_group') != null) return 'Move window out of group';
+    case 'window.swap':
+      if (dir != null) return 'Swap window $dir';
+    case 'workspace.move':
+      if (mon != null) return 'Move workspace to ${monName(mon)}';
+    case 'window.resize':
+      final x = int.tryParse(arg('x') ?? ''), y = int.tryParse(arg('y') ?? '');
+      if (x != null && y != null) {
+        if (x != 0) return '${x < 0 ? 'Shrink' : 'Expand'} window width by ${x.abs()} px';
+        if (y != 0) return '${y < 0 ? 'Shrink' : 'Expand'} window height by ${y.abs()} px';
+      }
+      return 'Resize window';
+    case 'group.active':
+      final idx = arg('index');
+      if (idx != null) return 'Switch to group window $idx';
+    case 'group.next':
+      return 'Next window in the group';
+    case 'group.prev':
+      return 'Previous window in the group';
+    case 'group.toggle':
+      return 'Toggle window group';
+    case 'window.close':
+      return 'Close window';
+    case 'window.pseudo':
+      return 'Pseudo window';
+    case 'window.pin':
+      return 'Pin window';
+    case 'window.center':
+      return 'Center window';
+    case 'window.float':
+      return 'Toggle window floating/tiling';
+    case 'window.drag':
+      return 'Move window with the mouse';
+    case 'window.fullscreen':
+      return arg('mode') == 'maximized' ? 'Full width' : 'Full screen';
+    case 'window.fullscreen_state':
+      return 'Fake full screen';
+    case 'workspace.toggle_special':
+      return 'Toggle ${arg('name') ?? 'scratchpad'} workspace';
+    case 'layout':
+      return e.contains('togglesplit') ? 'Toggle window split' : 'Change layout';
+    case 'send_shortcut':
+      return 'Send a key to the window';
+    case 'global':
+      final g = RegExp(r'global\(\s*"([^"]+)"').firstMatch(e)?.group(1);
+      if (g != null) return _humanizeIdent(g.contains(':') ? g.split(':').last : g);
+  }
+  return '';
+}
+
+extension on RegExpMatch {
+  T let<T>(T Function(RegExpMatch) f) => f(this);
+}
+
+/// Collect whole Lua statements that start with `create_bind(` (they may span several lines),
+/// together with the loop variables in effect (`for i = 1, 10 do`, `local key = i % 10`,
+/// `for _, dir in ipairs({ "left", ... }) do`).
+List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
+  final out = <(String, String, Map<String, String>)>[];
+  final lines = [for (final l in text.split('\n')) _stripLuaComment(l)];
+
+  // Loop frames: (expansions, depth at which the loop was opened).
+  final frames = <(List<Map<String, String>>, int)>[];
+  var depth = 0;
+  final forNum = RegExp(r'^\s*for\s+(\w+)\s*=\s*(\d+)\s*,\s*(\d+)\s+do\s*$');
+  final forList = RegExp(r'^\s*for\s+\w+\s*,\s*(\w+)\s+in\s+ipairs\(\s*\{(.*)\}\s*\)\s+do\s*$');
+  final forPairs = RegExp(r'^\s*for\s+(\w+)\s*,\s*(\w+)\s+in\s+pairs\(\s*(\w+|\{.*\})\s*\)\s+do\s*$');
+  final localTable = RegExp(r'^\s*local\s+(\w+)\s*=\s*(\{.*\})\s*$');
+  final tables = <String, List<(String, String)>>{};
+  List<(String, String)> tableEntries(String body) => [
+        for (final m in RegExp(r"""(?:\[\s*("(?:\\.|[^"\\])*")\s*\]|([A-Za-z_]\w*))\s*=\s*("(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?)""").allMatches(body))
+          (m.group(1) != null ? _unquoteLua(m.group(1)!)! : m.group(2)!, _unquoteLua(m.group(3)!) ?? m.group(3)!),
+      ];
+  final localMod = RegExp(r'^\s*local\s+(\w+)\s*=\s*(\w+)\s*%\s*(\d+)\s*$');
+  final localAlias = RegExp(r'^\s*local\s+(\w+)\s*=\s*(\w+)\s*$');
+
+  int blockDelta(String code) {
+    final noStr = code.replaceAll(_quotedStringRe, '""').replaceAll(RegExp(r"'(?:\\.|[^'\\])*'"), "''");
+    // `elseif` does not match `\bif\b`, and `for/while … do` count once through `do`.
+    final opens = RegExp(r'\b(?:do|if|function|repeat)\b').allMatches(noStr).length;
+    final ends = RegExp(r'\b(?:end|until)\b').allMatches(noStr).length;
+    return opens - ends;
+  }
+
+  List<Map<String, String>> currentEnvs() {
+    var envs = <Map<String, String>>[{}];
+    for (final (exp, _) in frames) {
+      envs = [for (final a in envs) for (final b in exp) {...a, ...b}];
+    }
+    return envs;
+  }
+
+  var i = 0;
+  while (i < lines.length) {
+    final code = lines[i];
+    final lt = localTable.firstMatch(code);
+    if (lt != null) tables[lt.group(1)!] = tableEntries(lt.group(2)!);
+    final fn = forNum.firstMatch(code);
+    final fl = forList.firstMatch(code);
+    final fp = forPairs.firstMatch(code);
+    if (fn != null || fl != null || fp != null) {
+      final exp = <Map<String, String>>[];
+      if (fp != null) {
+        final src = fp.group(3)!;
+        final entries = src.startsWith('{') ? tableEntries(src) : (tables[src] ?? const <(String, String)>[]);
+        for (final (k, v) in entries) {
+          exp.add({fp.group(1)!: k, fp.group(2)!: v});
+        }
+      } else if (fn != null) {
+        final from = int.parse(fn.group(2)!), to = int.parse(fn.group(3)!);
+        for (var n = from; n <= to && n - from < 40; n++) {
+          exp.add({fn.group(1)!: '$n'});
+        }
+      } else {
+        for (final m in _quotedStringRe.allMatches(fl!.group(2)!)) {
+          exp.add({fl.group(1)!: _unquoteLua(m.group(0)!)!});
+        }
+      }
+      depth++;
+      frames.add((exp, depth));
+      i++;
+      continue;
+    }
+    final lm = localMod.firstMatch(code) ?? localAlias.firstMatch(code);
+    if (lm != null && frames.isNotEmpty) {
+      final (exp, d) = frames.removeLast();
+      final name = lm.group(1)!, src = lm.group(2)!;
+      final mod = lm.groupCount >= 3 ? int.tryParse(lm.group(3) ?? '') : null;
+      frames.add((
+        [
+          for (final env in exp)
+            if (env.containsKey(src))
+              {...env, name: mod != null ? '${(int.tryParse(env[src]!) ?? 0) % mod}' : env[src]!}
+            else
+              env,
+        ],
+        d,
+      ));
+      i++;
+      continue;
+    }
+    final cm = RegExp(r'\b(create_bind|hl\.bind)\(').firstMatch(code);
+    final idx = cm?.start ?? -1;
+    final callName = cm != null ? '${cm.group(1)}(' : '';
+    if (idx >= 0 && !RegExp(r'\bfunction\s+create_bind\b').hasMatch(code)) {
+      // Gather until the call's parentheses balance.
+      final buf = StringBuffer(code.substring(idx + callName.length));
+      var bal = 1;
+      var j = i;
+      String scan(String s) {
+        String? quote;
+        for (var k = 0; k < s.length; k++) {
+          final ch = s[k];
+          if (quote != null) {
+            if (ch == r'\') {
+              k++;
+            } else if (ch == quote) {
+              quote = null;
+            }
+          } else if (ch == '"' || ch == "'") {
+            quote = ch;
+          } else if (ch == '(') {
+            bal++;
+          } else if (ch == ')') {
+            bal--;
+          }
+        }
+        return s;
+      }
+
+      scan(code.substring(idx + callName.length));
+      while (bal > 0 && j + 1 < lines.length && j - i < 40) {
+        j++;
+        buf.write('\n');
+        buf.write(scan(lines[j]));
+      }
+      // Blocks opened inside the call (inline `function() … end`) also close inside it.
+      for (final env in currentEnvs()) {
+        out.add((callName, buf.toString(), env));
+      }
+      i = j + 1;
+      continue;
+    }
+    depth += blockDelta(code);
+    while (frames.isNotEmpty && depth < frames.last.$2) {
+      frames.removeLast();
+    }
+    i++;
+  }
+  return out;
+}
+
+/// Put loop values into an action expression (`direction = dir` → `direction = "left"`).
+String _substituteEnv(String expr, Map<String, String> env) {
+  if (env.isEmpty) return expr;
+  final parts = expr.split(_quotedStringRe);
+  final quotes = [for (final m in _quotedStringRe.allMatches(expr)) m.group(0)!];
+  final buf = StringBuffer();
+  for (var i = 0; i < parts.length; i++) {
+    buf.write(parts[i].replaceAllMapped(RegExp(r'(?<![\w.])([A-Za-z_]\w*)(?![\w(])(?!\s*=[^=])'), (m) {
+      final v = env[m.group(1)!];
+      if (v == null) return m.group(0)!;
+      return RegExp(r'^-?\d+(?:\.\d+)?$').hasMatch(v) ? v : escapeLuaString(v);
+    }));
+    if (i < quotes.length) buf.write(quotes[i]);
+  }
+  return buf.toString();
+}
+
+/// Parse helper-style bindings such as Maprisma Shell's
+/// `create_bind(vars.kbTerminal, hl.dsp.exec_cmd(vars.terminal))`, resolving `vars.*` from
+/// [vars] (its `variables.lua`) and unrolling simple `for` loops.
+List<Map<String, dynamic>> parseHelperLuaBindings(String text, String filename, Map<String, List<String>> vars) {
+  final out = <Map<String, dynamic>>[];
+  final seen = <String>{};
+  for (final (name, call, env) in _collectHelperCalls(text)) {
+    final args = _splitLuaArgs(call);
+    if (args.length < 2) continue;
+    // A plain `hl.bind("KEYS", …)` outside a loop is parseLuaBindings' job.
+    if (name == 'hl.bind(' && env.isEmpty && _splitTopLevel(args[0], '..').length == 1) continue;
+    final keys = _evalKeyExpr(args[0], env, vars);
+    final (kind, val, summary, hint) = _helperAction(_substituteEnv(args[1], env), env, vars);
+    var explicitDesc = '';
+    if (args.length > 2) {
+      final dm = RegExp(r'description\s*=\s*"([^"]*)"').firstMatch(args[2]);
+      if (dm != null) explicitDesc = dm.group(1)!;
+    }
+    for (final (rawKeys, varName) in keys) {
+      final combo = parseShortcutCombo(rawKeys, allowMouse: true);
+      if (combo == null) continue;
+      final cid = shortcutComboId(combo);
+      if (!seen.add(cid)) continue;
+      var desc = explicitDesc;
+      final xf86 = _xf86Labels['${combo['key']}'.toUpperCase()];
+      if (desc.isNotEmpty) {
+        // given by the bind itself
+      } else if (xf86 != null && varName == null) {
+        desc = xf86;
+      } else if (varName != null && _helperVarLabels.containsKey(varName)) {
+        desc = _helperVarLabels[varName]!.replaceAll('{n}', env['i'] ?? env.values.firstOrNull ?? '');
+      } else if (hint.isNotEmpty) {
+        desc = hint;
+      } else if (varName != null) {
+        desc = _humanizeIdent(varName);
+      }
+      out.add({
+        'combo': combo,
+        'description': desc,
+        'action_kind': kind,
+        'action_value': val,
+        'summary': summary,
+        'file': filename,
+      });
+    }
+  }
+  return out;
+}
+
+/// Short text for a live bind that Hyprland reports without a description.
+String liveDispatcherLabel(String dispatcher, String arg) {
+  final m = RegExp(r'^HL\.Dispatcher\((\w+)\)$').firstMatch(dispatcher);
+  if (m != null) return _humanizeIdent(m.group(1)!);
+  if (dispatcher.startsWith('function')) return tr('Lua function');
+  if (dispatcher == 'exec' && arg.isNotEmpty) return arg;
+  return dispatcher.isEmpty ? '' : (arg.isNotEmpty ? '$dispatcher $arg' : dispatcher);
+}
+
 List<Map<String, dynamic>> parseLiveHyprBinds(String text) {
   final out = <Map<String, dynamic>>[];
   for (final block in text.split(RegExp(r'\r?\n\s*\r?\n'))) {
@@ -693,11 +1272,11 @@ List<Map<String, dynamic>> parseLiveHyprBinds(String text) {
     final desc = (fields['description'] ?? '').trim();
     final dispatcher = (fields['dispatcher'] ?? '').trim();
     final arg = (fields['arg'] ?? '').trim();
-    if (desc.isEmpty && (dispatcher == '__lua' || dispatcher.startsWith('HL.Dispatcher') || dispatcher.startsWith('function:'))) {
-      continue;
-    }
+    // Hyprland 0.55+ Lua binds often come without a description (e.g. Maprisma Shell's
+    // keybinds.lua). They are still real shortcuts: keep them; the Lua sources name them.
     out.add({
       'combo': combo,
+      'flags': (fields['flags'] ?? '').trim(),
       'mask': mask,
       'key': '${combo['key']}'.toLowerCase(),
       'keycode': int.tryParse(kcStr) ?? 0,
@@ -712,10 +1291,27 @@ List<Map<String, dynamic>> parseLiveHyprBinds(String text) {
 // --- ShortcutsService --------------------------------------------------------------------------
 
 final class ShortcutsService {
-  ShortcutsService(this.ctx, this.startDetached);
+  ShortcutsService(this.ctx, this.startDetached, {NativeShortcutsFactory? nativeFor})
+      : _nativeFor = nativeFor ?? defaultNativeShortcuts;
 
   final Ctx ctx;
   final Future<bool> Function(String exe, [List<String> args]) startDetached;
+  final NativeShortcutsFactory _nativeFor;
+
+  /// The KDE / COSMIC backend; null on Hyprland, where the state is rendered to Lua.
+  late final NativeShortcuts? native = _nativeFor(ctx);
+
+  /// Where an original shortcut comes from when the page does not say.
+  String get _defaultSource => switch (native?.id) { 'kde' => 'KDE', 'cosmic' => 'COSMIC', _ => 'Omarchy' };
+
+  /// Action kinds this desktop can bind.
+  List<String> get actionKinds => native != null ? const ['command', 'launch', 'native'] : const ['command', 'launch', 'omarchy_expr'];
+
+  bool _validValue(String kind, String val) => switch (kind) {
+        'omarchy_expr' => native == null && isSafeOmarchyExpr(val),
+        'native' => native?.validNative(val) ?? false,
+        _ => true,
+      };
 
   final List<(Map<String, dynamic>, String)> _undoStack = [];
   bool _capturing = false;
@@ -723,7 +1319,8 @@ final class ShortcutsService {
 
   String get hyprDir => p.join(ctx.paths.config, 'hypr');
   String get luaFile => p.join(hyprDir, shortcutsLuaName);
-  String get stateFile => p.join(ctx.paths.config, appFolder, 'shortcuts.json');
+  /// One state per desktop: the same home folder is shared by Hyprland, KDE and COSMIC sessions.
+  String get stateFile => p.join(ctx.paths.config, appFolder, native == null ? 'shortcuts.json' : 'shortcuts-${native!.id}.json');
 
   String _nextId(String prefix) {
     _seqCounter++;
@@ -748,10 +1345,10 @@ final class ShortcutsService {
       final combo = makeShortcutCombo((item['mods'] as List?) ?? const [], item['key'], then: item['then']);
       if (combo == null) continue;
       final kind = '${item['action_kind'] ?? 'command'}';
-      if (!const ['command', 'launch', 'omarchy_expr'].contains(kind)) continue;
+      if (!actionKinds.contains(kind)) continue;
       final val = _cleanCmd(item['action_value']);
       if (val.isEmpty) continue;
-      if (kind == 'omarchy_expr' && !isSafeOmarchyExpr(val)) continue;
+      if (!_validValue(kind, val)) continue;
       final id = '${item['id'] ?? ''}';
       final cat = '${item['category'] ?? 'custom'}';
       customOut.add({
@@ -773,10 +1370,10 @@ final class ShortcutsService {
       final combo = makeShortcutCombo((item['mods'] as List?) ?? const [], item['key'], then: item['then']);
       if (orig == null || combo == null) continue;
       final kind = '${item['action_kind'] ?? 'command'}';
-      if (!const ['command', 'launch', 'omarchy_expr'].contains(kind)) continue;
+      if (!actionKinds.contains(kind)) continue;
       final val = _cleanCmd(item['action_value']);
       if (val.isEmpty) continue;
-      if (kind == 'omarchy_expr' && !isSafeOmarchyExpr(val)) continue;
+      if (!_validValue(kind, val)) continue;
       final id = '${item['id'] ?? ''}';
       final cat = '${item['category'] ?? 'originals'}';
       overridesOut.add({
@@ -948,39 +1545,66 @@ final class ShortcutsService {
     final dir = Directory(hyprDir);
     if (!dir.existsSync()) return (const [], const {});
     const orderHint = {'bindings.lua': 0, 'hypr-user.lua': 1, 'simple-launcher-shortcuts.lua': 2, 'theme-manager-shortcuts.lua': 3};
-    final files = dir
-        .listSync()
-        .whereType<File>()
-        .where((f) {
-          final name = p.basename(f.path);
-          return name.endsWith('.lua') && name != shortcutsLuaName && name != 'hyprland.lua';
-        })
-        .toList()
+    // Top-level files plus one level of sub-folders (Maprisma Shell keeps its binds in
+    // hyprland/keybinds.lua). The folders are those Hyprland's own config loads from.
+    final files = <File>[];
+    for (final ent in dir.listSync(followLinks: false)) {
+      if (ent is File) {
+        files.add(ent);
+      } else if (ent is Directory && !p.basename(ent.path).startsWith('.')) {
+        try {
+          files.addAll(ent.listSync(followLinks: false).whereType<File>());
+        } on FileSystemException {
+          // unreadable folder: skip
+        }
+      }
+    }
+    String rel(File f) => p.relative(f.path, from: hyprDir);
+    files
+      ..retainWhere((f) {
+        final name = p.basename(f.path);
+        return name.endsWith('.lua') && name != shortcutsLuaName && rel(f) != 'hyprland.lua';
+      })
       ..sort((a, b) {
-        final na = p.basename(a.path), nb = p.basename(b.path);
-        final c = (orderHint[na] ?? 1).compareTo(orderHint[nb] ?? 1);
+        final na = rel(a), nb = rel(b);
+        // Sub-folder files (the shell's defaults) load before the user's own top-level files.
+        final da = na.contains('/') ? -1 : (orderHint[na] ?? 1), db = nb.contains('/') ? -1 : (orderHint[nb] ?? 1);
+        final c = da.compareTo(db);
         return c != 0 ? c : na.compareTo(nb);
       });
+
+    // Variables for helper-style binds (`vars.kbTerminal`), from variables.lua next to them.
+    // hypr-vars.lua holds the user's overrides (merged over variables.lua by hyprland.lua).
+    final vars = <String, List<String>>{};
+    for (final name in const ['variables.lua', 'hypr-vars.lua']) {
+      final varsText = _readTextBounded(File(p.join(hyprDir, name)));
+      if (varsText != null) vars.addAll(parseLuaVars(varsText));
+    }
 
     final binds = <Map<String, dynamic>>[];
     final unbinds = <String>{};
     for (final file in files) {
       final text = _readTextBounded(file);
       if (text == null) continue;
-      final name = p.basename(file.path);
+      final name = rel(file);
+      // Maprisma Shell's own config (Caelestia heritage) lives in hypr/hyprland/*.lua.
+      final isShell = p.dirname(name) == 'hyprland';
       final (fb, fu) = parseLuaBindings(text, name);
+      final helper = parseHelperLuaBindings(text, name, vars);
       for (final cid in fu) {
         binds.removeWhere((b) => shortcutComboId(b['combo'] as Map<String, dynamic>) == cid);
         unbinds.add(cid);
       }
-      for (final b in fb) {
+      for (final b in [...fb, ...helper]) {
         unbinds.remove(shortcutComboId(b['combo'] as Map<String, dynamic>));
-        final origin = name == 'simple-launcher-shortcuts.lua'
+        final origin = (name == 'simple-launcher-shortcuts.lua' || name == 'maprisma-launcher-shortcuts.lua')
             ? 'app_manager'
-            : (name == 'theme-manager-shortcuts.lua' ? 'theme_manager' : 'user');
+            : (name == 'theme-manager-shortcuts.lua' ? 'theme_manager' : (isShell ? 'shell' : 'user'));
         final srcLabel = name == 'simple-launcher-shortcuts.lua'
             ? 'App Manager'
-            : (name == 'theme-manager-shortcuts.lua' ? 'Theme Manager' : name);
+            : name == 'maprisma-launcher-shortcuts.lua'
+            ? 'Maprisma Launcher'
+            : (name == 'theme-manager-shortcuts.lua' ? 'Theme Manager' : (isShell ? 'Maprisma Shell' : name));
         binds.add({...b, 'origin': origin, 'source_label': srcLabel});
       }
     }
@@ -995,6 +1619,7 @@ final class ShortcutsService {
     required List<Map<String, dynamic>> userBinds,
     required Set<String> userUnbinds,
     required Map<String, String> keycodeMap,
+    Set<String> originalSources = const {'Omarchy', 'Maprisma Shell', 'Hyprland'},
   }) {
     final defByKey = <String, Map<String, dynamic>>{};
     for (final d in defaults) {
@@ -1059,7 +1684,7 @@ final class ShortcutsService {
         'replaces': ov['replaces'] ?? '',
         'file': shortcutsLuaName,
         'can_rebind': true,
-        'is_original': (ov['orig_source'] ?? 'Omarchy') == 'Omarchy',
+        'is_original': originalSources.contains((ov['orig_source'] as String?)?.isNotEmpty == true ? ov['orig_source'] : 'Omarchy'),
         'modified': true,
       };
       item['category'] = categorizeShortcut(item);
@@ -1085,7 +1710,7 @@ final class ShortcutsService {
         'replaces': '',
         'file': '',
         'can_rebind': false,
-        'is_original': (dis['source'] ?? 'Omarchy') == 'Omarchy',
+        'is_original': originalSources.contains((dis['source'] as String?)?.isNotEmpty == true ? dis['source'] : 'Omarchy'),
         'modified': true,
       });
     }
@@ -1093,9 +1718,15 @@ final class ShortcutsService {
     final seenLive = <String>{};
     var idx = 0;
     if (liveOk && liveBinds.isNotEmpty) {
+      // A key-release bind next to a press bind on the same keys (hold-to-talk) is one shortcut.
+      final pressChords = {
+        for (final lb in liveBinds)
+          if (!'${lb['flags'] ?? ''}'.contains('release')) shortcutComboId(lb['combo'] as Map<String, dynamic>),
+      };
       for (final lb in liveBinds) {
         final combo = lb['combo'] as Map<String, dynamic>;
         final cid = shortcutComboId(combo);
+        if ('${lb['flags'] ?? ''}'.contains('release') && pressChords.contains(cid)) continue;
         if (managedChords.contains(cid) || disabledChords.contains(cid)) continue;
         final lbDesc = '${lb['description'] ?? ''}';
         if (lbDesc.startsWith('Maprisma Settings, then:')) continue;
@@ -1115,7 +1746,7 @@ final class ShortcutsService {
             }
           }
         }
-        final origin = src != null ? '${src['origin']}' : 'omarchy';
+        final origin = src != null ? '${src['origin']}' : (defaults.isNotEmpty ? 'omarchy' : 'hyprland');
         final sourceLabel = src != null ? '${src['source_label']}' : 'Hyprland';
         final actionKind = src != null
             ? '${src['action_kind']}'
@@ -1129,8 +1760,12 @@ final class ShortcutsService {
             ? lbDesc
             : (src != null && '${src['description']}'.isNotEmpty
                 ? '${src['description']}'
-                : (summary.isNotEmpty ? summary : shortcutComboLabel(rawCombo, keycodeMap)));
-        final canRebind = const ['command', 'launch', 'omarchy_expr'].contains(actionKind) &&
+                : (summary.isNotEmpty
+                    ? summary
+                    : (liveDispatcherLabel('${lb['dispatcher']}', '${lb['arg']}').isNotEmpty
+                        ? liveDispatcherLabel('${lb['dispatcher']}', '${lb['arg']}')
+                        : shortcutComboLabel(rawCombo, keycodeMap))));
+        final canRebind = actionKinds.contains(actionKind) &&
             actionValue.isNotEmpty &&
             !isMouseShortcut(rawCombo);
         final item = <String, dynamic>{
@@ -1145,7 +1780,7 @@ final class ShortcutsService {
           'summary': summary,
           'file': fileName,
           'can_rebind': canRebind,
-          'is_original': origin == 'omarchy',
+          'is_original': isOriginalOrigin(origin),
           'modified': false,
         };
         item['category'] = categorizeShortcut(item);
@@ -1167,7 +1802,7 @@ final class ShortcutsService {
         final rawCombo = src['combo'] as Map<String, dynamic>;
         final actionKind = '${src['action_kind']}';
         final actionValue = '${src['action_value']}';
-        final canRebind = const ['command', 'launch', 'omarchy_expr'].contains(actionKind) &&
+        final canRebind = actionKinds.contains(actionKind) &&
             actionValue.isNotEmpty &&
             !isMouseShortcut(rawCombo);
         final item = <String, dynamic>{
@@ -1182,7 +1817,7 @@ final class ShortcutsService {
           'summary': src['summary'] ?? '',
           'file': src['file'] ?? '',
           'can_rebind': canRebind,
-          'is_original': src['origin'] == 'omarchy',
+          'is_original': isOriginalOrigin('${src['origin']}'),
           'modified': false,
         };
         item['category'] = categorizeShortcut(item);
@@ -1194,6 +1829,8 @@ final class ShortcutsService {
 
   /// `shortcuts.get`: live + parsed bindings, keycode labels, undo status.
   Future<Map<String, dynamic>> get() async {
+    final nat = native;
+    if (nat != null) return _getNative(nat);
     final state = loadState();
     var liveOk = false;
     var liveError = '';
@@ -1223,12 +1860,55 @@ final class ShortcutsService {
     );
     return {
       'desktop': ctx.desktop.name,
+      'backend': 'hyprland',
+      'actionKinds': actionKinds,
       'writable': ctx.desktop == DesktopId.hyprland || ctx.runner.which('hyprctl') != null,
       'liveOk': liveOk,
       'liveError': liveError,
       'canUndo': _undoStack.isNotEmpty,
       'undoLabel': _undoStack.isNotEmpty ? _undoStack.last.$2 : '',
       'keycodeMap': keycodeMap,
+      'items': items,
+    };
+  }
+
+  /// `shortcuts.get` on KDE / COSMIC: the desktop's shortcuts plus the ones from `shortcuts-<desktop>.json`.
+  Future<Map<String, dynamic>> _getNative(NativeShortcuts nat) async {
+    final state = loadState();
+    var readError = '';
+    var defaults = <Map<String, dynamic>>[];
+    try {
+      defaults = await nat.read();
+    } on RouteError catch (e) {
+      readError = e.message ?? e.code;
+    } on Object catch (e) {
+      readError = '$e';
+    }
+    final items = _buildItems(
+      state: state,
+      liveOk: false,
+      liveBinds: const [],
+      defaults: defaults,
+      userBinds: const [],
+      userUnbinds: const {},
+      keycodeMap: const {},
+      originalSources: {
+        for (final d in defaults)
+          if (isOriginalOrigin('${d['origin']}')) '${d['source_label']}',
+      },
+    );
+    return {
+      'desktop': ctx.desktop.name,
+      'backend': nat.id,
+      'actionKinds': actionKinds,
+      'writable': true,
+      // Nothing "live" to miss on these desktops: the page shows readError instead.
+      'liveOk': true,
+      'liveError': '',
+      'readError': readError,
+      'canUndo': _undoStack.isNotEmpty,
+      'undoLabel': _undoStack.isNotEmpty ? _undoStack.last.$2 : '',
+      'keycodeMap': const <String, String>{},
       'items': items,
     };
   }
@@ -1448,7 +2128,7 @@ final class ShortcutsService {
   /// `shortcuts.targets`: combined installed Maprisma apps, Omarchy plugins, desktop apps & built-in actions.
   Future<Map<String, dynamic>> targets() async {
     final maprisma = listMaprismaTargets();
-    final plugins = listOmarchyPluginTargets();
+    final plugins = native == null ? listOmarchyPluginTargets() : const <Map<String, dynamic>>[];
     final desktop = listDesktopApps();
     // Deduplicate desktop entries that already appear via Maprisma catalog (same name + com.maprisma.* id)
     final maprismaNames = {for (final m in maprisma) '${m['name']}'.toLowerCase()};
@@ -1458,7 +2138,7 @@ final class ShortcutsService {
     ];
     final combined = [...maprisma, ...plugins, ...filteredDesktop];
     final builtins = [
-      for (final a in builtinShortcutActions) Map<String, dynamic>.of(a),
+      for (final a in native?.builtinActions() ?? builtinShortcutActions) Map<String, dynamic>.of(a),
       for (final m in maprisma)
         if (m['desktop_id'] == 'maprisma:$selfApp')
           {'id': 'maprisma_settings', 'label': m['name'], 'category': 'system', 'kind': m['action_kind'], 'value': m['action_value']},
@@ -1632,6 +2312,33 @@ final class ShortcutsService {
   Future<void> _saveAndApply(Map<String, dynamic> nextState, {String? undoLabel}) async {
     final before = loadState();
     final clean = normalizeState(nextState);
+    final nat = native;
+    if (nat != null) {
+      final oldState = File(stateFile).existsSync() ? File(stateFile).readAsStringSync() : null;
+      Directory(p.dirname(stateFile)).createSync(recursive: true);
+      atomicWrite(stateFile, '${const JsonEncoder.withIndent('  ').convert(clean)}\n');
+      try {
+        await nat.apply(clean);
+      } on Object catch (e) {
+        if (oldState == null) {
+          if (File(stateFile).existsSync()) File(stateFile).deleteSync();
+        } else {
+          atomicWrite(stateFile, oldState);
+        }
+        try {
+          await nat.apply(before);
+        } on Object {
+          // the first error is the one to report
+        }
+        if (e is RouteError) rethrow;
+        throw RouteError('failed', '$e');
+      }
+      if (undoLabel != null && undoLabel.isNotEmpty) {
+        _undoStack.add((before, undoLabel));
+        if (_undoStack.length > 20) _undoStack.removeAt(0);
+      }
+      return;
+    }
     final oldLua = File(luaFile).existsSync() ? File(luaFile).readAsStringSync() : null;
     final oldState = File(stateFile).existsSync() ? File(stateFile).readAsStringSync() : null;
 
@@ -1679,6 +2386,10 @@ final class ShortcutsService {
   // --- Route handlers (add, update, rebind, remove, reset, disable, restore, undo, test, capture)
 
   Map<String, dynamic> _requireCombo(Map<String, dynamic> params, {String modsKey = 'mods', String keyName = 'key', bool allowThen = true, bool allowMouse = false}) {
+    // Two-step chords ("Super+A, then B") are Hyprland submaps; KDE and COSMIC bind one chord.
+    if (native != null && params['then'] != null && '${params['then']}'.trim().isNotEmpty) {
+      throw RouteError('bad_params', tr('Two-step shortcuts work on Hyprland only'));
+    }
     final mods = params[modsKey];
     if (mods is! List) throw RouteError('bad_params', modsKey);
     final combo = makeShortcutCombo(mods, params[keyName], then: allowThen ? params['then'] : null, allowMouse: allowMouse);
@@ -1690,10 +2401,10 @@ final class ShortcutsService {
     final combo = _requireCombo(params);
     if ((combo['mods'] as List).isEmpty) throw RouteError('bad_params', tr('Choose at least one modifier key'));
     final kind = '${params['action_kind'] ?? 'command'}';
-    if (!const ['command', 'launch', 'omarchy_expr'].contains(kind)) throw RouteError('bad_params', 'action_kind');
+    if (!actionKinds.contains(kind)) throw RouteError('bad_params', 'action_kind');
     final val = _cleanCmd(params['action_value']);
     if (val.isEmpty) throw RouteError('bad_params', 'action_value');
-    if (kind == 'omarchy_expr' && !isSafeOmarchyExpr(val)) throw RouteError('bad_params', 'action_value');
+    if (!_validValue(kind, val)) throw RouteError('bad_params', 'action_value');
     final desc = _cleanText(params['description']).isEmpty ? summarizeShortcutAction(kind, val) : _cleanText(params['description']);
     final cat = '${params['category'] ?? 'custom'}';
     final state = loadState();
@@ -1721,10 +2432,10 @@ final class ShortcutsService {
     final combo = _requireCombo(params);
     if ((combo['mods'] as List).isEmpty) throw RouteError('bad_params', tr('Choose at least one modifier key'));
     final kind = '${params['action_kind'] ?? 'command'}';
-    if (!const ['command', 'launch', 'omarchy_expr'].contains(kind)) throw RouteError('bad_params', 'action_kind');
+    if (!actionKinds.contains(kind)) throw RouteError('bad_params', 'action_kind');
     final val = _cleanCmd(params['action_value']);
     if (val.isEmpty) throw RouteError('bad_params', 'action_value');
-    if (kind == 'omarchy_expr' && !isSafeOmarchyExpr(val)) throw RouteError('bad_params', 'action_value');
+    if (!_validValue(kind, val)) throw RouteError('bad_params', 'action_value');
     final desc = _cleanText(params['description']).isEmpty ? summarizeShortcutAction(kind, val) : _cleanText(params['description']);
     final cat = '${params['category'] ?? 'custom'}';
 
@@ -1754,10 +2465,10 @@ final class ShortcutsService {
     final combo = _requireCombo(params);
     if ((combo['mods'] as List).isEmpty) throw RouteError('bad_params', tr('Choose at least one modifier key'));
     final kind = '${params['action_kind'] ?? ''}';
-    if (!const ['command', 'launch', 'omarchy_expr'].contains(kind)) throw RouteError('bad_params', 'action_kind');
+    if (!actionKinds.contains(kind)) throw RouteError('bad_params', 'action_kind');
     final val = _cleanCmd(params['action_value']);
     if (val.isEmpty) throw RouteError('bad_params', 'action_value');
-    if (kind == 'omarchy_expr' && !isSafeOmarchyExpr(val)) throw RouteError('bad_params', 'action_value');
+    if (!_validValue(kind, val)) throw RouteError('bad_params', 'action_value');
     final desc = _cleanText(params['description']).isEmpty ? summarizeShortcutAction(kind, val) : _cleanText(params['description']);
     final cat = '${params['category'] ?? 'originals'}';
     final ovId = params['override_id'] is String && _idRe.hasMatch(params['override_id'] as String)
@@ -1789,7 +2500,7 @@ final class ShortcutsService {
       'id': ovId ?? _nextId('ov'),
       'orig_mods': orig['mods'],
       'orig_key': orig['key'],
-      'orig_source': _cleanText(params['orig_source'], limit: 60).isEmpty ? 'Omarchy' : _cleanText(params['orig_source'], limit: 60),
+      'orig_source': _cleanText(params['orig_source'], limit: 60).isEmpty ? _defaultSource : _cleanText(params['orig_source'], limit: 60),
       'mods': combo['mods'],
       'key': combo['key'],
       if (combo.containsKey('then')) 'then': combo['then'],
@@ -1836,7 +2547,7 @@ final class ShortcutsService {
         'mods': combo['mods'],
         'key': combo['key'],
         'description': _cleanText(params['description']).isEmpty ? shortcutComboLabel(combo) : _cleanText(params['description']),
-        'source': _cleanText(params['source'], limit: 60).isEmpty ? 'Omarchy' : _cleanText(params['source'], limit: 60),
+        'source': _cleanText(params['source'], limit: 60).isEmpty ? _defaultSource : _cleanText(params['source'], limit: 60),
         'category': (editableShortcutCategories.contains(cat) || cat == 'originals') ? cat : 'originals',
       });
     }
@@ -1874,6 +2585,12 @@ final class ShortcutsService {
     final kind = '${params['action_kind'] ?? ''}';
     final val = _cleanCmd(params['action_value']);
     if (val.isEmpty) throw RouteError('bad_params', 'action_value');
+    final nat = native;
+    if (nat != null) {
+      if (!actionKinds.contains(kind) || !_validValue(kind, val)) throw RouteError('bad_params', 'action_kind');
+      await nat.test(kind, val);
+      return {'ok': true};
+    }
     final hasHypr = ctx.runner.which('hyprctl') != null;
     if (kind == 'command') {
       if (hasHypr) return _dispatchLua('hl.dsp.exec_cmd(${escapeLuaString(val)})');
@@ -1906,6 +2623,8 @@ final class ShortcutsService {
   /// `shortcuts.capture`: enter/leave the empty Hyprland capture submap.
   Future<Map<String, dynamic>> capture(Map<String, dynamic> params) async {
     final enabled = params['enabled'] == true;
+    final nat = native;
+    if (nat != null) return {'capturing': await nat.capture(enabled)};
     if (ctx.runner.which('hyprctl') == null) return {'capturing': false};
     if (enabled) {
       const enter = 'hl.dsp.submap("$captureSubmap")';

@@ -410,5 +410,19 @@
   "{0} — your binding “{1}”; click to rebind": "{0} — tu atajo «{1}»; clic para reasignar",
   "“{0}” works again.": "«{0}» vuelve a funcionar.",
   "✓ Free.": "✓ Libre.",
-  "✓ Tested — ran “{0}”.": "✓ Probado — se ejecutó «{0}»."
+  "✓ Tested — ran “{0}”.": "✓ Probado — se ejecutó «{0}».",
+  "Shortcuts you defined in Maprisma Settings or in your own desktop configuration.": "Atajos que definiste en Maprisma Settings o en tu propia configuración del escritorio.",
+  "Built-in action — can be disabled or replaced by a new shortcut": "Acción integrada: se puede desactivar o sustituir por un atajo nuevo",
+  "Could not read the desktop shortcuts": "No se pudieron leer los atajos del escritorio",
+  "Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.": "Predeterminado del escritorio «{0}». Asignarlo lo desactiva mientras exista este atajo; quitarlo lo restaura.",
+  "desktop default": "predeterminado del escritorio",
+  "{0} — desktop default “{1}”; click to rebind": "{0} — predeterminado del escritorio «{1}»; haz clic para reasignar",
+  "Two-step shortcuts work on Hyprland only": "Los atajos de dos pasos solo funcionan en Hyprland",
+  "Lua function": "Función Lua",
+  "You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.": "También puedes cambiar {0} aquí: Maprisma Settings los guarda en los ajustes propios del escritorio, así que {1} también los muestra.",
+  "KDE cannot bind the keys of “{0}”": "KDE no puede asignar las teclas de «{0}»",
+  "This shortcut belongs to Maprisma Launcher: change it in Maprisma Launcher": "Este atajo pertenece a Maprisma Launcher: cámbialo en Maprisma Launcher",
+  "{0}: a Maprisma Launcher shortcut, change it in Maprisma Launcher": "{0}: un atajo de Maprisma Launcher, cámbialo en Maprisma Launcher",
+  "KDE's shortcut service (kglobalaccel) is not running: shortcuts can be changed in a Plasma session": "El servicio de atajos de KDE (kglobalaccel) no está en marcha: los atajos se pueden cambiar en una sesión de Plasma",
+  "KDE did not take the keys for {0}": "KDE no aceptó las teclas para {0}"
 }
