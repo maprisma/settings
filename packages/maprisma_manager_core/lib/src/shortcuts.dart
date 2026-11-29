@@ -618,6 +618,11 @@ String? _unquoteLua(String expr) {
         final dm = RegExp(r'description\s*=\s*"([^"]*)"').firstMatch(code);
         if (dm != null) desc = dm.group(1)!;
       }
+      // The key-up half of a hold bind (`{ release = true }` on keys bound just before) is the same shortcut.
+      if (args.length > 1 && RegExp(r'\brelease\s*=\s*true\b').hasMatch(args[1]) &&
+          binds.any((b) => shortcutComboId(b['combo'] as Map<String, dynamic>) == shortcutComboId(combo))) {
+        continue;
+      }
       final (kind, val, summary) = _extractLuaAction(func, args.isNotEmpty ? args.first : '');
       if (desc.isEmpty && args.isNotEmpty) desc = describeDispatch(args.first);
       if (desc.isEmpty) desc = _xf86Labels['${combo['key']}'.toUpperCase()] ?? '';

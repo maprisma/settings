@@ -155,6 +155,8 @@ end)
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("claude"), { description = "Claude Code" })
 hl.bind("SUPER + TAB", hl.dsp.focus({ workspace = "m+1" }))
 o.bind("SUPER + B", "Browser", { omarchy = "browser" })
+hl.bind("SUPER + ALT + D", hl.dsp.exec_cmd("dictation --hold"), { description = "Dictation" })
+hl.bind("SUPER + ALT + D", hl.dsp.exec_cmd("dictation --release"), { release = true })
 ''';
       final (binds, _) = parseLuaBindings(lua, 'hypr-user.lua');
       final byKey = {for (final b in binds) shortcutComboLabel(b['combo'] as Map<String, dynamic>): b};
@@ -164,6 +166,8 @@ o.bind("SUPER + B", "Browser", { omarchy = "browser" })
       expect(byKey['Super + Shift + A']!['action_value'], 'claude');
       expect(byKey['Super + Tab']!['description'], 'Go to next workspace');
       expect(byKey['Super + B']!['description'], 'Browser');
+      expect(byKey['Super + Alt + D']!['action_value'], 'dictation --hold');
+      expect(binds.where((b) => shortcutComboLabel(b['combo'] as Map<String, dynamic>) == 'Super + Alt + D'), hasLength(1));
     });
 
     test('parses helper binds with vars, loops and pairs tables', () {
