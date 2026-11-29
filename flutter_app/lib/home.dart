@@ -25,7 +25,7 @@ import 'voice_page.dart';
 import 'window.dart';
 
 /// The window's pages, in the sidebar's order.
-enum Section { systemApps, apps, network, bluetooth, appearance, theme, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, applications, time, about, settings }
+enum Section { systemApps, apps, network, bluetooth, appearance, theme, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, shortcuts, applications, time, about, settings }
 
 /// The window as COSMIC Settings lays it out: a sidebar of pages left (icon and name, the open
 /// one highlighted), the page right. Below [condensedBelow] the sidebar hides behind a toggle
@@ -74,6 +74,7 @@ class ManagerHomeState extends State<ManagerHome> {
   bool navOpen = false;
   final systemAppsKey = GlobalKey<SystemAppsPageState>();
   final appsKey = GlobalKey<AppsPageState>();
+  final shortcutsSearchFocus = FocusNode();
 
   /// The desktop as apps.list told it ('other': no bar of ours, so no Bar page).
   String desktop = 'cosmic';
@@ -164,6 +165,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.power => on ? Icons.power_settings_new : Icons.power_settings_new_outlined,
     Section.optimize => on ? Icons.speed : Icons.speed_outlined,
     Section.input => on ? Icons.keyboard : Icons.keyboard_outlined,
+    Section.shortcuts => on ? Icons.keyboard_command_key : Icons.keyboard_command_key_outlined,
     Section.applications => on ? Icons.grid_view : Icons.grid_view_outlined,
     Section.time => on ? Icons.schedule : Icons.schedule_outlined,
     Section.about => on ? Icons.info : Icons.info_outlined,
@@ -187,6 +189,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.power => tr('Power'),
     Section.optimize => tr('Optimize'),
     Section.input => tr('Input devices'),
+    Section.shortcuts => tr('Shortcuts'),
     Section.applications => tr('Applications'),
     Section.time => tr('Time & Language'),
     Section.about => tr('About'),
@@ -231,6 +234,8 @@ class ManagerHomeState extends State<ManagerHome> {
     if (k == LogicalKeyboardKey.keyF) {
       if (section == Section.apps) {
         appsKey.currentState?.filterFocus.requestFocus();
+      } else if (section == Section.shortcuts) {
+        shortcutsSearchFocus.requestFocus();
       } else {
         open(Section.systemApps);
         systemAppsKey.currentState?.filterFocus.requestFocus();
@@ -281,12 +286,14 @@ class ManagerHomeState extends State<ManagerHome> {
   /// A Section by its name ("power"), null for an unknown one.
   static Section? sectionNamed(String? name) {
     if (name == 'system-apps' || name == 'installed-apps') return Section.systemApps;
+    if (name == 'keybindings' || name == 'hotkeys' || name == 'keys') return Section.shortcuts;
     return Section.values.where((s) => s.name == name).firstOrNull;
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_keys);
+    shortcutsSearchFocus.dispose();
     super.dispose();
   }
 
@@ -324,6 +331,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.voice => VoicePage(key: const ValueKey('voice-page'), core: widget.core, onInstall: _installer('dictation')),
     Section.displays => DisplaysPage(key: const ValueKey('displays-page'), core: widget.core),
     Section.input => InputPage(key: const ValueKey('input-page'), core: widget.core),
+    Section.shortcuts => ShortcutsPage(key: const ValueKey('shortcuts-page'), core: widget.core, searchFocus: shortcutsSearchFocus),
     Section.applications => ApplicationsPage(key: const ValueKey('applications-page'), core: widget.core),
     Section.time => TimePage(key: const ValueKey('time-page'), core: widget.core),
     Section.about => AboutPage(key: const ValueKey('about-page'), core: widget.core),

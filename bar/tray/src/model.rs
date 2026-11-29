@@ -31,7 +31,7 @@ impl Item {
 }
 
 /// The pages the menu offers, as the sidebar names them (flutter_app/lib/home.dart Section).
-pub const PAGES: [(&str, &str); 10] = [
+pub const PAGES: [(&str, &str); 11] = [
     ("systemApps", "Apps"),
     ("apps", "Maprisma Apps"),
     ("network", "Network & Wireless"),
@@ -40,6 +40,7 @@ pub const PAGES: [(&str, &str); 10] = [
     ("sound", "Sound"),
     ("displays", "Displays"),
     ("power", "Power"),
+    ("shortcuts", "Shortcuts"),
     ("bar", "Bar"),
     ("settings", "Settings"),
 ];
@@ -73,7 +74,7 @@ mod tests {
     #[test]
     fn menu_actions() {
         let m = menu();
-        assert_eq!(m.children.len(), 14);
+        assert_eq!(m.children.len(), 15);
         assert_eq!(m.activate(1), Some(Action::Open(None)));
         assert_eq!(m.activate(10), Some(Action::Open(Some("systemApps"))));
         assert_eq!(m.find(10).unwrap().label, "Apps");
@@ -81,6 +82,8 @@ mod tests {
         assert_eq!(m.find(13).unwrap().label, "Bluetooth");
         assert_eq!(m.activate(14), Some(Action::Open(Some("presets"))));
         assert_eq!(m.find(14).unwrap().label, "Presets");
+        assert_eq!(m.activate(18), Some(Action::Open(Some("shortcuts"))));
+        assert_eq!(m.find(18).unwrap().label, "Shortcuts");
         assert_eq!(m.activate(4), Some(Action::Quit));
         assert_eq!(m.activate(2), None);
         assert_eq!(m.activate(0), None);

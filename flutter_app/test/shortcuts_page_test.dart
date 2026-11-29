@@ -1,0 +1,187 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:maprisma_manager/app.dart';
+import 'package:maprisma_manager/core_call.dart';
+import 'package:maprisma_manager/home.dart';
+import 'package:maprisma_manager/jobs_model.dart';
+import 'package:maprisma_manager_core/maprisma_manager_core.dart';
+import 'package:path/path.dart' as p;
+
+import '../../packages/maprisma_manager_core/test/fakes.dart';
+import '../../packages/maprisma_manager_core/test/support.dart';
+
+const _dark = {'background': '#1a2234', 'foreground': '#cdd6ee', 'accent': '#4dd6c8', 'muted': '#a0a9c0'};
+
+class _Failed {
+  _Failed(this.error);
+  final Object error;
+}
+
+void main() {
+  late World w;
+
+  setUp(() {
+    configureLanguage('en');
+    w = World.create();
+    fakePactl(w);
+    fakeHypr(w);
+    fakeNmcli(w);
+    fakeNetTools(w);
+    fakeBluetoothctl(w);
+    fakeSystem(w);
+    w.writeFile(p.join(w.home, '.config/hypr/hypr-user.lua'), '-- user\n');
+    w.writeFile(p.join(w.home, 'hypr-binds.txt'), '''
+bind
+\tlocked: 0
+\tmouse: 0
+\tmodmask: 64
+\tsubmap:
+\tkey: Return
+\tkeycode: 0
+\tdescription: Terminal
+\tdispatcher: exec
+\targ: ghostty
+''');
+    w.fake('hyprctl', r'''
+echo "$*" >> "$HOME/hyprctl.log"
+case "$1" in
+  binds) /bin/cat "$HOME/hypr-binds.txt" ;;
+  configerrors) echo "" ;;
+  submap) echo "default" ;;
+  reload|dispatch|eval) echo "ok" ;;
+  monitors) echo "[]" ;;
+  *) echo "{}" ;;
+esac
+''');
+    w.fake('cosmic-settings', r'echo "$*" >> "$HOME/cosmic.log"');
+    w.fake('systemsettings', r'echo "$*" >> "$HOME/kde.log"');
+    w.fake('setsid', r'exec "$@"');
+  });
+
+  tearDown(() => w.dispose());
+
+  CoreCall call(CoreService core) {
+    final inner = inProcess(core);
+    return (m, [params = const {}]) async {
+      final r = await Zone.root.run(() => inner(m, params).then<Object>((v) => v, onError: (Object e) => _Failed(e)));
+      if (r is _Failed) throw r.error;
+      return r as Map<String, dynamic>;
+    };
+  }
+
+  Future<void> settle(WidgetTester tester, [int rounds = 6]) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+  }
+
+  Future<CoreService> openApp(WidgetTester tester, String desktop, {String? page}) async {
+    tester.view.physicalSize = const Size(1180, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final core = w.core(desktop: desktop, extra: {'XDG_DATA_DIRS': p.join(w.home, '.local/share'), 'XDG_SESSION_TYPE': 'wayland'});
+    final jobs = JobsModel(call(core), every: const Duration(milliseconds: 200));
+    addTearDown(jobs.dispose);
+    await tester.pumpWidget(ManagerApp(
+      core: call(core),
+      look: const {'colors': _dark},
+      checkOnStart: false,
+      relook: null,
+      jobs: jobs,
+      page: page,
+    ));
+    await settle(tester, 10);
+    return core;
+  }
+
+  test('sectionNamed resolves shortcuts and aliases', () {
+    expect(ManagerHomeState.sectionNamed('shortcuts'), Section.shortcuts);
+    expect(ManagerHomeState.sectionNamed('keybindings'), Section.shortcuts);
+    expect(ManagerHomeState.sectionNamed('hotkeys'), Section.shortcuts);
+    expect(ManagerHomeState.sectionNamed('keys'), Section.shortcuts);
+  });
+
+  testWidgets('Hyprland: lists subcategory cards, adds Maprisma app shortcut, tests it, neutral delete, resizes dialog', (tester) async {
+    w.install('settings');
+    w.install('launcher');
+    final core = await openApp(tester, 'Hyprland', page: 'shortcuts');
+
+    expect(find.byKey(const ValueKey('shortcuts-page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shortcuts-new')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shortcuts-group-apps')), findsOneWidget);
+    expect(find.text('Terminal'), findsOneWidget);
+
+    // Open New shortcut dialog.
+    await tester.tap(find.byKey(const ValueKey('shortcuts-new')));
+    await settle(tester, 6);
+    expect(find.byKey(const ValueKey('shortcut-dialog-box')), findsOneWidget);
+
+    // Resize dialog via corner grip and verify shortcut_dialog_size is saved.
+    final beforeSize = tester.getSize(find.byKey(const ValueKey('shortcut-dialog-box')));
+    final grip = find.byKey(const ValueKey('shortcut-dialog-resize-grip'));
+    expect(grip, findsOneWidget);
+    await tester.drag(grip, const Offset(80, 50));
+    await settle(tester, 4);
+    final afterSize = tester.getSize(find.byKey(const ValueKey('shortcut-dialog-box')));
+    expect(afterSize.width, greaterThan(beforeSize.width));
+    final savedSettings = await tester.runAsync(() => core.call('settings.get'));
+    expect(savedSettings!['shortcut_dialog_size'], isA<List>());
+
+    // Switch to Application target tab and verify installed Maprisma apps appear.
+    await tester.tap(find.text('Application'));
+    await settle(tester, 4);
+    expect(find.text('Maprisma Settings'), findsWidgets);
+    expect(find.text('Maprisma Launcher'), findsWidgets);
+
+    // Pick Maprisma Launcher.
+    await tester.ensureVisible(find.text('Maprisma Launcher').last);
+    await tester.tap(find.text('Maprisma Launcher').last);
+    await settle(tester, 2);
+
+    // Pick key 'L' in the A-Z key grid.
+    await tester.ensureVisible(find.text('L').last);
+    await tester.tap(find.text('L').last);
+    await settle(tester, 2);
+
+    // Click Test in dialog -> verifies Hyprland 0.56 hl.dsp.exec_cmd dispatch.
+    await tester.ensureVisible(find.byKey(const ValueKey('shortcut-test-btn')));
+    await tester.tap(find.byKey(const ValueKey('shortcut-test-btn')));
+    await settle(tester, 4);
+    final logAfterTest = File(p.join(w.home, 'hyprctl.log')).readAsStringSync();
+    expect(logAfterTest, contains('dispatch hl.dsp.exec_cmd('));
+    expect(logAfterTest, contains('maprisma-launcher'));
+
+    // Click Assign -> saves shortcut and closes dialog.
+    await tester.ensureVisible(find.byKey(const ValueKey('shortcut-apply-btn')));
+    await tester.tap(find.byKey(const ValueKey('shortcut-apply-btn')));
+    await settle(tester, 8);
+    expect(find.byKey(const ValueKey('shortcut-dialog-box')), findsNothing);
+    expect(find.text('Maprisma Launcher'), findsWidgets);
+
+    // Delete icon on custom shortcut is neutral (not error/red).
+    final deleteFinder = find.byIcon(Icons.delete_outline);
+    expect(deleteFinder, findsAtLeastNWidgets(1));
+    final iconButton = tester.widget<IconButton>(find.ancestor(of: deleteFinder.first, matching: find.byType(IconButton)));
+    expect(iconButton.color, isNull);
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('COSMIC: Shortcuts page shows native link', (tester) async {
+    await openApp(tester, 'COSMIC', page: 'shortcuts');
+    expect(find.text('This is set in COSMIC Settings'), findsOneWidget);
+    expect(find.byKey(const ValueKey('native-open-0')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('KDE: Shortcuts page shows native link', (tester) async {
+    await openApp(tester, 'KDE', page: 'shortcuts');
+    expect(find.text('This is set in System Settings'), findsOneWidget);
+    expect(find.byKey(const ValueKey('native-open-0')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

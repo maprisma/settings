@@ -7,5 +7,6 @@ export 'bluetooth_page.dart';
 export 'displays_page.dart';
 export 'input_page.dart';
 export 'network_page.dart';
+export 'shortcuts_page.dart';
 export 'sound_page.dart';
 export 'time_page.dart';

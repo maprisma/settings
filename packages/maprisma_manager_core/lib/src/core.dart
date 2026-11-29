@@ -17,6 +17,7 @@ import 'displays.dart';
 import 'icons.dart';
 import 'animations.dart';
 import 'input.dart';
+import 'shortcuts.dart';
 import 'presets_view.dart';
 import 'theme_view.dart';
 import 'jobs.dart';
@@ -39,7 +40,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.11.0';
+const coreVersion = '0.12.0';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -103,6 +104,8 @@ final class CoreService {
           'window_position': windowPosition(settings.values['window_position']),
           // The sidebar's order as the user dragged it (page names and "-" separators), null: the default.
           'sidebar_order': sidebarOrder(settings.values['sidebar_order']),
+          // The shortcut overlay dialog's saved [width, height], null when unset.
+          'shortcut_dialog_size': shortcutDialogSize(settings.values['shortcut_dialog_size']),
         };
       },
       'settings.language': (params) async {
@@ -131,6 +134,8 @@ final class CoreService {
           'window_position' => windowPosition(value) != null,
           // The sidebar's order (page names, "-" a separator); null puts the default back.
           'sidebar_order' => value == null || sidebarOrder(value) != null,
+          // Resizable shortcut dialog dimensions [width, height].
+          'shortcut_dialog_size' => shortcutDialogSize(value) != null,
           _ => false,
         };
         if (!ok) throw RouteError('bad_params', 'key, value');
@@ -279,6 +284,19 @@ final class CoreService {
       'displays.store': (params) => displays.store(params),
       'input.get': (_) => input.get(),
       'input.set': (params) => input.set(params),
+      // Keyboard shortcuts on Hyprland (maprisma-settings-shortcuts.lua, shortcuts.dart).
+      'shortcuts.get': (_) => shortcuts.get(),
+      'shortcuts.targets': (_) => shortcuts.targets(),
+      'shortcuts.add': (params) => shortcuts.add(params),
+      'shortcuts.update': (params) => shortcuts.update(params),
+      'shortcuts.rebind': (params) => shortcuts.rebind(params),
+      'shortcuts.remove': (params) => shortcuts.remove(params),
+      'shortcuts.reset': (params) => shortcuts.reset(params),
+      'shortcuts.disable': (params) => shortcuts.disable(params),
+      'shortcuts.restore': (params) => shortcuts.restore(params),
+      'shortcuts.undo': (_) => shortcuts.undo(),
+      'shortcuts.test': (params) => shortcuts.testAction(params),
+      'shortcuts.capture': (params) => shortcuts.capture(params),
       // Hyprland's animations on the Appearance page (hypr-manager.lua, animations.dart).
       'animations.get': (_) => animations.get(),
       'animations.set': (params) => animations.set(params),
@@ -394,6 +412,7 @@ final class CoreService {
   /// whole session (Displays keeps what to undo).
   late final DisplaysService displays = DisplaysService(ctx);
   late final InputService input = InputService(ctx);
+  late final ShortcutsService shortcuts = ShortcutsService(ctx, jobs.startDetached);
 
   /// Hyprland's animations (animations.*); one service, so changes go one after another.
   late final AnimationsService animations = AnimationsService(ctx);

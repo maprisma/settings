@@ -16,7 +16,7 @@ final class NativeSettings {
   final Future<bool> Function(String exe, [List<String> args]) startDetached;
 
   /// The pages that have a native counterpart.
-  static const pages = ['network', 'bluetooth', 'sound', 'notifications', 'displays', 'power', 'input', 'applications', 'time', 'about'];
+  static const pages = ['network', 'bluetooth', 'sound', 'notifications', 'displays', 'power', 'input', 'shortcuts', 'applications', 'time', 'about'];
 
   String? get appName => switch (ctx.desktop) {
     DesktopId.cosmic => tr('COSMIC Settings'),
@@ -39,6 +39,7 @@ final class NativeSettings {
           'displays' => cosmic([(tr('Displays'), 'displays')]),
           'power' => cosmic([(tr('Power & battery'), 'power')]),
           'input' => cosmic([(tr('Keyboard'), 'keyboard'), (tr('Mouse'), 'mouse'), (tr('Touchpad'), 'touchpad')]),
+          'shortcuts' => cosmic([(tr('Keyboard'), 'keyboard')]),
           'applications' => cosmic([(tr('Default applications'), 'default-apps'), (tr('Startup applications'), 'startup-apps')]),
           'time' => cosmic([(tr('Date & time'), 'date-time'), (tr('Region & language'), 'region-language')]),
           'about' => cosmic([(tr('About'), 'about')]),
@@ -53,6 +54,7 @@ final class NativeSettings {
           'displays' => kde([(tr('Displays'), 'kcm_kscreen'), (tr('Night light'), 'kcm_nightlight')]),
           'power' => kde([(tr('Power & battery'), 'kcm_powerdevilprofilesconfig')]),
           'input' => kde([(tr('Keyboard'), 'kcm_keyboard'), (tr('Mouse'), 'kcm_mouse'), (tr('Touchpad'), 'kcm_touchpad')]),
+          'shortcuts' => kde([(tr('Shortcuts'), 'kcm_keys')]),
           'applications' => kde([(tr('Default applications'), 'kcm_componentchooser'), (tr('Startup applications'), 'kcm_autostart')]),
           'time' => kde([(tr('Date & time'), 'kcm_clock'), (tr('Region & language'), 'kcm_regionandlang')]),
           'about' => kde([(tr('About'), 'kcm_about-distro')]),
