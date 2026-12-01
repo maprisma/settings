@@ -15,6 +15,7 @@ import 'package:maprisma_ui/window_style.dart';
 import 'home.dart';
 import 'core_call.dart';
 import 'jobs_model.dart';
+import 'shortcuts_page.dart' show ShortcutDialog;
 import 'skin.dart';
 import 'theme.dart';
 import 'window.dart';
@@ -179,6 +180,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
   /// F12 without Ctrl, Shift, Alt or Super, wherever the keyboard is (also in a dialog).
   bool _f12(KeyEvent event) {
     if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.f12) return false;
+    if (ShortcutDialog.isCapturing) return false;
     final keys = HardwareKeyboard.instance;
     if (keys.isControlPressed || keys.isShiftPressed || keys.isAltPressed || keys.isMetaPressed) return false;
     if (!screenshotKey) return false;

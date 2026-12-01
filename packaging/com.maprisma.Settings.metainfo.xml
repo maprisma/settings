@@ -15,6 +15,18 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.13.0" date="2026-12-01">
+      <description>
+        <ul>
+          <li>Global Quick Search command palette (Ctrl+K) across all 21 settings pages and keywords</li>
+          <li>Theme search (Ctrl+F) and Favorites filter chip on the Theme page</li>
+          <li>Shortcuts Conflicts filter pill and Markdown cheat sheet copy button</li>
+          <li>Global F5 / Ctrl+R refresh for the active page without losing sidebar state</li>
+          <li>Security hardening for Lua action validation, DNS IP validation, private config writes, and root temp files</li>
+          <li>WCAG contrast-aware status colors, F12 shortcut capture fix, and consistent sidebar separator/Esc behavior</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.12.2" date="2026-12-01"/>
     <release version="0.12.1" date="2026-11-29"/>
     <release version="0.12.0" date="2026-11-29"/>

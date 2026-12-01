@@ -75,6 +75,8 @@ class ManagerHomeState extends State<ManagerHome> {
   final systemAppsKey = GlobalKey<SystemAppsPageState>();
   final appsKey = GlobalKey<AppsPageState>();
   final shortcutsSearchFocus = FocusNode();
+  final themeSearchFocus = FocusNode();
+  final ValueNotifier<int> _refreshTrigger = ValueNotifier<int>(0);
 
   /// The desktop as apps.list told it ('other': no bar of ours, so no Bar page).
   String desktop = 'cosmic';
@@ -88,15 +90,28 @@ class ManagerHomeState extends State<ManagerHome> {
   /// Enum order, one separator above Settings (as COSMIC Settings has it).
   static List<String> defaultOrder() => [for (final s in Section.values) if (s != Section.settings) s.name, separator, Section.settings.name];
 
-  /// A saved order made fit: unknown names and doubled separators go, pages added since it was
-  /// saved come in after the page they follow in [defaultOrder].
+  /// Strips leading, trailing, and consecutive [separator] entries.
+  static List<String> normalizeSeparators(List<String> list) {
+    final out = <String>[];
+    for (final e in list) {
+      if (e == separator && (out.isEmpty || out.last == separator)) continue;
+      out.add(e);
+    }
+    while (out.isNotEmpty && out.last == separator) {
+      out.removeLast();
+    }
+    return out;
+  }
+
+  /// A saved order made fit: unknown names and doubled/leading/trailing separators go, pages
+  /// added since it was saved come in after the page they follow in [defaultOrder].
   static List<String> mergeOrder(List? saved) {
     if (saved == null || saved.isEmpty) return defaultOrder();
     final known = {for (final s in Section.values) s.name};
     final out = <String>[];
     for (final v in saved) {
       if (v == separator) {
-        if (out.isNotEmpty && out.last == separator) continue;
+        if (out.isEmpty || out.last == separator) continue;
         out.add(separator);
       } else if (v is String && known.contains(v) && !out.contains(v)) {
         out.add(v);
@@ -107,7 +122,7 @@ class ManagerHomeState extends State<ManagerHome> {
       final before = i == 0 ? -1 : out.indexOf(Section.values[i - 1].name);
       out.insert(before + 1, s.name);
     }
-    return out;
+    return normalizeSeparators(out);
   }
 
   bool _shown(String entry) => entry == separator || (entry != Section.bar.name || desktop != 'other');
@@ -117,14 +132,16 @@ class ManagerHomeState extends State<ManagerHome> {
 
   List<Section> get sections => [for (final e in entries) if (e != separator) Section.values.byName(e)];
 
-  /// The sidebar was reordered to [shown]: hidden pages keep their place, the order is saved.
+  /// The sidebar was reordered to [shown]: hidden pages keep their place, consecutive/leading/
+  /// trailing separators are normalized, and the order is saved.
   void reorder(List<String> shown) {
     final next = List.of(shown);
     for (final (i, e) in order.indexed) {
       if (!_shown(e)) next.insert(min(i, next.length), e);
     }
-    setState(() => order = next);
-    unawaited(_saveOrder(next));
+    final normalized = normalizeSeparators(next);
+    setState(() => order = normalized);
+    unawaited(_saveOrder(normalized));
   }
 
   /// The default order back (the saved one is removed).
@@ -196,6 +213,54 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.settings => tr('Settings'),
   };
 
+  /// Searchable keywords for the Ctrl+K Quick Search command palette.
+  static String keywords(Section s) => switch (s) {
+    Section.systemApps => tr('apps installed packages updates pacman flatpak uninstall'),
+    Section.apps => tr('maprisma apps launcher theme mail narrator translator playground dictation install update'),
+    Section.network => tr('network wifi wireless ethernet vpn lan devices monitor ip connections bandwidth'),
+    Section.bluetooth => tr('bluetooth bt headphones speaker mouse keyboard pair devices'),
+    Section.appearance => tr('appearance animations hyprland look windows rounding blur'),
+    Section.theme => tr('theme themes colors dark light wallpapers favorites palette'),
+    Section.presets => tr('presets workspaces tiling layouts split autostart app presets'),
+    Section.bar => tr('bar panel dock applets tray icons top bar'),
+    Section.displays => tr('displays monitors screen resolution refresh rate scale hdr vrr orientation'),
+    Section.sound => tr('sound audio volume pipewire microphone speaker output input mute amplification'),
+    Section.notifications => tr('notifications alerts dnd do not disturb notifier history popups'),
+    Section.ai => tr('ai assistant helper rules claude codex gemini updates web search'),
+    Section.voice => tr('voice dictation speech whisper wake word noise cancel pipewire microphone'),
+    Section.power => tr('power battery performance balanced power saver idle sleep suspend lock'),
+    Section.optimize => tr('optimize mirrors dns bbr tcp wifi powersave bluetooth tuning speed pacman'),
+    Section.input => tr('input keyboard mouse touchpad layout repeat rate natural scroll'),
+    Section.shortcuts => tr('shortcuts keybindings hotkeys keys binds conflicts cheat sheet chords'),
+    Section.applications => tr('applications default apps browser terminal file manager autostart'),
+    Section.time => tr('time clock timezone ntp date locale language region'),
+    Section.about => tr('about system hardware cpu gpu memory kernel version os'),
+    Section.settings => tr('settings language corners skin screenshot f12 preferences'),
+  };
+
+  /// Refreshes whichever section is currently open (F5 / Ctrl+R).
+  void refreshCurrentPage() {
+    if (section == Section.systemApps) {
+      unawaited(systemAppsKey.currentState?.checkUpdates(force: true));
+    } else if (section == Section.apps) {
+      unawaited(appsKey.currentState?.checkUpdates(force: true));
+    } else if (section == Section.settings) {
+      unawaited(widget.onSettingsChanged?.call());
+    } else {
+      _refreshTrigger.value++;
+    }
+  }
+
+  /// Opens the Ctrl+K global quick-search command palette and jumps to the picked section.
+  Future<void> openQuickSearch() async {
+    if (!mounted) return;
+    final picked = await showDialog<Section>(
+      context: context,
+      builder: (_) => QuickSearchDialog(sections: sections, current: section),
+    );
+    if (picked != null && mounted) open(picked);
+  }
+
   void open(Section s) {
     if (navOpen) setState(() => navOpen = false);
     if (!sections.contains(s) || s == section) return;
@@ -209,11 +274,24 @@ class ManagerHomeState extends State<ManagerHome> {
   }
 
   bool _keys(KeyEvent event) {
-    if (event is! KeyDownEvent || !HardwareKeyboard.instance.isControlPressed) return false;
-    if (HardwareKeyboard.instance.isAltPressed || HardwareKeyboard.instance.isMetaPressed) return false;
+    if (event is! KeyDownEvent) return false;
     // Only while no dialog or menu is above the window.
     if (ModalRoute.of(context)?.isCurrent == false) return false;
+    final hw = HardwareKeyboard.instance;
     final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.f5 && !hw.isControlPressed && !hw.isShiftPressed && !hw.isAltPressed && !hw.isMetaPressed) {
+      refreshCurrentPage();
+      return true;
+    }
+    if (!hw.isControlPressed || hw.isAltPressed || hw.isMetaPressed) return false;
+    if (k == LogicalKeyboardKey.keyR && !hw.isShiftPressed) {
+      refreshCurrentPage();
+      return true;
+    }
+    if (k == LogicalKeyboardKey.keyK && !hw.isShiftPressed) {
+      unawaited(openQuickSearch());
+      return true;
+    }
     final digits = [
       LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4, LogicalKeyboardKey.digit5,
       LogicalKeyboardKey.digit6, LogicalKeyboardKey.digit7, LogicalKeyboardKey.digit8, LogicalKeyboardKey.digit9,
@@ -224,7 +302,7 @@ class ManagerHomeState extends State<ManagerHome> {
       return true;
     }
     if (k == LogicalKeyboardKey.keyB && desktop != 'other') {
-      open(section == Section.bar ? Section.apps : Section.bar);
+      open(section == Section.bar ? Section.systemApps : Section.bar);
       return true;
     }
     if (k == LogicalKeyboardKey.comma) {
@@ -236,6 +314,8 @@ class ManagerHomeState extends State<ManagerHome> {
         appsKey.currentState?.filterFocus.requestFocus();
       } else if (section == Section.shortcuts) {
         shortcutsSearchFocus.requestFocus();
+      } else if (section == Section.theme) {
+        themeSearchFocus.requestFocus();
       } else {
         open(Section.systemApps);
         systemAppsKey.currentState?.filterFocus.requestFocus();
@@ -294,6 +374,8 @@ class ManagerHomeState extends State<ManagerHome> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_keys);
     shortcutsSearchFocus.dispose();
+    themeSearchFocus.dispose();
+    _refreshTrigger.dispose();
     super.dispose();
   }
 
@@ -305,7 +387,7 @@ class ManagerHomeState extends State<ManagerHome> {
       core: widget.core,
       apps: appsKey.currentState?.apps ?? const [],
       embedded: true,
-      onLeave: () => open(Section.apps),
+      onLeave: () => open(Section.systemApps),
       onIconsChanged: () => unawaited(appsKey.currentState?.reload()),
     ),
     Section.power => PowerPage(key: const ValueKey('power-page'), core: widget.core),
@@ -316,7 +398,7 @@ class ManagerHomeState extends State<ManagerHome> {
       theme: appsKey.currentState?.apps.where((a) => a['id'] == 'theme').firstOrNull,
       onShowApps: () => open(Section.apps),
     ),
-    Section.theme => ThemePage(key: const ValueKey('theme-page'), core: widget.core, onShowApps: () => open(Section.apps)),
+    Section.theme => ThemePage(key: const ValueKey('theme-page'), core: widget.core, onShowApps: () => open(Section.apps), searchFocus: themeSearchFocus),
     Section.presets => PresetsPage(key: const ValueKey('presets-page'), core: widget.core, onShowApps: () => open(Section.apps)),
     Section.network => NetworkPage(key: const ValueKey('network-page'), core: widget.core),
     Section.bluetooth => BluetoothPage(key: const ValueKey('bluetooth-page'), core: widget.core),
@@ -390,7 +472,8 @@ class ManagerHomeState extends State<ManagerHome> {
           offstage: section != Section.apps,
           child: ExcludeFocus(excluding: section != Section.apps, child: TickerMode(enabled: section == Section.apps, child: apps)),
         ),
-        if (section != Section.systemApps && section != Section.apps) Positioned.fill(child: _page(section)),
+        if (section != Section.systemApps && section != Section.apps)
+          Positioned.fill(child: PageRefreshScope(trigger: _refreshTrigger, child: _page(section))),
         if (condensed && navOpen)
           Positioned.fill(
             child: CallbackShortcuts(
@@ -400,7 +483,7 @@ class ManagerHomeState extends State<ManagerHome> {
                 child: Container(
                   color: Theme.of(context).colorScheme.surface,
                   alignment: Alignment.topLeft,
-                  child: Sidebar(entries: entries, selected: section, onSelected: open, onReorder: reorder, onReset: resetOrder, full: true),
+                  child: Sidebar(entries: entries, selected: section, onSelected: open, onReorder: reorder, onReset: resetOrder, onQuickSearch: openQuickSearch, full: true),
                 ),
               ),
             ),
@@ -412,7 +495,7 @@ class ManagerHomeState extends State<ManagerHome> {
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Sidebar(entries: entries, selected: section, onSelected: open, onReorder: reorder, onReset: resetOrder),
+            Sidebar(entries: entries, selected: section, onSelected: open, onReorder: reorder, onReset: resetOrder, onQuickSearch: openQuickSearch),
             Expanded(child: pages),
           ],
         ),
@@ -434,6 +517,13 @@ class ManagerHomeState extends State<ManagerHome> {
                   onPressed: () => setState(() => navOpen = !navOpen),
                   icon: const Icon(Icons.menu),
                 ),
+                const Spacer(),
+                IconButton(
+                  key: const ValueKey('nav-quick-search-condensed'),
+                  tooltip: tr('Quick search (Ctrl+K)'),
+                  onPressed: openQuickSearch,
+                  icon: const Icon(Icons.search, size: 20),
+                ),
               ],
             ),
           ),
@@ -450,12 +540,13 @@ class ManagerHomeState extends State<ManagerHome> {
 /// order ([onReorder] gets the new list); right-click adds a separator below an entry, removes
 /// one, or puts the default order back ([onReset]).
 class Sidebar extends StatelessWidget {
-  const Sidebar({super.key, required this.entries, required this.selected, required this.onSelected, this.onReorder, this.onReset, this.full = false});
+  const Sidebar({super.key, required this.entries, required this.selected, required this.onSelected, this.onReorder, this.onReset, this.onQuickSearch, this.full = false});
   final List<String> entries;
   final Section selected;
   final ValueChanged<Section> onSelected;
   final ValueChanged<List<String>>? onReorder;
   final VoidCallback? onReset;
+  final VoidCallback? onQuickSearch;
   final bool full;
 
   /// COSMIC's nav_bar: at most 280 wide, 8 padding, 32 px rows 8 apart, 16 px icons.
@@ -475,13 +566,14 @@ class Sidebar extends StatelessWidget {
 
   Future<void> _menu(BuildContext context, Offset at, int? index) async {
     final isSep = index != null && entries[index] == _sep;
+    final canAdd = !isSep && index != null && index < entries.length - 1 && entries[index + 1] != _sep;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
       items: [
         if (isSep) PopupMenuItem(key: const ValueKey('nav-menu-remove'), value: 'remove', child: Text(tr('Remove this separator'))),
-        if (!isSep) PopupMenuItem(key: const ValueKey('nav-menu-add'), value: 'add', child: Text(index == null ? tr('Add a separator') : tr('Add a separator below'))),
+        if (!isSep) PopupMenuItem(key: const ValueKey('nav-menu-add'), enabled: canAdd, value: 'add', child: Text(index == null ? tr('Add a separator') : tr('Add a separator below'))),
         PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: Text(tr('Default order'))),
       ],
     );
@@ -489,7 +581,7 @@ class Sidebar extends StatelessWidget {
       case 'remove':
         onReorder?.call(List.of(entries)..removeAt(index!));
       case 'add':
-        onReorder?.call(List.of(entries)..insert(index == null ? entries.length : index + 1, _sep));
+        if (canAdd) onReorder?.call(List.of(entries)..insert(index + 1, _sep));
       case 'reset':
         onReset?.call();
     }
@@ -543,24 +635,224 @@ class Sidebar extends StatelessWidget {
         border: skin == null ? null : Border.all(color: skin.borderTint.withValues(alpha: 0.48), width: skin.borderWidth),
       ),
       child: FocusTraversalGroup(
-        // The pages scroll in a low window; a right-click below the entries adds a separator at the end.
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onSecondaryTapUp: canMove ? (d) => _menu(context, d.globalPosition, null) : null,
-          child: !canMove
-              ? ListView(children: [for (var i = 0; i < entries.length; i++) item(context, i)])
-              : ReorderableListView.builder(
-                  buildDefaultDragHandles: false,
-                  itemCount: entries.length,
-                  itemBuilder: item,
-                  onReorderItem: (from, to) => onReorder!(moved(entries, from, to)),
-                  proxyDecorator: (child, _, _) => Material(
-                    color: scheme.surfaceContainerHighest,
-                    elevation: 3,
-                    borderRadius: BorderRadius.circular(r),
-                    child: child,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (onQuickSearch != null) ...[
+              Tooltip(
+                message: tr('Quick search (Ctrl+K)'),
+                child: Material(
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(r),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('nav-quick-search'),
+                    onTap: onQuickSearch,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      child: Row(
+                        children: [
+                          Icon(Icons.search, size: 16, color: scheme.onSurfaceVariant),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tr('Quick search…'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ),
+                          Text(
+                            'Ctrl+K',
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant.withValues(alpha: 0.75)),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onSecondaryTapUp: canMove ? (d) => _menu(context, d.globalPosition, null) : null,
+                child: !canMove
+                    ? ListView(children: [for (var i = 0; i < entries.length; i++) item(context, i)])
+                    : ReorderableListView.builder(
+                        buildDefaultDragHandles: false,
+                        itemCount: entries.length,
+                        itemBuilder: item,
+                        onReorderItem: (from, to) => onReorder!(moved(entries, from, to)),
+                        proxyDecorator: (child, _, _) => Material(
+                          color: scheme.surfaceContainerHighest,
+                          elevation: 3,
+                          borderRadius: BorderRadius.circular(r),
+                          child: child,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Modal Quick-Search / Command Palette (Ctrl+K) indexing all sidebar sections and keywords.
+class QuickSearchDialog extends StatefulWidget {
+  const QuickSearchDialog({super.key, required this.sections, required this.current});
+  final List<Section> sections;
+  final Section current;
+
+  @override
+  State<QuickSearchDialog> createState() => _QuickSearchDialogState();
+}
+
+class _QuickSearchDialogState extends State<QuickSearchDialog> {
+  final _ctrl = TextEditingController();
+  String _query = '';
+  int _selected = 0;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  List<Section> _matches() {
+    final tokens = _query.trim().toLowerCase().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return widget.sections;
+    return [
+      for (final s in widget.sections)
+        if (_matchesSection(s, tokens)) s,
+    ];
+  }
+
+  bool _matchesSection(Section s, List<String> tokens) {
+    final hay = '${ManagerHomeState.name(s)} ${s.name} ${ManagerHomeState.keywords(s)}'.toLowerCase();
+    return tokens.every(hay.contains);
+  }
+
+  void _pick(Section s) => Navigator.of(context).pop(s);
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event, List<Section> hits) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (hits.isEmpty) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      setState(() => _selected = (_selected + 1) % hits.length);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      setState(() => _selected = (_selected - 1 + hits.length) % hits.length);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final radius = cornerSizes(context).radius;
+    final hits = _matches();
+    final idx = hits.isEmpty ? 0 : _selected.clamp(0, hits.length - 1);
+
+    return Dialog(
+      key: const ValueKey('quick-search-dialog'),
+      insetPadding: const EdgeInsets.all(24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 480),
+        child: Focus(
+          onKeyEvent: (node, event) => _onKey(node, event, hits),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                child: TextField(
+                  key: const ValueKey('quick-search-field'),
+                  controller: _ctrl,
+                  autofocus: true,
+                  onChanged: (v) => setState(() {
+                    _query = v;
+                    _selected = 0;
+                  }),
+                  onSubmitted: (_) {
+                    if (hits.isNotEmpty) _pick(hits[idx]);
+                  },
+                  decoration: InputDecoration(
+                    hintText: tr('Jump to a setting or page (e.g. DNS, BBR, HDR, Shortcuts)…'),
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: tr('Clear'),
+                            onPressed: () {
+                              _ctrl.clear();
+                              setState(() {
+                                _query = '';
+                                _selected = 0;
+                              });
+                            },
+                            icon: const Icon(Icons.close, size: 16),
+                          ),
+                  ),
+                ),
+              ),
+              Divider(height: 1, color: scheme.outlineVariant.withValues(alpha: 0.4)),
+              Flexible(
+                child: hits.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(
+                            tr('No matching settings pages.'),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        itemCount: hits.length,
+                        itemBuilder: (context, i) {
+                          final s = hits[i];
+                          final active = i == idx;
+                          final isCurrent = s == widget.current;
+                          return ListTile(
+                            key: ValueKey('quick-search-item-${s.name}'),
+                            dense: true,
+                            selected: active,
+                            selectedTileColor: scheme.primary.withValues(alpha: 0.14),
+                            leading: Icon(
+                              ManagerHomeState.icon(s, on: active || isCurrent),
+                              size: 18,
+                              color: active || isCurrent ? scheme.primary : scheme.onSurfaceVariant,
+                            ),
+                            title: Text(
+                              ManagerHomeState.name(s),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: active || isCurrent ? FontWeight.w600 : FontWeight.w400,
+                              ),
+                            ),
+                            trailing: isCurrent
+                                ? Text(
+                                    tr('Open'),
+                                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.primary),
+                                  )
+                                : null,
+                            onTap: () => _pick(s),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -150,6 +150,7 @@ ThemeData applySkinToTheme(ThemeData base, String? skin, {double? radius}) {
     secondaryContainer: selection,
     onSecondaryContainer: st.foreground,
     error: base.colorScheme.error,
+    onError: base.colorScheme.error.computeLuminance() > 0.179 ? Colors.black : Colors.white,
   );
 
   final cardColor = Color.alphaBlend(st.bgTint.withValues(alpha: 0.28), st.windowBg);

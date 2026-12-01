@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart'
     show
         editableShortcutCategories,
+        findShortcutConflictIndices,
+        formatMarkdownCheatSheet,
         isMouseShortcut,
         isOriginalOrigin,
         modLabels,
@@ -84,6 +86,7 @@ _CatMeta _categoryMeta(String cat) => switch (cat) {
 
 const _filterModes = <(String, String)>[
   ('all', 'All'),
+  ('conflicts', 'Conflicts'),
   ('custom_all', 'Custom'),
   ('apps', 'Apps'),
   ('navigation', 'Navigation'),
@@ -168,7 +171,12 @@ class _ShortcutsBody extends StatefulWidget {
   State<_ShortcutsBody> createState() => _ShortcutsBodyState();
 }
 
-class _ShortcutsBodyState extends State<_ShortcutsBody> {
+class _ShortcutsBodyState extends State<_ShortcutsBody> with PageRefreshListener {
+  @override
+  void onPageRefresh() {
+    if (!_busy) unawaited(_load());
+  }
+
   Map<String, dynamic>? _data;
   String? _error;
   bool _loading = true;
@@ -316,10 +324,23 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
     await _mutate(res.route, res.params, toast: res.toast, testPayload: res.testPayload);
   }
 
-  bool _matches(Map<String, dynamic> item) {
+  Future<void> _copyCheatSheet() async {
+    final md = formatMarkdownCheatSheet(
+      _items,
+      keycodeMap: _keycodeMap,
+      title: tr('Keyboard Shortcuts'),
+      categoryTitle: (c) => _categoryMeta(c).title,
+    );
+    await Clipboard.setData(ClipboardData(text: md));
+    if (mounted) _showToast(tr('Shortcut cheat sheet copied to clipboard.'));
+  }
+
+  bool _matches(Map<String, dynamic> item, {required bool isConflict}) {
     final etype = '${item['entry_type'] ?? ''}';
     final isOrig = item['is_original'] == true;
-    if (_filterMode == 'custom_all') {
+    if (_filterMode == 'conflicts') {
+      if (!isConflict) return false;
+    } else if (_filterMode == 'custom_all') {
       if (etype == 'disabled' || isOrig) return false;
     } else if (_filterMode == 'originals_all') {
       if (etype == 'disabled' || !isOrig) return false;
@@ -368,9 +389,15 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
     return map;
   }
 
-  int _pillCount(String fid, List<Map<String, dynamic>> all, Map<String, List<Map<String, dynamic>>> allGrouped) =>
+  int _pillCount(
+    String fid,
+    List<Map<String, dynamic>> all,
+    Map<String, List<Map<String, dynamic>>> allGrouped,
+    Set<int> conflicts,
+  ) =>
       switch (fid) {
         'all' => all.where((it) => it['entry_type'] != 'disabled').length,
+        'conflicts' => conflicts.length,
         'custom_all' => all.where((it) => it['entry_type'] != 'disabled' && it['is_original'] != true).length,
         'originals_all' => all.where((it) => it['entry_type'] != 'disabled' && it['is_original'] == true).length,
         _ => allGrouped[fid]?.length ?? 0,
@@ -379,11 +406,19 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final marks = markColors(context);
+    final wide = MediaQuery.sizeOf(context).width >= 760;
     final canUndo = _data?['canUndo'] == true;
     final undoLabel = '${_data?['undoLabel'] ?? ''}';
     final allItems = _items;
+    final conflictIndices = findShortcutConflictIndices(allItems);
+    final conflictItems = Set<Map<String, dynamic>>.identity()
+      ..addAll([for (final i in conflictIndices) allItems[i]]);
     final allGrouped = _grouped(allItems);
-    final filtered = [for (final it in allItems) if (_matches(it)) it];
+    final filtered = [
+      for (var i = 0; i < allItems.length; i++)
+        if (_matches(allItems[i], isConflict: conflictIndices.contains(i))) allItems[i],
+    ];
     final shownGrouped = _grouped(filtered);
     final forceExpand = _query.trim().isNotEmpty || (_filterMode != 'all' && _filterMode != 'originals_all');
 
@@ -396,6 +431,21 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
           icon: const Icon(Icons.add, size: 18),
           label: Text(tr('New shortcut')),
         ),
+        const SizedBox(width: 6),
+        if (wide)
+          OutlinedButton.icon(
+            key: const ValueKey('shortcuts-copy-cheatsheet'),
+            onPressed: (_busy || _data == null) ? null : () => unawaited(_copyCheatSheet()),
+            icon: const Icon(Icons.content_copy, size: 16),
+            label: Text(tr('Copy cheat sheet')),
+          )
+        else
+          IconButton(
+            key: const ValueKey('shortcuts-copy-cheatsheet'),
+            tooltip: tr('Copy cheat sheet'),
+            onPressed: (_busy || _data == null) ? null : () => unawaited(_copyCheatSheet()),
+            icon: const Icon(Icons.content_copy, size: 18),
+          ),
         const SizedBox(width: 4),
         IconButton(
           key: const ValueKey('shortcuts-undo'),
@@ -486,10 +536,14 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
             children: [
               for (final (fid, flabel) in _filterModes)
                 Builder(builder: (context) {
-                  final cnt = _pillCount(fid, allItems, allGrouped);
+                  final cnt = _pillCount(fid, allItems, allGrouped, conflictIndices);
+                  final isConflictPill = fid == 'conflicts';
                   final lbl = cnt > 0 ? '${tr(flabel)} ($cnt)' : tr(flabel);
                   return ChoiceChip(
                     key: ValueKey('shortcuts-filter-$fid'),
+                    avatar: isConflictPill && cnt > 0
+                        ? Icon(Icons.warning_amber_rounded, size: 16, color: marks.update)
+                        : null,
                     label: Text(lbl),
                     selected: _filterMode == fid,
                     onSelected: (_) => setState(() => _filterMode = fid),
@@ -501,14 +555,22 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
           // Subcategory group cards
           for (final cat in shortcutCategories)
             if ((shownGrouped[cat] ?? const []).isNotEmpty)
-              _buildGroupCard(context, cat, shownGrouped[cat]!, expanded: forceExpand || _expanded.contains(cat)),
+              _buildGroupCard(
+                context,
+                cat,
+                shownGrouped[cat]!,
+                expanded: forceExpand || _expanded.contains(cat),
+                conflictItems: conflictItems,
+              ),
           if (filtered.isEmpty)
             SettingsSection(
               children: [
                 SettingsItem(
                   title: _query.trim().isNotEmpty
                       ? trf('No shortcuts match “{0}”.', [_query.trim()])
-                      : (_filterMode == 'disabled' ? tr('No disabled shortcuts.') : tr('No shortcuts in this category yet.')),
+                      : _filterMode == 'conflicts'
+                          ? tr('No conflicting shortcuts.')
+                          : (_filterMode == 'disabled' ? tr('No disabled shortcuts.') : tr('No shortcuts in this category yet.')),
                 ),
               ],
             ),
@@ -517,7 +579,13 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
     );
   }
 
-  Widget _buildGroupCard(BuildContext context, String cat, List<Map<String, dynamic>> items, {required bool expanded}) {
+  Widget _buildGroupCard(
+    BuildContext context,
+    String cat,
+    List<Map<String, dynamic>> items, {
+    required bool expanded,
+    required Set<Map<String, dynamic>> conflictItems,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final radius = cornerSizes(context).radius;
     final meta = _categoryMeta(cat);
@@ -579,7 +647,7 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
             Divider(height: 1, thickness: 1, color: scheme.outlineVariant.withValues(alpha: 0.35)),
             for (var i = 0; i < items.length; i++) ...[
               if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: scheme.outlineVariant.withValues(alpha: 0.2)),
-              _buildRow(context, items[i]),
+              _buildRow(context, items[i], isConflict: conflictItems.contains(items[i])),
             ],
           ],
         ],
@@ -587,13 +655,15 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
     );
   }
 
-  Widget _buildRow(BuildContext context, Map<String, dynamic> item) {
+  Widget _buildRow(BuildContext context, Map<String, dynamic> item, {bool isConflict = false}) {
     final scheme = Theme.of(context).colorScheme;
+    final marks = markColors(context);
     final etype = '${item['entry_type'] ?? ''}';
     final combo = Map<String, dynamic>.from((item['combo'] as Map?) ?? const {});
     final origCombo = item['orig_combo'] is Map ? Map<String, dynamic>.from(item['orig_combo'] as Map) : null;
     final desc = '${item['description'] ?? ''}';
     final parts = <String>[
+      if (isConflict) tr('Conflict'),
       if ('${item['source_label'] ?? ''}'.isNotEmpty) '${item['source_label']}',
       if (etype == 'override' && origCombo != null) trf('changed from {0}', [shortcutComboLabel(origCombo, _keycodeMap)]),
       if (etype == 'custom' && '${item['replaces'] ?? ''}'.isNotEmpty) trf('replaces “{0}”', ['${item['replaces']}']),
@@ -614,14 +684,24 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  desc,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: etype == 'disabled' ? scheme.onSurfaceVariant : scheme.onSurface,
-                  ),
+                Row(
+                  children: [
+                    if (isConflict) ...[
+                      Icon(Icons.warning_amber_rounded, size: 16, color: marks.update),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Text(
+                        desc,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: etype == 'disabled' ? scheme.onSurfaceVariant : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (parts.isNotEmpty)
                   Text(
@@ -782,6 +862,85 @@ class _DialogResult {
   final (String, String, String)? testPayload;
 }
 
+/// Opens the resizable [ShortcutDialog] from any page (such as Apps or Maprisma Apps),
+/// pre-selecting [app] and an optional freedesktop [actionId] (e.g. a Private Window action).
+Future<void> openAddShortcutForApp(
+  BuildContext context,
+  CoreCall core, {
+  required Map<String, dynamic> app,
+  String actionId = '',
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  Map<String, dynamic> data;
+  try {
+    data = await core('shortcuts.list');
+  } on ServiceError catch (e) {
+    messenger?.showSnackBar(
+      SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))),
+    );
+    return;
+  }
+  if (!context.mounted) return;
+  final items = [
+    for (final x in (data['items'] as List?) ?? const [])
+      if (x is Map) Map<String, dynamic>.from(x),
+  ];
+  final keycodeMap = {
+    for (final e in ((data['keycode_map'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+  };
+  Size? initialSize;
+  try {
+    final s = await core('settings.read');
+    final raw = s['shortcut_dialog_size'];
+    if (raw is List && raw.length == 2 && raw[0] is num && raw[1] is num) {
+      initialSize = Size(
+        (raw[0] as num).toDouble().clamp(440.0, 1800.0),
+        (raw[1] as num).toDouble().clamp(460.0, 1400.0),
+      );
+    }
+  } catch (_) {}
+  if (!context.mounted) return;
+  final res = await showDialog<_DialogResult>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => ShortcutDialog(
+      core: core,
+      items: items,
+      keycodeMap: keycodeMap,
+      initialApp: app,
+      initialActionId: actionId,
+      initialSize: initialSize,
+      allowTwoStep: '${data['backend'] ?? 'hyprland'}' == 'hyprland',
+    ),
+  );
+  if (res == null || !context.mounted) return;
+  try {
+    await core(res.route, res.params);
+    if (!context.mounted) return;
+    final tp = res.testPayload;
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(res.toast),
+          duration: tp == null ? const Duration(seconds: 4) : const Duration(seconds: 6),
+          action: tp == null
+              ? null
+              : SnackBarAction(
+                  label: tr('Test'),
+                  onPressed: () => unawaited(
+                    core('shortcuts.test', {'action_kind': tp.$1, 'action_value': tp.$2}).catchError((_) => <String, dynamic>{}),
+                  ),
+                ),
+        ),
+      );
+  } on ServiceError catch (e) {
+    messenger?.showSnackBar(
+      SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))),
+    );
+  }
+}
+
 /// Resizable App Manager-style Shortcut Overlay Dialog.
 class ShortcutDialog extends StatefulWidget {
   const ShortcutDialog({
@@ -790,15 +949,25 @@ class ShortcutDialog extends StatefulWidget {
     required this.items,
     required this.keycodeMap,
     this.item,
+    this.initialApp,
+    this.initialActionId = '',
     this.initialSize,
     this.onSizeChanged,
     this.allowTwoStep = true,
   });
+
+  /// True while a [ShortcutDialog] is actively capturing a shortcut key so global handlers
+  /// (such as F12 screenshots) do not steal the pressed key.
+  static bool get isCapturing => _capturingCount > 0;
+  static int _capturingCount = 0;
+
   final CoreCall core;
   final bool allowTwoStep;
   final List<Map<String, dynamic>> items;
   final Map<String, String> keycodeMap;
   final Map<String, dynamic>? item;
+  final Map<String, dynamic>? initialApp;
+  final String initialActionId;
   final Size? initialSize;
   final Future<void> Function(Size size)? onSizeChanged;
 
@@ -884,6 +1053,9 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
         final cat = '${widget.item!['category'] ?? 'custom'}';
         if (editableShortcutCategories.contains(cat)) _category = cat;
       }
+    } else if (widget.initialApp != null) {
+      _targetMode = 'app';
+      _category = 'apps';
     }
 
     HardwareKeyboard.instance.addHandler(_onKey);
@@ -900,7 +1072,11 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
   void dispose() {
     _saveSizeTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKey);
-    if (_capturing) unawaited(widget.core('shortcuts.capture', {'enabled': false}));
+    if (_capturing) {
+      _capturing = false;
+      ShortcutDialog._capturingCount = math.max(0, ShortcutDialog._capturingCount - 1);
+      unawaited(widget.core('shortcuts.capture', {'enabled': false}));
+    }
     _descCtrl.dispose();
     _cmdCtrl.dispose();
     _appSearchCtrl.dispose();
@@ -923,9 +1099,87 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
     try {
       final r = await widget.core('shortcuts.targets');
       if (!mounted) return;
+      final loadedApps = [
+        for (final a in (r['apps'] as List?) ?? const [])
+          if (a is Map) Map<String, dynamic>.from(a),
+      ];
+      final loadedBuiltins = [
+        for (final b in (r['builtins'] as List?) ?? const [])
+          if (b is Map) Map<String, dynamic>.from(b),
+      ];
+      Map<String, dynamic>? preselected;
+      var preselectedActionIdx = _selectedAppActionIdx;
+      if (widget.item == null && widget.initialApp != null) {
+        final want = widget.initialApp!;
+        final wantPath = '${want['desktopPath'] ?? want['desktop_path'] ?? want['desktop'] ?? ''}'.trim();
+        final wantId = '${want['desktopId'] ?? want['desktop_id'] ?? want['id'] ?? ''}'.trim();
+        final wantName = '${want['name'] ?? ''}'.trim().toLowerCase();
+        for (final info in loadedApps) {
+          if (wantPath.isNotEmpty && '${info['desktop_path'] ?? ''}' == wantPath) {
+            preselected = info;
+            break;
+          }
+          if (wantId.isNotEmpty &&
+              ('${info['desktop_id'] ?? ''}' == wantId || '${info['desktop_id'] ?? ''}' == '$wantId.desktop')) {
+            preselected = info;
+            break;
+          }
+        }
+        if (preselected == null && wantName.isNotEmpty) {
+          for (final info in loadedApps) {
+            if ('${info['name'] ?? ''}'.trim().toLowerCase() == wantName) {
+              preselected = info;
+              break;
+            }
+          }
+        }
+        if (preselected == null) {
+          final rawExec = '${want['exec'] ?? ''}'.trim();
+          final targetVal = wantPath.isNotEmpty ? wantPath : rawExec;
+          if (targetVal.isNotEmpty) {
+            preselected = {
+              'name': '${want['name'] ?? wantId}',
+              'desktop_id': wantId,
+              'desktop_path': wantPath,
+              'exec': rawExec,
+              'action_kind': wantPath.isNotEmpty ? 'launch' : 'command',
+              'action_value': targetVal,
+              'subtitle': wantId,
+              'actions': [
+                for (final act in ((want['actions'] as List?) ?? const []))
+                  if (act is Map && '${act['id'] ?? ''}'.isNotEmpty && wantPath.isNotEmpty)
+                    {
+                      'id': '${act['id']}',
+                      'name': '${act['name'] ?? act['id']}',
+                      'action_kind': 'launch',
+                      'action_value': '$wantPath:${act['id']}',
+                    },
+              ],
+            };
+            loadedApps.insert(0, preselected);
+          }
+        }
+        if (preselected != null) {
+          final acts = (preselected['actions'] as List?) ?? const [];
+          preselectedActionIdx = 0;
+          if (widget.initialActionId.isNotEmpty) {
+            for (var i = 0; i < acts.length; i++) {
+              final act = acts[i];
+              if (act is Map && '${act['id'] ?? ''}' == widget.initialActionId) {
+                preselectedActionIdx = i + 1;
+                break;
+              }
+            }
+          }
+        }
+      }
       setState(() {
-        _apps = [for (final a in (r['apps'] as List?) ?? const []) if (a is Map) Map<String, dynamic>.from(a)];
-        _builtins = [for (final b in (r['builtins'] as List?) ?? const []) if (b is Map) Map<String, dynamic>.from(b)];
+        _apps = loadedApps;
+        _builtins = loadedBuiltins;
+        if (preselected != null) {
+          _selectedApp = preselected;
+          _selectedAppActionIdx = preselectedActionIdx;
+        }
         _loadingTargets = false;
       });
     } catch (_) {
@@ -935,6 +1189,11 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
 
   void _setCapture(bool enabled) {
     if (_capturing == enabled) return;
+    if (enabled) {
+      ShortcutDialog._capturingCount++;
+    } else {
+      ShortcutDialog._capturingCount = math.max(0, ShortcutDialog._capturingCount - 1);
+    }
     setState(() => _capturing = enabled);
     if (enabled) _captureFocus.requestFocus();
     unawaited(widget.core('shortcuts.capture', {'enabled': enabled}));
@@ -1222,6 +1481,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final marks = markColors(context);
     final screen = MediaQuery.sizeOf(context);
     final maxW = math.max(460.0, math.min(1600.0, screen.width - 48));
     final maxH = math.max(420.0, math.min(1200.0, screen.height - 48));
@@ -1239,7 +1499,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
     String applyLabel = _isNew ? tr('Assign') : (_isCustomEdit ? tr('Save') : tr('Change'));
     if (_testStatus != null) {
       statusText = _testStatus!;
-      statusColor = _testStatusError ? scheme.error : Colors.green.shade400;
+      statusColor = _testStatusError ? scheme.error : marks.running;
     } else if (_hasTargetEditor && targetVal.isEmpty) {
       statusText = switch (_targetMode) {
         'command' => tr('Enter a command to run, then choose a key combination.'),
@@ -1259,14 +1519,14 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
       } else if (level == 'free' || level == 'same') {
         final tip = modsList.contains('SUPER') ? '' : ' ${tr('Without Super, apps can no longer receive it.')}';
         statusText = '${tr('✓ Free.')}$tip';
-        statusColor = Colors.green.shade400;
+        statusColor = marks.running;
       } else if (level == 'managed') {
         statusText = trf('Already assigned to “{0}”. Assigning replaces it.', [owner]);
-        statusColor = Colors.amber.shade400;
+        statusColor = marks.fresh;
         applyLabel = tr('Replace');
       } else if (level == 'custom') {
         statusText = trf('Your binding “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.', [owner]);
-        statusColor = Colors.amber.shade400;
+        statusColor = marks.fresh;
         applyLabel = tr('Rebind');
       } else {
         statusText = trf('Desktop default “{0}”. Assigning turns it off while this shortcut exists; removing brings it back.', [owner]);
@@ -1468,8 +1728,8 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
                         Wrap(
                           spacing: 12,
                           children: [
-                            Text('● ${tr('free')}', style: TextStyle(fontSize: 11, color: Colors.green.shade400)),
-                            Text('● ${tr('yours')}', style: TextStyle(fontSize: 11, color: Colors.amber.shade400)),
+                            Text('● ${tr('free')}', style: TextStyle(fontSize: 11, color: marks.running)),
+                            Text('● ${tr('yours')}', style: TextStyle(fontSize: 11, color: marks.fresh)),
                             Text('● ${tr('desktop default')}', style: TextStyle(fontSize: 11, color: scheme.primary)),
                           ],
                         ),
@@ -1814,6 +2074,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
 
   Widget _buildKeyChip(BuildContext context, String k, List<String> mods, {required bool compact}) {
     final scheme = Theme.of(context).colorScheme;
+    final marks = markColors(context);
     final combo = _pickingThen
         ? makeShortcutCombo(mods, _key, then: k)
         : (mods.isNotEmpty ? makeShortcutCombo(mods, k) : null);
@@ -1823,8 +2084,8 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
         : (_key != null && _key!.toLowerCase() == k.toLowerCase());
 
     final Color fg = switch (level) {
-      'free' => Colors.green.shade400,
-      'managed' || 'custom' => Colors.amber.shade400,
+      'free' => marks.running,
+      'managed' || 'custom' => marks.fresh,
       'omarchy' => scheme.primary,
       'same' => scheme.onSurface,
       _ => scheme.onSurfaceVariant,

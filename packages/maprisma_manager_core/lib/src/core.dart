@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:maprisma_core_kit/files.dart' show atomicPrivateWrite, makePrivateFolder;
+
 import 'translations.dart';
 
 import 'about.dart';
@@ -40,7 +42,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.12.2';
+const coreVersion = '0.13.0';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -483,10 +485,8 @@ final class CoreService {
       settings[key] = value;
     }
     final file = File(ctx.paths.settingsFile);
-    file.parent.createSync(recursive: true);
-    final temporary = File('${file.path}.tmp');
-    temporary.writeAsStringSync(jsonEncode(settings), flush: true);
-    temporary.renameSync(file.path);
+    makePrivateFolder(file.parent.path);
+    atomicPrivateWrite(file.path, jsonEncode(settings));
   }
 
   Ctx _withDesktop(Map<String, dynamic> params) {

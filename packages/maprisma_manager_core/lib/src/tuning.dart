@@ -130,7 +130,7 @@ final class NetTuneService {
     if (active != null) {
       final device = await _run(['nmcli', '-t', '-f', 'IP4.DNS', 'device', 'show', active['device']!]);
       final first = [for (final l in device.split('\n')) if (l.contains(':')) l.substring(l.indexOf(':') + 1).trim()].where((s) => s.isNotEmpty).firstOrNull;
-      if (first != null) targets['current'] = first;
+      if (first != null && InternetAddress.tryParse(first) != null) targets['current'] = first;
     }
     final results = await Future.wait([
       for (final e in targets.entries)
@@ -180,11 +180,17 @@ final class NetTuneService {
     final pkexec = ctx.runner.which('pkexec');
     if (pkexec == null) throw RouteError('unavailable', trf('{0} is missing', ['pkexec']));
     const onScript = r'''set -e
-mkdir -p "$(dirname "$1")"
-printf '# Maprisma Settings › Optimize › Network\nnet.core.default_qdisc = fq\nnet.ipv4.tcp_congestion_control = bbr\n' > "$1.tmp"
-chmod 0644 "$1.tmp"; mv -f "$1.tmp" "$1"
+dir="$(dirname "$1")"
+mkdir -p "$dir"
+[ ! -L "$1" ] || { echo "refusing symlink: $1" >&2; exit 1; }
+tmp="$(mktemp "$dir/.maprisma-net.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+printf '# Maprisma Settings › Optimize › Network\nnet.core.default_qdisc = fq\nnet.ipv4.tcp_congestion_control = bbr\n' > "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$1"
 sysctl -q -p "$1"''';
     const offScript = r'''set -e
+[ ! -L "$1" ] || { echo "refusing symlink: $1" >&2; exit 1; }
 rm -f "$1"
 sysctl -q -w net.ipv4.tcp_congestion_control=cubic net.core.default_qdisc=fq_codel''';
     await _run([pkexec, '/bin/sh', '-c', on ? onScript : offScript, 'sh', sysctlFile], timeout: _polkit);
@@ -258,14 +264,19 @@ final class BtTuneService {
     // $1 file, $2 section, $3 key, $4 value; the first line of the key in the section (or its
     // commented example) becomes the value, else it goes at the end of the section.
     const script = r'''set -e
+[ ! -L "$1" ] || { echo "refusing symlink: $1" >&2; exit 1; }
+dir="$(dirname "$1")"
+tmp="$(mktemp "$dir/.maprisma-bt.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
 awk -v sec="$2" -v key="$3" -v val="$4" '
   function flush() { if (insec && !done) { print key " = " val; done = 1 } }
   /^[[:space:]]*\[/ { flush(); insec = ($0 ~ "^[[:space:]]*\\[" sec "\\][[:space:]]*$"); print; next }
   insec && !done && $0 ~ "^[[:space:]]*#?[[:space:]]*" key "[[:space:]]*=" { print key " = " val; done = 1; next }
   { print }
   END { flush(); if (!done) { print ""; print "[" sec "]"; print key " = " val } }
-' "$1" > "$1.maprisma-tmp"
-chmod 0644 "$1.maprisma-tmp"; mv -f "$1.maprisma-tmp" "$1"
+' "$1" > "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$1"
 if command -v systemctl >/dev/null; then systemctl try-restart bluetooth.service; fi''';
     final r = await ctx.runner.run([pkexec, '/bin/sh', '-c', script, 'sh', file, options[key]![0], key, text], timeout: const Duration(minutes: 2));
     if (!r.ok) {

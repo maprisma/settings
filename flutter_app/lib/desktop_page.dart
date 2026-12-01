@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
 
@@ -203,6 +204,43 @@ class AppearancePage extends StatelessWidget {
   }
 }
 
+/// Delivers global F5 / Ctrl+R refresh signals from [ManagerHome] to whichever page is open.
+class PageRefreshScope extends InheritedWidget {
+  const PageRefreshScope({super.key, required this.trigger, required super.child});
+  final ValueListenable<int> trigger;
+
+  static ValueListenable<int>? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PageRefreshScope>()?.trigger;
+
+  @override
+  bool updateShouldNotify(PageRefreshScope oldWidget) => trigger != oldWidget.trigger;
+}
+
+/// Mixin that subscribes a page's [State] to [PageRefreshScope] and calls [onPageRefresh].
+mixin PageRefreshListener<T extends StatefulWidget> on State<T> {
+  ValueListenable<int>? _refreshSource;
+
+  void onPageRefresh();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = PageRefreshScope.maybeOf(context);
+    if (!identical(next, _refreshSource)) {
+      _refreshSource?.removeListener(onPageRefresh);
+      _refreshSource = next;
+      _refreshSource?.addListener(onPageRefresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    _refreshSource?.removeListener(onPageRefresh);
+    _refreshSource = null;
+    super.dispose();
+  }
+}
+
 /// A page that shows one route's answer and changes things through others: [load] keeps only
 /// the newest answer, [act] keeps the page busy until it shows the values as they are after the
 /// change, and nothing touches the page once it is gone.
@@ -215,11 +253,32 @@ mixin RoutePage<T extends StatefulWidget> on State<T> {
   String? error;
   bool working = false;
   int _loads = 0;
+  ValueListenable<int>? _refreshSource;
+
+  void onPageRefresh() => unawaited(load());
 
   @override
   void initState() {
     super.initState();
     unawaited(load());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = PageRefreshScope.maybeOf(context);
+    if (!identical(next, _refreshSource)) {
+      _refreshSource?.removeListener(onPageRefresh);
+      _refreshSource = next;
+      _refreshSource?.addListener(onPageRefresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    _refreshSource?.removeListener(onPageRefresh);
+    _refreshSource = null;
+    super.dispose();
   }
 
   Future<void> load() => loadFrom(getRoute, getParams);

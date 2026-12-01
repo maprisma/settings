@@ -31,14 +31,64 @@ class Corners extends ThemeExtension<Corners> {
   Corners lerp(Corners? other, double t) => other ?? this;
 }
 
-/// The marks' colours: running (green), update (orange), new (yellow),
-/// from the desktop's palette.
+/// WCAG 2.1 contrast ratio between two opaque colors (1.0 .. 21.0).
+double contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final hi = max(la, lb);
+  final lo = min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// Adjusts [fg]'s HSL lightness toward black (on a light [bg]) or white (on a dark [bg])
+/// until WCAG contrast against [bg] is at least [minRatio].
+Color ensureContrast(Color fg, Color bg, {double minRatio = 4.5}) {
+  if (contrastRatio(fg, bg) >= minRatio) return fg;
+  final hsl = HSLColor.fromColor(fg);
+  final lightBg = bg.computeLuminance() > 0.179;
+  var lo = lightBg ? 0.0 : hsl.lightness;
+  var hi = lightBg ? hsl.lightness : 1.0;
+  var best = hsl.withLightness(lightBg ? 0.0 : 1.0).toColor();
+  for (var i = 0; i < 18; i++) {
+    final mid = (lo + hi) / 2;
+    final candidate = hsl.withLightness(mid).toColor();
+    if (contrastRatio(candidate, bg) >= minRatio) {
+      best = candidate;
+      if (lightBg) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    } else {
+      if (lightBg) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+  }
+  return best;
+}
+
+/// The marks' colours: running/ok (green), update/warn (orange), fresh (amber/yellow),
+/// error (red), derived from the effective desktop/skin palette and WCAG-adjusted for contrast.
 class MarkColors extends ThemeExtension<MarkColors> {
-  const MarkColors({required this.running, required this.update, required this.fresh});
-  final Color running, update, fresh;
+  const MarkColors({
+    required this.running,
+    required this.update,
+    required this.fresh,
+    this.error = const Color(0xffc01c28),
+  });
+  final Color running, update, fresh, error;
+  Color get ok => running;
+  Color get warn => update;
   @override
-  MarkColors copyWith({Color? running, Color? update, Color? fresh}) =>
-      MarkColors(running: running ?? this.running, update: update ?? this.update, fresh: fresh ?? this.fresh);
+  MarkColors copyWith({Color? running, Color? update, Color? fresh, Color? error}) => MarkColors(
+    running: running ?? this.running,
+    update: update ?? this.update,
+    fresh: fresh ?? this.fresh,
+    error: error ?? this.error,
+  );
   @override
   MarkColors lerp(MarkColors? other, double t) => other ?? this;
 }
@@ -98,6 +148,7 @@ ThemeData appTheme(Brightness platform, Map colors, double radius, {Map? fonts, 
   );
   if (background != null) {
     final foreground = hexColor(effectiveColors, 'foreground') ?? scheme.onSurface;
+    final errorColor = hexColor(effectiveColors, 'red') ?? scheme.error;
     Color step(double amount) => Color.lerp(background, foreground, amount)!;
     scheme = scheme.copyWith(
       primary: hexColor(effectiveColors, 'accent') ?? scheme.primary,
@@ -118,9 +169,30 @@ ThemeData appTheme(Brightness platform, Map colors, double radius, {Map? fonts, 
       surfaceContainerHighest: step(.14),
       outlineVariant: step(.18),
       secondaryContainer: hexColor(effectiveColors, 'selection') ?? step(.2),
-      error: hexColor(effectiveColors, 'red') ?? scheme.error,
+      error: errorColor,
+      onError: errorColor.computeLuminance() > 0.179 ? Colors.black : Colors.white,
+    );
+  } else {
+    final errorColor = hexColor(effectiveColors, 'red') ?? scheme.error;
+    scheme = scheme.copyWith(
+      error: errorColor,
+      onError: errorColor.computeLuminance() > 0.179 ? Colors.black : Colors.white,
     );
   }
+  final markBg = scheme.surfaceContainer;
+  final rawRunning = hexColor(effectiveColors, 'green') ??
+      (brightness == Brightness.dark ? const Color(0xff4ade80) : const Color(0xff1e7e34));
+  final rawUpdate = hexColor(effectiveColors, 'orange') ??
+      (brightness == Brightness.dark ? const Color(0xfffb923c) : const Color(0xffc2410c));
+  final rawFresh = hexColor(effectiveColors, 'yellow') ??
+      (brightness == Brightness.dark ? const Color(0xfffbbf24) : const Color(0xff9a6700));
+  final rawError = hexColor(effectiveColors, 'red') ?? scheme.error;
+  final marks = MarkColors(
+    running: ensureContrast(rawRunning, markBg),
+    update: ensureContrast(rawUpdate, markBg),
+    fresh: ensureContrast(rawFresh, markBg),
+    error: ensureContrast(rawError, markBg),
+  );
   final sizes = Corners(radius);
   final control = sizes.control, small = sizes.small;
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
@@ -140,11 +212,7 @@ ThemeData appTheme(Brightness platform, Map colors, double radius, {Map? fonts, 
       sizes,
       AppFonts(mono: fontFamily(fonts, 'mono')),
       MaprismaStyleExtension(radius: radius, monoFontFamily: fontFamily(fonts, 'mono')),
-      MarkColors(
-        running: hexColor(colors, 'green') ?? const Color(0xff3a944a),
-        update: hexColor(colors, 'orange') ?? const Color(0xffed5b00),
-        fresh: hexColor(colors, 'yellow') ?? const Color(0xffc88800),
-      ),
+      marks,
     ],
     cardTheme: CardThemeData(
       color: scheme.surfaceContainerLow,

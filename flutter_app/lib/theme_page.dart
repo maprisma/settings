@@ -21,11 +21,14 @@ import 'theme.dart';
 /// Theme's, shown here read only. Double-click or Enter applies; Dark/Light narrows the grid.
 /// Everything else (editor, wallpapers, import) stays in Maprisma Theme ("More in Maprisma Theme…").
 class ThemePage extends StatefulWidget {
-  const ThemePage({super.key, required this.core, this.onShowApps});
+  const ThemePage({super.key, required this.core, this.onShowApps, this.searchFocus});
   final CoreCall core;
 
   /// "Install it on the Apps page".
   final VoidCallback? onShowApps;
+
+  /// Focused by Ctrl+F while on the Theme section.
+  final FocusNode? searchFocus;
   @override
   State<ThemePage> createState() => _ThemePageState();
 }
@@ -37,7 +40,12 @@ const hoverSelectDelay = Duration(milliseconds: 220);
 /// Two clicks on the same card within this apply it.
 const doubleClickTime = Duration(milliseconds: 400);
 
-class _ThemePageState extends State<ThemePage> {
+class _ThemePageState extends State<ThemePage> with PageRefreshListener {
+  @override
+  void onPageRefresh() {
+    if (applying == null) unawaited(load());
+  }
+
   Map<String, dynamic>? data;
   ServiceError? problem;
 
@@ -46,6 +54,13 @@ class _ThemePageState extends State<ThemePage> {
 
   /// '' (all), 'dark' or 'light'.
   String mode = '';
+
+  /// Search filter text and favorites-only toggle.
+  String query = '';
+  bool favoritesOnly = false;
+  late final TextEditingController _searchCtrl = TextEditingController();
+  late final FocusNode _ownSearchFocus = FocusNode(debugLabel: 'theme search');
+  FocusNode get _searchFocus => widget.searchFocus ?? _ownSearchFocus;
 
   /// The theme the big preview shows (null: the one in use).
   String? selected;
@@ -80,6 +95,8 @@ class _ThemePageState extends State<ThemePage> {
   @override
   void dispose() {
     _hoverTimer?.cancel();
+    _searchCtrl.dispose();
+    _ownSearchFocus.dispose();
     gridFocus.dispose();
     scroll.dispose();
     super.dispose();
@@ -127,7 +144,18 @@ class _ThemePageState extends State<ThemePage> {
   }
 
   List<Map> get _all => data == null ? const [] : (data!['themes'] as List).cast<Map>();
-  List<Map> get shown => [for (final t in _all) if (mode.isEmpty || t['mode'] == mode) t];
+  List<Map> get shown {
+    final q = query.trim().toLowerCase();
+    return [
+      for (final t in _all)
+        if ((mode.isEmpty || t['mode'] == mode) &&
+            (!favoritesOnly || t['favorite'] == true) &&
+            (q.isEmpty ||
+                '${t['name'] ?? ''}'.toLowerCase().contains(q) ||
+                '${t['slug'] ?? ''}'.toLowerCase().contains(q)))
+          t,
+    ];
+  }
   Map<String, dynamic> get settings => (data?['settings'] as Map?)?.cast<String, dynamic>() ?? const {};
 
   /// The theme in the big preview: the selected one, else the one in use, else the first.
@@ -247,38 +275,90 @@ class _ThemePageState extends State<ThemePage> {
 
   Widget _status(List<Map> all, Map? current) {
     final modes = {for (final t in all) t['mode']};
-    return Row(
+    final favCount = all.where((t) => t['favorite'] == true).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Text(
-            applying != null
-                ? trf('Applying {0}…', [all.where((t) => t['slug'] == applying).firstOrNull?['name'] ?? applying])
-                : current == null
-                ? tr('Click a theme to preview it; double-click or Enter uses it.')
-                : trf('In use: {0}. Click a theme to preview it; double-click or Enter uses it.', [current['name']]),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-          ),
+        Text(
+          applying != null
+              ? trf('Applying {0}…', [all.where((t) => t['slug'] == applying).firstOrNull?['name'] ?? applying])
+              : current == null
+              ? tr('Click a theme to preview it; double-click or Enter uses it.')
+              : trf('In use: {0}. Click a theme to preview it; double-click or Enter uses it.', [current['name']]),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-        if (modes.length > 1) ...[
-          const SizedBox(width: 8),
-          SegmentedButton<String>(
-            key: const ValueKey('theme-mode'),
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: '', label: Text(tr('All'))),
-              ButtonSegment(value: 'dark', label: Text(tr('Dark'))),
-              ButtonSegment(value: 'light', label: Text(tr('Light'))),
-            ],
-            selected: {mode},
-            onSelectionChanged: (s) => setState(() => mode = s.first),
-          ),
-        ],
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: 220,
+              child: TextField(
+                key: const ValueKey('theme-search'),
+                controller: _searchCtrl,
+                focusNode: _searchFocus,
+                onChanged: (v) => setState(() => query = v),
+                decoration: InputDecoration(
+                  hintText: tr('Search themes…'),
+                  prefixIcon: const Icon(Icons.search, size: 18),
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          key: const ValueKey('theme-search-clear'),
+                          tooltip: tr('Clear'),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => query = '');
+                          },
+                          icon: const Icon(Icons.close, size: 16),
+                        ),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+              ),
+            ),
+            FilterChip(
+              key: const ValueKey('theme-favorites-chip'),
+              avatar: Icon(
+                favoritesOnly ? Icons.star : Icons.star_outline,
+                size: 16,
+                color: favoritesOnly ? Theme.of(context).colorScheme.primary : null,
+              ),
+              label: Text(favCount > 0 ? '${tr('Favorites')} ($favCount)' : tr('Favorites')),
+              showCheckmark: false,
+              selected: favoritesOnly,
+              onSelected: (v) => setState(() => favoritesOnly = v),
+              visualDensity: VisualDensity.compact,
+            ),
+            if (modes.length > 1)
+              SegmentedButton<String>(
+                key: const ValueKey('theme-mode'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: '', label: Text(tr('All'))),
+                  ButtonSegment(value: 'dark', label: Text(tr('Dark'))),
+                  ButtonSegment(value: 'light', label: Text(tr('Light'))),
+                ],
+                selected: {mode},
+                onSelectionChanged: (s) => setState(() => mode = s.first),
+              ),
+          ],
+        ),
       ],
     );
   }
 
   Widget _grid(List<Map> list, Map? big, bool flip, double delay, bool reduced) {
-    if (list.isEmpty) return Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tr('No themes.'))));
+    if (list.isEmpty) {
+      final filtered = query.trim().isNotEmpty || favoritesOnly || mode.isNotEmpty;
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Center(child: Text(filtered ? tr('No matching themes.') : tr('No themes.'))),
+      );
+    }
     return LayoutBuilder(
       builder: (context, box) {
         const gap = 12.0;

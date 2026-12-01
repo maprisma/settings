@@ -8,6 +8,7 @@ import 'app_facts.dart';
 import 'app_icon.dart';
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
+import 'desktop_page.dart' show PageRefreshListener;
 import 'icon_picker.dart';
 import 'package:maprisma_ui/settings.dart' show pageTitleStyle;
 import 'theme.dart';
@@ -32,7 +33,10 @@ class BarEditorPage extends StatefulWidget {
   State<BarEditorPage> createState() => BarEditorPageState();
 }
 
-class BarEditorPageState extends State<BarEditorPage> {
+class BarEditorPageState extends State<BarEditorPage> with PageRefreshListener {
+  @override
+  void onPageRefresh() => unawaited(load());
+
   Map<String, dynamic>? bar;
   String? error;
   bool stale = false, working = false;

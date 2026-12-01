@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:maprisma_core_kit/files.dart' show atomicPrivateWrite, makePrivateFolder;
 import 'package:path/path.dart' as p;
 
 import 'context.dart';
@@ -219,11 +220,11 @@ echo "==> Done: $1/mirrorlist"''';
     if (_run()?['running'] == true) throw RouteError('busy', tr('the mirrors are being ranked already'));
     final sh = ctx.runner.which('sh');
     if (sh == null) throw RouteError('unavailable', trf('{0} is missing', ['sh']));
-    Directory(_stateDir).createSync(recursive: true);
+    makePrivateFolder(_stateDir);
     for (final f in [_log, _exit, _pid]) {
       if (f.existsSync()) f.deleteSync();
     }
-    _started.writeAsStringSync(ctx.clock().toIso8601String());
+    atomicPrivateWrite(_started.path, ctx.clock().toIso8601String());
     final pkexec = ctx.runner.which('pkexec')!;
     final command = switch (how) {
       'cachyos' => [pkexec, ctx.runner.which(tool)!],
@@ -245,9 +246,17 @@ echo "==> Done: $1/mirrorlist"''';
   static const _ownUnitsScript = r'''set -e
 dir="$1"; name="$2"; lib="$6"
 mkdir -p "$dir" "$lib"
-printf '#!/bin/sh\n%s\n' "$3" > "$lib/$name.sh"
-chmod 0755 "$lib/$name.sh"
-cat > "$dir/$name.service" <<EOF
+for target in "$lib/$name.sh" "$dir/$name.service" "$dir/$name.timer"; do
+  [ ! -L "$target" ] || { echo "refusing symlink: $target" >&2; exit 1; }
+done
+t1="$(mktemp "$lib/.maprisma-sh.XXXXXX")"
+t2="$(mktemp "$dir/.maprisma-svc.XXXXXX")"
+t3="$(mktemp "$dir/.maprisma-tmr.XXXXXX")"
+trap 'rm -f "$t1" "$t2" "$t3"' EXIT
+printf '#!/bin/sh\n%s\n' "$3" > "$t1"
+chmod 0755 "$t1"
+mv -f "$t1" "$lib/$name.sh"
+cat > "$t2" <<EOF
 [Unit]
 Description=Rank the Arch mirrors (Maprisma Settings)
 Wants=network-online.target
@@ -257,7 +266,9 @@ After=network-online.target nss-lookup.target
 Type=oneshot
 ExecStart=$lib/$name.sh $4 $5
 EOF
-cat > "$dir/$name.timer" <<EOF
+chmod 0644 "$t2"
+mv -f "$t2" "$dir/$name.service"
+cat > "$t3" <<EOF
 [Unit]
 Description=Rank the Arch mirrors about every ten days (Maprisma Settings)
 
@@ -269,7 +280,8 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
-chmod 0644 "$dir/$name.service" "$dir/$name.timer"
+chmod 0644 "$t3"
+mv -f "$t3" "$dir/$name.timer"
 systemctl daemon-reload
 systemctl enable --now "$name.timer"''';
 
@@ -306,11 +318,21 @@ systemctl enable --now "$name.timer"''';
       if (!File(p.join(pacmanDir, '$f-backup')).existsSync()) throw RouteError('no_backup', trf('{0} is missing', ['$f-backup']));
     }
     const script = r'''set -e
+[ ! -L "$1" ] || { echo "refusing symlink: $1" >&2; exit 1; }
 cd "$1"; shift
+tmp=""; tmp2=""
+trap 'rm -f "$tmp" "$tmp2"' EXIT
 for f in "$@"; do
-  install -m 0644 "$f-backup" "$f.maprisma-swap"
-  install -m 0644 "$f" "$f-backup"
-  mv -f "$f.maprisma-swap" "$f"
+  [ ! -L "$f" ] && [ ! -L "$f-backup" ] || { echo "refusing symlink: $f" >&2; exit 1; }
+  tmp="$(mktemp "./.$f.XXXXXX")"
+  cat "$f-backup" > "$tmp"
+  chmod 0644 "$tmp"
+  tmp2="$(mktemp "./.$f-backup.XXXXXX")"
+  cat "$f" > "$tmp2"
+  chmod 0644 "$tmp2"
+  mv -f "$tmp2" "$f-backup"
+  mv -f "$tmp" "$f"
+  tmp=""; tmp2=""
 done''';
     final r = await ctx.runner.run([ctx.runner.which('pkexec')!, '/bin/sh', '-c', script, 'sh', pacmanDir, ...files], timeout: _polkit);
     if (!r.ok) throw _failed(r.code, r.stderr);

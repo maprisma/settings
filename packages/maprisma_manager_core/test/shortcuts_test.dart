@@ -63,10 +63,82 @@ void main() {
     test('validates safe Omarchy Lua expressions including -- inside quotes', () {
       expect(isSafeOmarchyExpr('{ omarchy = "browser --private" }'), isTrue);
       expect(isSafeOmarchyExpr('hl.dsp.close_window()'), isTrue);
+      expect(isSafeOmarchyExpr('hl.dsp.window.close()'), isTrue);
       expect(isSafeOmarchyExpr('hl.dsp.focus({ workspace = "1" })'), isTrue);
+      expect(isSafeOmarchyExpr('hl.dsp.window.move({ into_group = "l" })'), isTrue);
+      expect(isSafeOmarchyExpr('hl.dsp.window.move({ out_of_group = true })'), isTrue);
+      expect(isSafeOmarchyExpr('hl.dsp.window.resize({ x = -40, y = 0 })'), isTrue);
+      expect(isSafeOmarchyExpr('o.workspaces.move_window(1, false)'), isTrue);
+      expect(isSafeOmarchyExpr('o.launch_terminal()'), isTrue);
+      expect(isSafeOmarchyExpr('o.universal_paste'), isTrue);
+      expect(isSafeOmarchyExpr('hl.dsp.layout("togglesplit")'), isTrue);
+
+      // Hostile inputs and grammar violations
       expect(isSafeOmarchyExpr('os.execute("rm -rf /")'), isFalse);
       expect(isSafeOmarchyExpr('hl.dsp.close_window(); os.exit()'), isFalse);
       expect(isSafeOmarchyExpr('{ omarchy = "browser" } -- comment'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.window.close() or _G["o".."s"].execute("id")'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus((function() return 1 end)())'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(debug.getinfo(1))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(loadstring("return 1"))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(pcall(x))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(xpcall(x, y))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(rawget(_G, "os"))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(rawset(_G, "x", 1))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(getfenv(0))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(setfenv(0, {}))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus("a" .. "b")'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus({ nested = { a = 1 } })'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus(unquoted_var)'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus("bad\x07ctrl")'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus("bad\nnewline")'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus("unbalanced))'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.focus({ a = 1 }) or true'), isFalse);
+      expect(isSafeOmarchyExpr('o.workspaces.focus(1) or _G["os"]'), isFalse);
+      expect(isSafeOmarchyExpr('hl.dsp.window..close()'), isFalse);
+    });
+
+    test('detects shortcut conflicts and formats Markdown cheat sheet', () {
+      final items = <Map<String, dynamic>>[
+        {
+          'entry_type': 'custom',
+          'category': 'apps',
+          'description': 'Terminal | Main',
+          'combo': {'mods': ['SUPER'], 'key': 'Return'},
+          'summary': 'ghostty',
+        },
+        {
+          'entry_type': 'omarchy',
+          'category': 'windows',
+          'description': 'Close window',
+          'combo': {'mods': ['SUPER'], 'key': 'Q'},
+          'summary': 'window.close()',
+        },
+        {
+          'entry_type': 'custom',
+          'category': 'custom',
+          'description': 'Duplicate Terminal',
+          'combo': {'mods': ['SUPER'], 'key': 'Return'},
+          'summary': 'kitty',
+        },
+        {
+          'entry_type': 'disabled',
+          'category': 'disabled',
+          'description': 'Disabled Duplicate',
+          'combo': {'mods': ['SUPER'], 'key': 'Q'},
+          'summary': 'ignored',
+        },
+      ];
+
+      final conflicts = findShortcutConflictIndices(items);
+      expect(conflicts, {0, 2});
+
+      final md = formatMarkdownCheatSheet(items);
+      expect(md, contains('# Keyboard Shortcuts'));
+      expect(md, contains('| Category | Shortcut | Description | Action |'));
+      expect(md, contains(r'| apps | `Super + Enter` | Terminal \| Main | `ghostty` |'));
+      expect(md, contains('| windows | `Super + Q` | Close window | `window.close()` |'));
+      expect(md, isNot(contains('Disabled Duplicate')));
     });
 
     test('parses live hyprctl binds plain-text output', () {

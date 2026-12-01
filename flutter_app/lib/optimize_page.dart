@@ -6,6 +6,7 @@ import 'package:maprisma_ui/settings.dart';
 
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
+import 'desktop_page.dart' show PageRefreshListener;
 
 /// Optimize: things that make the PC faster, one card per group.
 /// - Mirrors (core `mirrors.*`) on any Arch-based system: CachyOS's `cachyos-rate-mirrors`, else
@@ -20,7 +21,10 @@ class OptimizePage extends StatefulWidget {
   State<OptimizePage> createState() => OptimizePageState();
 }
 
-class OptimizePageState extends State<OptimizePage> {
+class OptimizePageState extends State<OptimizePage> with PageRefreshListener {
+  @override
+  void onPageRefresh() => unawaited(load());
+
   Map<String, dynamic>? mirrors, net, bt;
 
   /// The last DNS test: resolver id (or "current") → {server, ms}.

@@ -219,7 +219,12 @@ class PresetsPage extends StatefulWidget {
   State<PresetsPage> createState() => _PresetsPageState();
 }
 
-class _PresetsPageState extends State<PresetsPage> {
+class _PresetsPageState extends State<PresetsPage> with PageRefreshListener {
+  @override
+  void onPageRefresh() {
+    if (!busy) unawaited(load());
+  }
+
   Map<String, dynamic>? data;
   ServiceError? problem;
   bool busy = false;

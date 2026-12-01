@@ -13,7 +13,7 @@ void main() {
     w.fake('pkexec', r'"$@"');
     w.fake('bluetoothctl', 'exit 0');
     w.fake('systemctl', r'echo "$*" >> "$HOME/systemctl-calls"');
-    for (final t in ['sh', 'awk', 'chmod', 'mv', 'cat', 'dirname', 'mkdir', 'printf', 'rm']) {
+    for (final t in ['sh', 'awk', 'chmod', 'mv', 'cat', 'dirname', 'mkdir', 'mktemp', 'printf', 'rm']) {
       final real = ['/usr/bin/$t', '/bin/$t'].where((x) => File(x).existsSync()).firstOrNull;
       if (real != null) Link(p.join(w.fakeBin, t)).createSync(real);
     }
@@ -65,5 +65,48 @@ esac''');
     expect(((await core.call('tune_bt.get'))['options'] as Map)['Experimental'], {'value': 'true', 'set': true});
     await expectLater(core.call('tune_bt.set', {'key': 'Privacy', 'value': true}), throwsA(isA<RouteError>()));
     await expectLater(core.call('tune_bt.set', {'key': 'ReconnectAttempts', 'value': 'x; rm'}), throwsA(isA<RouteError>()));
+  });
+
+  test('network: testDns validates DNS IP and rejects flags or hostnames', () async {
+    w.fake('dig', r'''echo "$*" >> "$HOME/dig-calls"
+echo ";; Query time: 11 msec"''');
+
+    // Valid IP from nmcli is included as "current".
+    final ok = await w.core().call('tune_net.test_dns');
+    final okResults = ok['results'] as Map;
+    expect(okResults, contains('current'));
+    expect((okResults['current'] as Map)['server'], '9.9.9.9');
+
+    // Bad flag or hostname from nmcli is rejected before reaching dig.
+    for (final bad in ['-f', '+cmd', 'evil.example', '1.1.1.1;id']) {
+      final logFile = File(p.join(w.home, 'dig-calls'));
+      if (logFile.existsSync()) logFile.deleteSync();
+      w.fake('nmcli', '''case "\$*" in
+  "-t -f NAME,UUID,TYPE,DEVICE connection show --active") printf 'Home:u1:802-11-wireless:wlan0\\n' ;;
+  "-t -f IP4.DNS device show wlan0") printf 'IP4.DNS[1]:$bad\\n' ;;
+esac''');
+      final res = await w.core().call('tune_net.test_dns');
+      final results = res['results'] as Map;
+      expect(results.containsKey('current'), isFalse, reason: 'should reject $bad');
+      final digLog = logFile.readAsStringSync();
+      expect(digLog, isNot(contains('@$bad')), reason: 'dig must not receive @$bad');
+    }
+  });
+
+  test('network & bluetooth: pkexec scripts refuse symlink targets', () async {
+    w.fake('sysctl', 'exit 0');
+    final bbrLink = p.join(w.root, 'etc/sysctl.d/99-maprisma-network.conf');
+    Directory(p.dirname(bbrLink)).createSync(recursive: true);
+    final decoy = p.join(w.home, 'decoy');
+    w.writeFile(decoy, 'original\n');
+    Link(bbrLink).createSync(decoy);
+    await expectLater(w.core().call('tune_net.set_bbr', {'on': true}), throwsA(isA<RouteError>()));
+    expect(File(decoy).readAsStringSync(), 'original\n');
+
+    final btLink = p.join(w.root, 'etc/bluetooth/main.conf');
+    Directory(p.dirname(btLink)).createSync(recursive: true);
+    Link(btLink).createSync(decoy);
+    await expectLater(w.core().call('tune_bt.set', {'key': 'Experimental', 'value': true}), throwsA(isA<RouteError>()));
+    expect(File(decoy).readAsStringSync(), 'original\n');
   });
 }

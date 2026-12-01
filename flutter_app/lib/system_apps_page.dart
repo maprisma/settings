@@ -10,6 +10,7 @@ import 'core_call.dart';
 import 'job_sheet.dart';
 import 'jobs_model.dart';
 import 'package:maprisma_ui/settings.dart' show pageTitleStyle;
+import 'shortcuts_page.dart' show openAddShortcutForApp;
 import 'system_app_dialogs.dart';
 import 'theme.dart';
 import 'window.dart';
@@ -269,14 +270,33 @@ class SystemAppsPageState extends State<SystemAppsPage> {
     final desktopPath = '${a['desktopPath'] ?? ''}'.trim();
     final exec = '${a['exec'] ?? ''}'.trim();
     final autostart = a['autostart'] == true;
+    final canBindShortcut = desktopPath.isNotEmpty || exec.isNotEmpty || '${a['desktopId'] ?? ''}'.isNotEmpty;
 
-    PopupMenuItem<String> item(String value, String text, {bool enabled = true}) =>
-        PopupMenuItem(value: value, enabled: enabled, child: Text(text));
+    PopupMenuItem<String> item(String value, String text, {bool enabled = true, bool submenu = false}) =>
+        PopupMenuItem(
+          value: value,
+          enabled: enabled,
+          child: submenu
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+                    const SizedBox(width: 12),
+                    const Icon(Icons.chevron_right, size: 18),
+                  ],
+                )
+              : Text(text),
+        );
 
     return [
       item('open', tr('Open'), enabled: a['canOpen'] == true),
-      for (final act in actions)
-        item('action:${act['id']}', '${act['name']}'),
+      if (actions.isNotEmpty) item('submenu:actions', tr('App actions'), submenu: true),
+      if (canBindShortcut)
+        item(
+          actions.isNotEmpty ? 'submenu:shortcut' : 'shortcut:',
+          tr('Add shortcut'),
+          submenu: actions.isNotEmpty,
+        ),
       item('details', tr('Details…')),
       const PopupMenuDivider(),
       if (update != null)
@@ -299,13 +319,62 @@ class SystemAppsPageState extends State<SystemAppsPage> {
     ];
   }
 
+  Future<void> _showActionsSubmenu(SysApp a, Offset at) async {
+    final actions = (a['actions'] as List?)?.cast<Map>() ?? const <Map>[];
+    if (actions.isEmpty) return;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx + 12, at.dy + 12, at.dx, at.dy),
+      items: [
+        PopupMenuItem<String>(enabled: false, child: Text(tr('App actions'))),
+        const PopupMenuDivider(),
+        for (final act in actions)
+          PopupMenuItem<String>(
+            value: 'action:${act['id']}',
+            child: Text('${act['name']}'),
+          ),
+      ],
+    );
+    if (choice != null && mounted) await act(a, choice);
+  }
+
+  Future<void> _showShortcutSubmenu(SysApp a, Offset at) async {
+    final actions = (a['actions'] as List?)?.cast<Map>() ?? const <Map>[];
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx + 12, at.dy + 12, at.dx, at.dy),
+      items: [
+        PopupMenuItem<String>(enabled: false, child: Text(tr('Add shortcut'))),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'shortcut:',
+          child: Text(trf('Open {0}', ['${a['name']}'])),
+        ),
+        if (actions.isNotEmpty) const PopupMenuDivider(),
+        for (final act in actions)
+          PopupMenuItem<String>(
+            value: 'shortcut:${act['id']}',
+            child: Text('${act['name']}'),
+          ),
+      ],
+    );
+    if (choice != null && mounted) await act(a, choice);
+  }
+
   Future<void> menu(SysApp a, Offset at) async {
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
       items: menuItems(a),
     );
-    if (choice != null) await act(a, choice);
+    if (choice == null || !mounted) return;
+    if (choice == 'submenu:actions') {
+      await _showActionsSubmenu(a, at);
+    } else if (choice == 'submenu:shortcut') {
+      await _showShortcutSubmenu(a, at);
+    } else {
+      await act(a, choice);
+    }
   }
 
   Future<void> act(SysApp a, String choice) async {
@@ -314,6 +383,8 @@ class SystemAppsPageState extends State<SystemAppsPage> {
         await _do('system_apps.open', {'id': a['id']});
       case final String c when c.startsWith('action:'):
         await _do('system_apps.open', {'id': a['id'], 'action': c.substring(7)});
+      case final String c when c.startsWith('shortcut:'):
+        await openAddShortcutForApp(context, widget.core, app: a, actionId: c.substring(9));
       case 'details':
         await openDetails(a);
       case 'update':

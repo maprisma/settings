@@ -9,6 +9,7 @@ import 'backend.dart' show ServiceError;
 import 'core_call.dart';
 import 'desktop_page.dart';
 import 'package:maprisma_ui/settings.dart';
+import 'theme.dart';
 
 /// Formats connections as a safe Markdown table for clipboard export.
 @visibleForTesting
@@ -147,6 +148,9 @@ class _NetworkState extends State<_Network> with RoutePage {
       if (mounted) setState(() => scanning = false);
     }
   }
+
+  @override
+  void onPageRefresh() => _reloadActiveTab();
 
   void _reloadActiveTab() {
     switch (_tab) {
@@ -701,7 +705,7 @@ class _LanDevicesViewState extends State<_LanDevicesView> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                _badge(context, online ? tr('Online') : tr('Idle'), color: online ? Colors.green.shade600 : cs.onSurfaceVariant),
+                _badge(context, online ? tr('Online') : tr('Idle'), color: online ? markColors(context).running : cs.onSurfaceVariant),
                 const SizedBox(width: 4),
                 IconButton(
                   key: ValueKey('device-copy-$ip'),
@@ -1435,10 +1439,11 @@ class _NetworkMonitorViewState extends State<_NetworkMonitorView> {
     final primaryEp = hasRemote ? remoteEp : localEp;
     final expanded = _expandedIds.contains(id);
 
+    final marks = markColors(context);
     final Color stateColor = switch (state) {
-      'ESTABLISHED' => Colors.green.shade600,
+      'ESTABLISHED' => marks.running,
       'LISTEN' => cs.primary,
-      'SYN_SENT' || 'SYN_RECV' => Colors.orange.shade700,
+      'SYN_SENT' || 'SYN_RECV' => marks.update,
       _ => cs.onSurfaceVariant,
     };
     final String scopeLabel = switch (scope) {
@@ -1724,7 +1729,7 @@ class _NetworkMonitorViewState extends State<_NetworkMonitorView> {
                           _pill(
                             context,
                             i['state'] == 'up' ? tr('UP') : tr('DOWN'),
-                            color: i['state'] == 'up' ? Colors.green.shade600 : cs.onSurfaceVariant,
+                            color: i['state'] == 'up' ? markColors(context).running : cs.onSurfaceVariant,
                           ),
                           const Spacer(),
                           Text(

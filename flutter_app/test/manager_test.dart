@@ -452,10 +452,10 @@ void main() {
       expect(find.byKey(const ValueKey('bar-changed')), findsNothing);
       expect(find.descendant(of: find.byKey(const ValueKey('area-out')), matching: find.text('WLAN Monitor')), findsOneWidget);
 
-      // Esc goes back to the list
+      // Esc goes back to the top Apps list (matching every other page)
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester, 3);
-      expect(find.byKey(const ValueKey('apps-title')), findsOneWidget);
+      expect(find.byKey(const ValueKey('system-apps-title')), findsOneWidget);
     });
   }
 

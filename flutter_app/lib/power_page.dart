@@ -5,6 +5,7 @@ import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
 
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
+import 'desktop_page.dart' show PageRefreshListener;
 import 'package:maprisma_ui/settings.dart';
 
 /// Power, as COSMIC Settings' Power & Battery page: the power mode and the idle times
@@ -37,7 +38,10 @@ String idleLabel(int seconds) {
   return m == 0 ? hours(h) : '${hours(h)} ${mins(m)}';
 }
 
-class PowerPageState extends State<PowerPage> {
+class PowerPageState extends State<PowerPage> with PageRefreshListener {
+  @override
+  void onPageRefresh() => unawaited(load());
+
   Map<String, dynamic>? power;
   String? error;
   bool working = false;

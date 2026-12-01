@@ -16,6 +16,7 @@ import 'job_sheet.dart';
 import 'jobs_model.dart';
 import 'remove_dialog.dart';
 import 'package:maprisma_ui/settings.dart' show pageTitleStyle;
+import 'shortcuts_page.dart' show openAddShortcutForApp;
 import 'theme.dart';
 import 'window.dart';
 
@@ -350,6 +351,7 @@ class AppsPageState extends State<AppsPage> {
         PopupMenuItem(value: value, enabled: enabled, child: Text(text));
     return [
       item('open', tr('Open'), enabled: inst && a['open'] == true),
+      if (inst) item('shortcut', tr('Add shortcut')),
       item('details', tr('Details…')),
       PopupMenuDivider(),
       if (!inst) ...[
@@ -400,6 +402,8 @@ class AppsPageState extends State<AppsPage> {
     switch (choice) {
       case 'open':
         await _do('apps.open', {'id': a['id']});
+      case 'shortcut':
+        await openAddShortcutForApp(context, widget.core, app: a);
       case 'details':
         await openDetails(a);
       case 'install' || 'update' || 'reinstall':

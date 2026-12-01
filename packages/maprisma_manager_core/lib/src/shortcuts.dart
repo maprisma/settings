@@ -136,20 +136,45 @@ final _keyRe = RegExp(r'^(?:code:\d{1,3}|mouse:\d{1,3}|mouse_(?:up|down)|[A-Za-z
 final _editableKeyRe = RegExp(r'^(?:code:\d{1,3}|[A-Za-z0-9_]{1,32})$');
 final _idRe = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
 final _ctrlRe = RegExp(r'[\x00-\x1f\x7f]');
-final _quotedStringRe = RegExp(r'"(?:\\.|[^"\\])*"');
+final _quotedStringRe = RegExp(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' '''.trim());
+
+// Strict bounded grammar for Omarchy / Hyprland Lua action expressions:
+// - quoted string without control chars or unescaped quotes/backslashes
+// - number or boolean literal
+// - single flat { key = prim, ... } table (no nested tables/calls)
+const _luaSafeStr = r'"(?:[^"\\\x00-\x1f\x7f]|\\["\\]){0,200}"';
+const _luaSafePrim = r'(?:' + _luaSafeStr + r'|-?\d{1,10}(?:\.\d{1,6})?|true|false)';
+const _luaSafeFlatTable =
+    r'\{\s*(?:[A-Za-z_][A-Za-z0-9_]{0,39}\s*=\s*' +
+    _luaSafePrim +
+    r'(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]{0,39}\s*=\s*' +
+    _luaSafePrim +
+    r'){0,15}\s*,?\s*)?\}';
+const _luaSafeCallArgs =
+    r'\s*(?:|' +
+    _luaSafeFlatTable +
+    r'|' +
+    _luaSafePrim +
+    r'(?:\s*,\s*' +
+    _luaSafePrim +
+    r'){0,7})\s*';
 
 final _safeOmarchyExprs = <RegExp>[
-  RegExp(r'^hl\.dsp\.[A-Za-z0-9_.]{1,64}\([^;\r\n]{0,200}\)$'),
-  RegExp(r'^o\.workspaces\.[A-Za-z0-9_]{1,40}\([^;\r\n]{0,120}\)$'),
-  RegExp(r'^o\.launch_terminal\(\)$'),
+  RegExp(r'^hl\.dsp\.[A-Za-z_][A-Za-z0-9_]{0,31}(?:\.[A-Za-z_][A-Za-z0-9_]{0,31}){0,4}\(' + _luaSafeCallArgs + r'\)$'),
+  RegExp(r'^o\.workspaces\.[A-Za-z_][A-Za-z0-9_]{0,39}\(' + _luaSafeCallArgs + r'\)$'),
+  RegExp(r'^o\.launch_terminal\(\s*\)$'),
   RegExp(r'^o\.universal_paste$'),
   RegExp(
     r'^\{\s*(?:omarchy|menu|panel|ipc|audio|brightness|panel_at|tui|webapp|launch)\s*='
-    r'\s*"[^"\\\r\n]{1,300}"(?:\s*,\s*focus\s*=\s*(?:true|false|"[^"\\\r\n]{1,120}"))?\s*\}$',
+    r'\s*"(?:[^"\\\x00-\x1f\x7f]|\\["\\]){1,300}"(?:\s*,\s*focus\s*=\s*(?:true|false|"(?:[^"\\\x00-\x1f\x7f]|\\["\\]){1,120}"))?\s*\}$',
   ),
 ];
 
-const _forbiddenExprTokens = ['os.', 'io.', 'dofile', 'loadfile', 'load(', 'require', ';', '\n', '\r', '--'];
+const _forbiddenExprTokens = ['os.', 'io.', 'dofile', 'loadfile', 'load(', 'require', ';', '\n', '\r', '--', '..', '[', ']'];
+final _forbiddenExprIdentRe = RegExp(
+  r'\b(?:_G|debug|function|loadstring|pcall|xpcall|rawget|rawset|getfenv|setfenv)\b',
+  caseSensitive: false,
+);
 
 // `o.bind("KEYS", "Description", action)` (Omarchy) and `hl.bind("KEYS", action, { description = … })`
 // (plain Hyprland Lua): the quoted description in second place is optional. The key string must
@@ -343,12 +368,104 @@ bool isMouseShortcut(Map<String, dynamic> combo) => '${combo['key'] ?? ''}'.toLo
 bool isSafeOmarchyExpr(Object? expr) {
   if (expr is! String) return false;
   final text = expr.trim();
-  if (text.isEmpty || text.length > 360 || text.contains('\n') || text.contains('\r') || text.contains('\x00')) {
+  if (text.isEmpty || text.length > 360 || _ctrlRe.hasMatch(text)) {
     return false;
   }
-  final unquoted = text.replaceAll(_quotedStringRe, '""').toLowerCase();
-  if (_forbiddenExprTokens.any(unquoted.contains)) return false;
+  final unquoted = text.replaceAll(_quotedStringRe, '""');
+  final unquotedLower = unquoted.toLowerCase();
+  if (_forbiddenExprTokens.any(unquotedLower.contains)) return false;
+  if (_forbiddenExprIdentRe.hasMatch(unquoted)) return false;
+  // Reject unbalanced or nested parentheses outside quoted strings.
+  var depth = 0;
+  var opens = 0;
+  for (var i = 0; i < unquoted.length; i++) {
+    final ch = unquoted[i];
+    if (ch == '(') {
+      depth++;
+      opens++;
+      if (depth > 1 || opens > 1) return false;
+    } else if (ch == ')') {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  if (depth != 0) return false;
   return _safeOmarchyExprs.any((rx) => rx.hasMatch(text));
+}
+
+/// Indices of active (non-disabled) shortcut entries in [items] whose key combo collides
+/// with at least one other active entry (exact match or two-step leader/chord conflict).
+Set<int> findShortcutConflictIndices(List<Map<String, dynamic>> items) {
+  final conflicts = <int>{};
+  final active = <(int, Map<String, dynamic>)>[];
+  for (var i = 0; i < items.length; i++) {
+    final it = items[i];
+    if (it['entry_type'] == 'disabled') continue;
+    final combo = it['combo'];
+    if (combo is Map) active.add((i, Map<String, dynamic>.from(combo)));
+  }
+  for (var a = 0; a < active.length; a++) {
+    for (var b = a + 1; b < active.length; b++) {
+      if (shortcutsCollide(active[a].$2, active[b].$2)) {
+        conflicts.add(active[a].$1);
+        conflicts.add(active[b].$1);
+      }
+    }
+  }
+  return conflicts;
+}
+
+/// Formats active (non-disabled) shortcuts as a Markdown table cheat sheet,
+/// ordered by category and description.
+String formatMarkdownCheatSheet(
+  List<Map<String, dynamic>> items, {
+  Map<String, String>? keycodeMap,
+  String? title,
+  String Function(String category)? categoryTitle,
+}) {
+  String escCell(String s) => s
+      .replaceAll(_ctrlRe, ' ')
+      .replaceAll('|', r'\|')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  final active = <Map<String, dynamic>>[
+    for (final it in items)
+      if (it['entry_type'] != 'disabled' && it['combo'] is Map) it,
+  ];
+  final catRank = <String, int>{
+    for (var i = 0; i < shortcutCategories.length; i++) shortcutCategories[i]: i,
+  };
+  active.sort((a, b) {
+    final ca = catRank['${a['category'] ?? 'originals'}'] ?? shortcutCategories.length;
+    final cb = catRank['${b['category'] ?? 'originals'}'] ?? shortcutCategories.length;
+    if (ca != cb) return ca.compareTo(cb);
+    return '${a['description'] ?? ''}'.toLowerCase().compareTo('${b['description'] ?? ''}'.toLowerCase());
+  });
+
+  final buf = StringBuffer();
+  final heading = (title ?? tr('Keyboard Shortcuts')).trim();
+  if (heading.isNotEmpty) {
+    buf.writeln('# $heading');
+    buf.writeln();
+  }
+  buf.writeln('| ${escCell(tr('Category'))} | ${escCell(tr('Shortcut'))} | ${escCell(tr('Description'))} | ${escCell(tr('Action'))} |');
+  buf.writeln('| --- | --- | --- | --- |');
+  for (final it in active) {
+    final cat = '${it['category'] ?? 'originals'}';
+    final catLabel = escCell(categoryTitle != null ? categoryTitle(cat) : cat);
+    final combo = Map<String, dynamic>.from(it['combo'] as Map);
+    final keyLabel = escCell(shortcutComboLabel(combo, keycodeMap));
+    final desc = escCell('${it['description'] ?? ''}');
+    final rawAction = '${it['summary'] ?? ''}'.trim().isNotEmpty
+        ? '${it['summary']}'
+        : '${it['action_value'] ?? ''}';
+    final action = escCell(rawAction).replaceAll('`', "'");
+    final keyCell = keyLabel.isEmpty ? '' : '`${keyLabel.replaceAll('`', "'")}`';
+    final actionCell = action.isEmpty ? '' : '`$action`';
+    buf.writeln('| $catLabel | $keyCell | $desc | $actionCell |');
+  }
+  return buf.toString();
 }
 
 String _cleanText(Object? value, {int limit = 120}) {
