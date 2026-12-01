@@ -188,4 +188,67 @@ void main() {
       expect(target.statSync().modified, before);
     });
   });
+
+  group('agy round 2', () {
+    test('a countdown that fired while a newer change was written does not undo that change', () async {
+      // hyprctl as fakeHypr's, but reload sleeps while $HOME/slow exists
+      final fake = File(p.join(w.fakeBin, 'hyprctl')).readAsStringSync()
+          .replaceFirst('reload) echo reload', 'reload) if [ -f "\$HOME/slow" ]; then /usr/bin/sleep 0.5; fi; echo reload');
+      w.fake('hyprctl', fake.substring(fake.indexOf('\n') + 1));
+      final core = w.core(desktop: 'Hyprland');
+      core.displays.keepFor = const Duration(milliseconds: 400);
+      await core.call('displays.set', {'output': 'HDMI-A-1', 'scale': 1.5});
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      File(p.join(w.home, 'slow')).writeAsStringSync('');
+      // the first countdown runs out while this change waits for its reload
+      final sw = Stopwatch()..start();
+      await core.call('displays.set', {'output': 'HDMI-A-1', 'scale': 1.25});
+      expect(sw.elapsedMilliseconds, greaterThan(400)); // the first countdown ran out meanwhile
+      File(p.join(w.home, 'slow')).deleteSync();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(lua(), contains('scale = 1.25')); // the stale go-back did nothing
+      expect((await core.call('displays.get'))['pending'], isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      // the new countdown goes back to before the first change
+      expect(lua(), isNot(contains('HDMI-A-1')));
+      expect((await core.call('displays.get'))['pending'], isFalse);
+    });
+
+    test('stored monitor fields of the wrong type are dropped on read', () {
+      w.writeFile(stateFile(), '{"monitors": {"HDMI-A-1": {"vrr": true, "position": 0, "mode": 5, "scale": "2", "transform": 1.5, "disabled": "no", "hdr": true, "evil": "x"}}}');
+      final m = (w.core(desktop: 'Hyprland').displays.hypr.read()['monitors'] as Map)['HDMI-A-1'];
+      expect(m, {'hdr': true});
+    });
+
+    test('a NaN scale from a direct call is refused', () async {
+      final core = w.core(desktop: 'Hyprland');
+      await expectLater(core.displays.store({'output': 'HDMI-A-1', 'scale': double.nan}),
+          throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')));
+    });
+
+    test('Shortcuts: a FIFO at hypr-user.lua is refused instead of blocking under the lock', () async {
+      w.writeFile(p.join(w.home, '.config/hypr/hyprland.lua'), '-- main\n');
+      expect(Process.runSync('mkfifo', [hypr('hypr-user.lua')]).exitCode, 0);
+      await expectLater(
+        w.core(desktop: 'Hyprland').call('shortcuts.add', {'mods': ['SUPER', 'SHIFT'], 'key': 'X', 'description': 'x', 'action_kind': 'command', 'action_value': 'echo hi'})
+            .timeout(const Duration(seconds: 10)),
+        throwsA(isA<RouteError>()),
+      );
+    });
+
+    test('Apps page: a FIFO, a huge file and a /dev/zero link named *.desktop are skipped', () async {
+      final apps = w.paths.apps;
+      w.writeFile(p.join(w.fakeBin, 'okapp'), '#!/bin/sh\nexit 0\n', mode: '755');
+      w.writeFile(p.join(apps, 'ok.desktop'), '[Desktop Entry]\nType=Application\nName=Okay\nExec=okapp\n');
+      expect(Process.runSync('mkfifo', [p.join(apps, 'fifo.desktop')]).exitCode, 0);
+      w.writeFile(p.join(apps, 'huge.desktop'), '[Desktop Entry]\nType=Application\nName=Huge\nExec=okapp\n${'#' * 300000}\n');
+      Link(p.join(apps, 'zero.desktop')).createSync('/dev/zero');
+      final r = await w.core(extra: {'XDG_DATA_DIRS': '/usr/share'}).call('system_apps.list').timeout(const Duration(seconds: 20));
+      final ids = [for (final a in (r['apps'] as List).cast<Map>()) a['id']];
+      expect(ids, contains('ok.desktop'));
+      expect(ids, isNot(contains('fifo.desktop')));
+      expect(ids, isNot(contains('huge.desktop')));
+      expect(ids, isNot(contains('zero.desktop')));
+    });
+  });
 }

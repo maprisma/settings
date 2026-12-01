@@ -44,9 +44,9 @@ List<File> desktopFilesUnder(Directory root, {int maxFiles = 4000, int maxDepth 
 const maxDesktopFileBytes = 256 * 1024;
 
 /// [f]'s text when it is a regular file (or a link to one) of at most [maxBytes] bytes and valid
-/// UTF-8, else null. Never blocks on a FIFO or device, and never reads past [maxBytes] even when the
-/// file grows after the size check.
-String? readTextCapped(File f, {int maxBytes = maxDesktopFileBytes}) {
+/// UTF-8 (or any bytes with [allowMalformed]), else null. Never blocks on a FIFO or device, and never
+/// reads past [maxBytes] even when the file grows after the size check.
+String? readTextCapped(File f, {int maxBytes = maxDesktopFileBytes, bool allowMalformed = false}) {
   try {
     final st = f.statSync();
     if (st.type != FileSystemEntityType.file || st.size > maxBytes) return null;
@@ -54,7 +54,7 @@ String? readTextCapped(File f, {int maxBytes = maxDesktopFileBytes}) {
     try {
       final bytes = raf.readSync(maxBytes + 1);
       if (bytes.length > maxBytes) return null;
-      return utf8.decode(bytes);
+      return utf8.decode(bytes, allowMalformed: allowMalformed);
     } finally {
       raf.closeSync();
     }

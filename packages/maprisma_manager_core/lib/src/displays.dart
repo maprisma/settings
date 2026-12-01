@@ -90,7 +90,7 @@ final class DisplaysService {
           change[key] = value == true ? true : null;
         // Maprisma Display's scales snap to the mode (any 1/120 step), not to this page's list.
         case 'scale' when store:
-          if (value is! num || value <= 0 || value > 10) throw RouteError('bad_params', 'scale');
+          if (value is! num || !value.isFinite || value <= 0 || value > 10) throw RouteError('bad_params', 'scale');
           change[key] = value.toDouble();
         case 'disabled':
           if (value is! bool) throw RouteError('bad_params', 'disabled');
@@ -170,21 +170,30 @@ final class DisplaysService {
       final written = await hypr.write(state);
       _undo = before;
       _unkept = true;
-      _revert?.cancel();
-      _revert = Timer(keepFor, () => unawaited(_serial(_goBack)));
+      _armRevert();
       return {...written, 'canUndo': true, 'revertIn': keepFor.inSeconds};
     });
   }
 
+  /// (Re)starts the countdown. Each timer's go-back is bound to that timer: one that fired while
+  /// a newer change was being written finds another timer in [_revert] and does nothing.
+  void _armRevert() {
+    _revert?.cancel();
+    late final Timer t;
+    t = Timer(keepFor, () => unawaited(_serial(() => _goBack(t))));
+    _revert = t;
+  }
+
   /// The change was not kept in time (in the queue: never in the middle of another change).
-  Future<void> _goBack() async {
+  Future<void> _goBack(Timer t) async {
+    if (!identical(_revert, t)) return; // kept, undone or replaced by a newer countdown meanwhile
     _revert = null;
     if (!_unkept || _undo == null) return;
     try {
       await _undoNow();
     } on Object {
       // The undo stays; try again after another [keepFor] (a busy lock, a file being replaced).
-      if (_unkept && _undo != null && _revert == null) _revert = Timer(keepFor, () => unawaited(_serial(_goBack)));
+      if (_unkept && _undo != null && _revert == null) _armRevert();
     }
   }
 

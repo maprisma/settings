@@ -69,3 +69,16 @@ process), `test/shortcuts_kde_test.dart` (2: kioclient `--` in Exec and in the t
 Left (Low): TOCTOU between the type check and the open (lock file, `readTextCapped`, `HyprConfig.write`) and the predictable temp name in `atomicWrite` (no O_EXCL/O_NOFOLLOW); all in the user's own folders.
 
 Tests: `test/review_agy_r1_0142_test.dart` (10).
+
+### agy round 2 on 0.14.2 (448dba9) → fixed
+
+| Finding | Fix | Where |
+|---|---|---|
+| Medium: `SystemAppsService.list` still read .desktop files with `readAsBytesSync` (FIFO, `/dev/zero` link, huge file) | `readTextCapped(..., allowMalformed: true)`, at most 20000 entries per folder | `system_apps.dart` `list` |
+| Medium: a countdown that fired while a newer change was written undid that change and orphaned the new timer | each go-back is bound to its timer (`_armRevert`, `identical(_revert, t)`) | `displays.dart` |
+| Low: stored monitor fields of the wrong type broke the Displays page | `read` keeps only fields of the expected type | `HyprConfig._monitorField` |
+| Low: NaN scale from a direct call | `isFinite` check | `DisplaysService._change` |
+| Low: Shortcuts `_ensureHook` read hypr-user.lua uncapped (FIFO blocked under the lock) | `readTextCapped` (1 MiB), refused otherwise | `ShortcutsService._ensureHook` |
+| Low: `xdg-mime default` ids with control characters, `;` or `=` | refused | `ApplicationsService.setDefault` |
+
+Tests: `test/review_agy_r1_0142_test.dart` (+5, 15 in all).

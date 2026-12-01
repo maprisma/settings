@@ -51,7 +51,7 @@ final class HyprConfig {
       if (v is! Map<String, dynamic>) return empty;
       final monitors = <String, dynamic>{
         for (final e in part(v['monitors']).entries)
-          if (e.value is Map) e.key: {for (final f in (e.value as Map).entries) if (f.key is String && _plain(f.value)) f.key as String: f.value},
+          if (e.value is Map) e.key: {for (final f in (e.value as Map).entries) if (_monitorField(f.key, f.value)) f.key as String: f.value},
       };
       final input = <String, dynamic>{
         for (final e in part(v['input']).entries)
@@ -74,6 +74,15 @@ final class HyprConfig {
         }
       : v;
 
+  /// A stored monitor field of the type the pages and the Lua expect (others are dropped).
+  static bool _monitorField(Object? k, Object? v) => switch (k) {
+    'disabled' || 'hdr' => v is bool,
+    'mode' || 'position' || 'mirror' => v is String,
+    'scale' => v is num && v.isFinite,
+    'transform' || 'vrr' => v is int,
+    _ => false,
+  };
+
   /// A value the Lua can carry: a string, a bool or a finite number (null for "unset").
   static bool _plain(Object? v) => v == null || v is String || v is bool || (v is num && v.isFinite);
 
@@ -90,7 +99,7 @@ final class HyprConfig {
     for (final f in [stateFile, luaFile, userFile]) {
       refuseSymlink(f);
       final t = FileSystemEntity.typeSync(f, followLinks: false);
-      if (t != FileSystemEntityType.notFound && t != FileSystemEntityType.file) throw RouteError('refused', trf('Not a regular file: {0}', [f]));
+      if (t != FileSystemEntityType.notFound && t != FileSystemEntityType.file) throw RouteError('refused', trf('Not a regular file or too large: {0}', [f]));
     }
     final hook = _hookText();
     Directory(p.dirname(stateFile)).createSync(recursive: true);
@@ -111,7 +120,7 @@ final class HyprConfig {
       text = '-- Personal Hyprland settings, loaded last (from hyprland.lua)\n';
     } else {
       final t = readTextCapped(f, maxBytes: maxFileBytes);
-      if (t == null) throw RouteError('refused', trf('Cannot read {0}', [userFile]));
+      if (t == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [userFile]));
       text = t;
     }
     if (text.contains('require, "hypr-manager")')) return null;

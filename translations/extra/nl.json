@@ -472,5 +472,6 @@
   "local LLM returned HTTP {0}": "lokale LLM gaf HTTP {0} terug",
   "empty reply from local LLM": "leeg antwoord van lokale LLM",
   "local LLM request failed: {0}": "verzoek aan lokale LLM mislukt: {0}",
-  "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}"
+  "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}",
+  "Not a regular file or too large: {0}": "Geen gewoon bestand of te groot: {0}"
 }

@@ -916,19 +916,15 @@ final class SystemAppsService {
       } on FileSystemException {
         continue;
       }
-      for (final entity in files) {
+      // A folder with an absurd number of entries is read only so far.
+      for (final entity in files.take(20000)) {
         final path = entity.path;
         final file = p.basename(path);
         if (!file.endsWith('.desktop') || file == '.desktop') continue;
         if (!seenIds.add(file)) continue;
-        String text;
-        try {
-          final bytes = File(path).readAsBytesSync();
-          if (bytes.length > _maxDesktopBytes) continue;
-          text = utf8.decode(bytes, allowMalformed: true);
-        } on FileSystemException {
-          continue;
-        }
+        // Regular files (or links to one) only, capped: a FIFO or /dev/zero link is skipped.
+        final text = readTextCapped(File(path), maxBytes: _maxDesktopBytes, allowMalformed: true);
+        if (text == null) continue;
         final groups = _parseDesktopGroups(text);
         final entry = groups['Desktop Entry'];
         if (entry == null) continue;

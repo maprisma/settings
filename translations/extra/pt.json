@@ -472,5 +472,6 @@
   "local LLM returned HTTP {0}": "o LLM local devolveu HTTP {0}",
   "empty reply from local LLM": "resposta vazia do LLM local",
   "local LLM request failed: {0}": "falha no pedido ao LLM local: {0}",
-  "Could not apply shortcuts: {0}": "Não foi possível aplicar os atalhos: {0}"
+  "Could not apply shortcuts: {0}": "Não foi possível aplicar os atalhos: {0}",
+  "Not a regular file or too large: {0}": "Não é um ficheiro normal ou é demasiado grande: {0}"
 }

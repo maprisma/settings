@@ -472,5 +472,6 @@
   "local LLM returned HTTP {0}": "lokales LLM antwortete mit HTTP {0}",
   "empty reply from local LLM": "leere Antwort vom lokalen LLM",
   "local LLM request failed: {0}": "Anfrage an lokales LLM fehlgeschlagen: {0}",
-  "Could not apply shortcuts: {0}": "Tastenkürzel konnten nicht angewendet werden: {0}"
+  "Could not apply shortcuts: {0}": "Tastenkürzel konnten nicht angewendet werden: {0}",
+  "Not a regular file or too large: {0}": "Keine normale Datei oder zu groß: {0}"
 }

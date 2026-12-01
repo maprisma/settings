@@ -2545,7 +2545,9 @@ final class ShortcutsService {
     final target = _hookTarget();
     if (target == null) return null;
     _refuseSymlink(target.path);
-    final content = target.readAsStringSync();
+    // A regular file of sane size only: a FIFO here must not block every change under the lock.
+    final content = readTextCapped(target, maxBytes: 1024 * 1024);
+    if (content == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [target.path]));
     if (content.split('\n').any(hasShortcutsHookMarker)) return null;
     final sep = content.isEmpty || content.endsWith('\n') ? '' : '\n';
     atomicWrite(target.path, '$content$sep\n$hookLine\n');

@@ -22,9 +22,9 @@
           <li>Shortcuts: a Lua loop starting near the largest integer no longer wraps around in the key-binding parser</li>
           <li>Applications page: .desktop files are read with a size cap (huge files and FIFOs are skipped)</li>
           <li>Displays, Input devices and Animations: their Hyprland files are never written through a symlink, and changes take the same lock as Shortcuts (one change at a time, across windows and Maprisma Display); a symlinked or non-regular lock file is refused</li>
-          <li>Displays: a change or undo that cannot be written leaves the undo and the countdown as they were (a failed automatic go-back is tried again)</li>
+          <li>Displays: a change or undo that cannot be written leaves the undo and the countdown as they were (a failed automatic go-back is tried again); a countdown that ran out while a newer change was being written no longer undoes that change</li>
           <li>Displays, Input devices and Animations: the stored values are checked before Hyprland's Lua is made from them (only known options, plain values, quoted strings); hypr-user.lua is read before anything is written, and a FIFO or folder in place of these files is refused</li>
-          <li>Apps page: .desktop files are read with a size cap too</li>
+          <li>Apps page: .desktop files are read with a size cap too (FIFOs and device links skipped); Shortcuts refuse a hypr-user.lua that is not a regular file instead of waiting on it</li>
         </ul>
       </description>
     </release>

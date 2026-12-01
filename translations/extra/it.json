@@ -472,5 +472,6 @@
   "local LLM returned HTTP {0}": "il LLM locale ha restituito HTTP {0}",
   "empty reply from local LLM": "risposta vuota dal LLM locale",
   "local LLM request failed: {0}": "richiesta al LLM locale non riuscita: {0}",
-  "Could not apply shortcuts: {0}": "Impossibile applicare le scorciatoie: {0}"
+  "Could not apply shortcuts: {0}": "Impossibile applicare le scorciatoie: {0}",
+  "Not a regular file or too large: {0}": "Non è un file normale o è troppo grande: {0}"
 }

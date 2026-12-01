@@ -1940,7 +1940,8 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "local LLM returned HTTP {0}",
     "empty reply from local LLM": "empty reply from local LLM",
     "local LLM request failed: {0}": "local LLM request failed: {0}",
-    "Could not apply shortcuts: {0}": "Could not apply shortcuts: {0}"
+    "Could not apply shortcuts: {0}": "Could not apply shortcuts: {0}",
+    "Not a regular file or too large: {0}": "Not a regular file or too large: {0}"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -3882,7 +3883,8 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "lokales LLM antwortete mit HTTP {0}",
     "empty reply from local LLM": "leere Antwort vom lokalen LLM",
     "local LLM request failed: {0}": "Anfrage an lokales LLM fehlgeschlagen: {0}",
-    "Could not apply shortcuts: {0}": "Tastenkürzel konnten nicht angewendet werden: {0}"
+    "Could not apply shortcuts: {0}": "Tastenkürzel konnten nicht angewendet werden: {0}",
+    "Not a regular file or too large: {0}": "Keine normale Datei oder zu groß: {0}"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -5824,7 +5826,8 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "le LLM local a renvoyé HTTP {0}",
     "empty reply from local LLM": "réponse vide du LLM local",
     "local LLM request failed: {0}": "échec de la requête au LLM local : {0}",
-    "Could not apply shortcuts: {0}": "Impossible d'appliquer les raccourcis : {0}"
+    "Could not apply shortcuts: {0}": "Impossible d'appliquer les raccourcis : {0}",
+    "Not a regular file or too large: {0}": "Pas un fichier ordinaire ou trop volumineux : {0}"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -7766,7 +7769,8 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "el LLM local devolvió HTTP {0}",
     "empty reply from local LLM": "respuesta vacía del LLM local",
     "local LLM request failed: {0}": "error en la solicitud al LLM local: {0}",
-    "Could not apply shortcuts: {0}": "No se pudieron aplicar los atajos: {0}"
+    "Could not apply shortcuts: {0}": "No se pudieron aplicar los atajos: {0}",
+    "Not a regular file or too large: {0}": "No es un archivo normal o es demasiado grande: {0}"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -9708,7 +9712,8 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "il LLM locale ha restituito HTTP {0}",
     "empty reply from local LLM": "risposta vuota dal LLM locale",
     "local LLM request failed: {0}": "richiesta al LLM locale non riuscita: {0}",
-    "Could not apply shortcuts: {0}": "Impossibile applicare le scorciatoie: {0}"
+    "Could not apply shortcuts: {0}": "Impossibile applicare le scorciatoie: {0}",
+    "Not a regular file or too large: {0}": "Non è un file normale o è troppo grande: {0}"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -11650,7 +11655,8 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "o LLM local devolveu HTTP {0}",
     "empty reply from local LLM": "resposta vazia do LLM local",
     "local LLM request failed: {0}": "falha no pedido ao LLM local: {0}",
-    "Could not apply shortcuts: {0}": "Não foi possível aplicar os atalhos: {0}"
+    "Could not apply shortcuts: {0}": "Não foi possível aplicar os atalhos: {0}",
+    "Not a regular file or too large: {0}": "Não é um ficheiro normal ou é demasiado grande: {0}"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -13592,7 +13598,8 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "lokale LLM gaf HTTP {0} terug",
     "empty reply from local LLM": "leeg antwoord van lokale LLM",
     "local LLM request failed: {0}": "verzoek aan lokale LLM mislukt: {0}",
-    "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}"
+    "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}",
+    "Not a regular file or too large: {0}": "Geen gewoon bestand of te groot: {0}"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -15534,6 +15541,7 @@ const catalogs = <String, Map<String, String>>{
     "local LLM returned HTTP {0}": "lokalny LLM zwrócił kod HTTP {0}",
     "empty reply from local LLM": "pusta odpowiedź z lokalnego LLM",
     "local LLM request failed: {0}": "żądanie do lokalnego LLM nie powiodło się: {0}",
-    "Could not apply shortcuts: {0}": "Nie udało się zastosować skrótów: {0}"
+    "Could not apply shortcuts: {0}": "Nie udało się zastosować skrótów: {0}",
+    "Not a regular file or too large: {0}": "To nie jest zwykły plik lub jest za duży: {0}"
   }
 };
