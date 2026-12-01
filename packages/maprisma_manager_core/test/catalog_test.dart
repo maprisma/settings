@@ -4,11 +4,11 @@ import 'package:test/test.dart';
 import 'support.dart';
 
 void main() {
-  test('22 apps with unique ids, a key path per component, known dependencies', () {
-    expect(catalog, hasLength(22));
+  test('23 apps with unique ids, a key path per component, known dependencies', () {
+    expect(catalog, hasLength(23));
     final ids = {for (final a in catalog) a.id};
-    expect(ids, hasLength(22));
-    expect(ids, containsAll(['maprisma', 'control', 'launcher', 'theme', 'playground', 'bluetooth', 'hue', 'llm', 'wlan', 'narrator', 'video', 'tiling', 'icons', 'shell', 'settings', 'notifier', 'clipboard', 'dictation', 'display', 'pricewatch', 'chords']));
+    expect(ids, hasLength(23));
+    expect(ids, containsAll(['maprisma', 'control', 'launcher', 'theme', 'playground', 'bluetooth', 'hue', 'llm', 'wlan', 'narrator', 'video', 'tiling', 'icons', 'shell', 'settings', 'notifier', 'clipboard', 'dictation', 'display', 'pricewatch', 'chords', 'radio']));
     expect(findApp('hue')!.name, 'Maprisma Lights');
     expect(findApp('clipboard')!.name, 'Maprisma Clipboard');
     for (final a in catalog) {
@@ -78,6 +78,9 @@ void main() {
     expect(findApp('chords')!.bar.cosmicApplet, 'io.github.ubruckhaus.CosmicMaprismaChords');
     expect(findApp('chords')!.bar.kdeId, 'maprisma-chords');
     expect(findApp('chords')!.bar.iconName, 'io.github.ubruckhaus.CosmicMaprismaChords-symbolic');
+    expect(findApp('radio')!.bar.cosmicApplet, 'io.github.ubruckhaus.CosmicMaprismaRadio');
+    expect(findApp('radio')!.bar.kdeId, 'maprisma-radio');
+    expect(findApp('radio')!.bar.iconName, 'io.github.ubruckhaus.CosmicMaprismaRadio-symbolic');
     for (final id in ['maprisma', 'tiling', 'icons', 'shell']) {
       expect(findApp(id)!.bar.none, isTrue, reason: id);
     }

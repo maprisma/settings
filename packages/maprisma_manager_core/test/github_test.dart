@@ -217,6 +217,7 @@ exit 1''');
         'maprisma-mail': 'maprisma/mail',
         'maprisma-price-watch': null,
         'maprisma-chords': null,
+        'maprisma-radio': 'maprisma/radio',
         'maprisma-display': null,
         'maprisma-bluetooth-monitor': 'maprisma/bluetooth-monitor',
         'maprisma-hue-lights': 'maprisma/hue-lights',
