@@ -15,6 +15,16 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.14.2" date="2026-12-01">
+      <description>
+        <ul>
+          <li>Shortcuts: every part of an Omarchy ipc action must start with a letter or digit (never an option for omarchy-shell); KDE launches pass "--" to kioclient before the target</li>
+          <li>Shortcuts: a Lua loop starting near the largest integer no longer wraps around in the key-binding parser</li>
+          <li>Applications page: .desktop files are read with a size cap (huge files and FIFOs are skipped)</li>
+          <li>Displays, Input devices and Animations: their Hyprland files are never written through a symlink, and changes take the same lock as Shortcuts (one change at a time, across windows and Maprisma Display); a symlinked or non-regular lock file is refused</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.14.1" date="2026-12-01">
       <description>
         <ul>

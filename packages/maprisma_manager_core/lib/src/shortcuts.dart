@@ -442,7 +442,8 @@ String _unescapeLuaDq(String v) => v.replaceAllMapped(RegExp(r'\\(["\\])'), (m) 
 
 final _omarchyNameRe = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}(?: --?[a-z0-9][a-z0-9=-]{0,63}){0,4}$');
 final _menuNameRe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$');
-final _ipcRe = RegExp(r'^[A-Za-z0-9_-]{1,64}(?:\.[A-Za-z0-9_-]{1,64}){1,4}$');
+// every segment starts alphanumeric: `omarchy-shell <target> <fn>` must never see an option (`-q`)
+final _ipcRe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}(?:\.[A-Za-z0-9][A-Za-z0-9_-]{0,63}){1,4}$');
 final _panelAtRe = RegExp(r'^(?:left|center|right):[0-9]{1,3}$');
 final _audioRe = RegExp(r'^[a-z][a-z-]{0,31}$');
 
@@ -1300,8 +1301,13 @@ List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
         // (an unparsable bound skips the loop instead of guessing)
         final from = int.tryParse(fn.group(2)!), to = int.tryParse(fn.group(3)!);
         if (from != null && to != null) {
-          for (var n = from; n <= to && n - from < _maxLoopIterations; n++) {
+          // counted by k, stopping at `to` before stepping on: `n` never passes `to`, so a loop that
+          // starts near the largest integer cannot wrap around (no `n++` overflow, no `n - from`)
+          for (var k = 0; k < _maxLoopIterations; k++) {
+            final n = from + k;
+            if (n > to) break;
             exp.add({fn.group(1)!: '$n'});
+            if (n == to) break;
           }
         }
       } else {
@@ -2531,9 +2537,7 @@ final class ShortcutsService {
     return there(hyprUser) ? hyprUser : (there(hyprMain) ? hyprMain : null);
   }
 
-  void _refuseSymlink(String path) {
-    if (FileSystemEntity.isLinkSync(path)) throw RouteError('refused', trf('Refusing symlink: {0}', [path]));
-  }
+  void _refuseSymlink(String path) => refuseSymlink(path);
 
   /// Adds our hook line; the file it was added to now (a rollback removes it from exactly that
   /// file again), or null when nothing was added.

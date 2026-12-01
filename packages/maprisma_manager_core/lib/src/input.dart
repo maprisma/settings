@@ -88,13 +88,15 @@ final class InputService {
         if (known.isNotEmpty && !value.split(',').every(known.contains)) throw RouteError('bad_params', tr('unknown keyboard layout'));
       }
     }
-    final state = hypr.read();
-    final input = state['input'] as Map<String, dynamic>;
-    if (value == null) {
-      input.remove(key);
-    } else {
-      input[key] = o.type == 'float' ? (value as num).toDouble() : value;
-    }
-    return await hypr.write(state);
+    return hypr.locked(() async {
+      final state = hypr.read();
+      final input = state['input'] as Map<String, dynamic>;
+      if (value == null) {
+        input.remove(key);
+      } else {
+        input[key] = o.type == 'float' ? (value as num).toDouble() : value;
+      }
+      return await hypr.write(state);
+    });
   }
 }

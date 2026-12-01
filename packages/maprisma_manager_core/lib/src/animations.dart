@@ -230,7 +230,7 @@ final class AnimationsService {
       if (!ok) throw RouteError('bad_params', 'value');
     }
     if (!writable) throw RouteError('refused', tr('The Hyprland config cannot be written'));
-    return _serial(() async {
+    return _serial(() => hypr.locked(() async {
       final state = hypr.read();
       final anim = state['animations'] as Map<String, dynamic>;
       // The config's own curves, from before Maprisma Settings's first change.
@@ -253,17 +253,17 @@ final class AnimationsService {
           ..remove('baseEnabled');
       }
       return await hypr.write(state);
-    });
+    }));
   }
 
   /// `animations.reset`: all of the Manager's animation settings out (the config's own again).
   Future<Map<String, dynamic>> reset() async {
     hypr.need();
-    return _serial(() async {
+    return _serial(() => hypr.locked(() async {
       final state = hypr.read();
       if ((state['animations'] as Map).isEmpty) return {'written': false, 'hooked': false, 'reloaded': false};
       state['animations'] = <String, dynamic>{};
       return await hypr.write(state);
-    });
+    }));
   }
 }

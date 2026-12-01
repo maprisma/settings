@@ -729,7 +729,8 @@ final class KdeShortcuts implements NativeShortcuts {
       final inApps = !value.startsWith('/') || _appDirs.contains(p.dirname(value));
       if (inApps && id.endsWith('.desktop') && ctx.runner.which('gtk-launch') != null) return 'gtk-launch -- ${_execArg(id)}';
       final path = value.startsWith('/') ? value : (_findDesktop(id) ?? value);
-      return 'kioclient exec ${_execArg(path)}';
+      // `--`: a target that starts with "-" is a file, never a kioclient option
+      return 'kioclient exec -- ${_execArg(path)}';
     }
     return 'sh -c ${_execArg(value)}';
   }
@@ -1031,7 +1032,7 @@ final class KdeShortcuts implements NativeShortcuts {
         final found = _findDesktop(id);
         if (id.endsWith('.desktop') && (!value.startsWith('/') || found == value) && found != null && await _spawn(['gtk-launch', '--', id])) return;
         final path = value.startsWith('/') ? value : found;
-        if (path != null && await _spawn(['kioclient', 'exec', path])) return;
+        if (path != null && await _spawn(['kioclient', 'exec', '--', path])) return;
         throw RouteError('failed', tr('Could not launch application'));
       case 'native':
         if (!validNative(value)) throw RouteError('bad_params', 'action_value');

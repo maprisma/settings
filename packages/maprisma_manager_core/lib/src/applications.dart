@@ -66,14 +66,10 @@ final class ApplicationsService {
       for (final f in desktopFilesUnder(d)) {
         final id = p.relative(f.path, from: dir).replaceAll('/', '-');
         if (out.containsKey(id)) continue;
-        Map<String, String> e;
-        try {
-          e = entry(f.readAsStringSync());
-        } on FileSystemException {
-          continue;
-        } on FormatException {
-          continue;
-        }
+        // size-capped: a huge or endless "*.desktop" must not stall the page or fill memory
+        final text = readTextCapped(f);
+        if (text == null) continue;
+        final e = entry(text);
         if (e['Type'] != null && e['Type'] != 'Application') continue;
         out[id] = (
           id: id,
@@ -137,14 +133,10 @@ final class ApplicationsService {
           bar++;
           continue;
         }
-        Map<String, String> e;
-        try {
-          e = entry(f.readAsStringSync());
-        } on FileSystemException {
-          continue;
-        } on FormatException {
-          continue;
-        }
+        // size-capped: a huge or endless "*.desktop" must not stall the page or fill memory
+        final text = readTextCapped(f);
+        if (text == null) continue;
+        final e = entry(text);
         final only = e['OnlyShowIn'], not = e['NotShowIn'];
         final desktop = (ctx.environment['XDG_CURRENT_DESKTOP'] ?? '').split(':');
         final here = (only == null || only.split(';').any(desktop.contains)) && (not == null || !not.split(';').any(desktop.contains));
@@ -172,7 +164,9 @@ final class ApplicationsService {
     final path = _autostartFile(params['file']);
     final on = params['on'];
     if (on is! bool) throw RouteError('bad_params', 'on');
-    final lines = File(path).readAsStringSync().split('\n');
+    final text = readTextCapped(File(path));
+    if (text == null) throw RouteError('bad_params', 'file');
+    final lines = text.split('\n');
     final out = <String>[];
     var inEntry = false, done = false;
     for (final l in lines) {
@@ -211,7 +205,9 @@ final class ApplicationsService {
     final target = p.join(ctx.paths.autostart, app);
     if (File(target).existsSync()) throw RouteError('exists', tr('It starts already at login'));
     Directory(ctx.paths.autostart).createSync(recursive: true);
-    atomicWrite(target, File(a.path).readAsStringSync());
+    final text = readTextCapped(File(a.path));
+    if (text == null) throw RouteError('bad_params', 'app');
+    atomicWrite(target, text);
     return {'file': app};
   }
 

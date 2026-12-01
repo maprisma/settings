@@ -553,6 +553,24 @@ void main() {
       expect(k.keysOf(comp, '_launch'), [meta | alt | key('E')]);
     });
 
+    test('custom launch without gtk-launch: kioclient exec gets "--" before the target', () async {
+      k.standard();
+      final odd = p.join(w.home, 'apps', '-odd.desktop');
+      w.writeFile(odd, '[Desktop Entry]\nType=Application\nName=Odd\nExec=odd\n');
+      await k.kde.apply(_state(custom: [
+        {
+          'id': 'sc-k',
+          'mods': ['SUPER', 'ALT'],
+          'key': 'K',
+          'description': 'Odd',
+          'action_kind': 'launch',
+          'action_value': odd,
+        },
+      ]));
+      final comp = (k.applied!['custom'] as Map).keys.single as String;
+      expect(File(p.join(k.apps, comp)).readAsStringSync(), contains('Exec=kioclient exec -- $odd\n'));
+    });
+
     test('custom native adds a key to that action', () async {
       k.standard();
       await k.kde.apply(_state(custom: [
@@ -622,6 +640,17 @@ void main() {
       expect(await wait('sh.out'), 'echo hi');
       expect(await wait('gtk.out'), 'org.kde.dolphin.desktop');
       await expectLater(k.kde.test('launch', 'missing.desktop'), throwsA(isA<RouteError>()));
+    });
+
+    test('launch test without gtk-launch hands kioclient "--" before a target starting with "-"', () async {
+      w.fake('kioclient', 'printf "%s\\n" "\$@" > "\$HOME/kio.out"');
+      w.writeFile(p.join(k.apps, '-x.desktop'), '[Desktop Entry]\nType=Application\nName=X\nExec=x\n');
+      await k.kde.test('launch', '-x.desktop');
+      final f = File(p.join(w.home, 'kio.out'));
+      for (var i = 0; i < 100 && (!f.existsSync() || f.lengthSync() == 0); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(f.readAsLinesSync(), ['exec', '--', p.join(k.apps, '-x.desktop')]);
     });
 
     test('capture blocks the global shortcuts', () async {

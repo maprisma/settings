@@ -305,7 +305,13 @@ Future<T> withStateLock<T>(Paths paths, Future<T> Function() body) {
 }
 
 Future<T> _locked<T>(Paths paths, Future<T> Function() body) async {
-  final f = File(p.join(paths.managerState, 'lock'));
+  final path = p.join(paths.managerState, 'lock');
+  // Only a regular file of our own: a symlink would make us create or open a file elsewhere, and a
+  // FIFO would block the open (and every change behind it).
+  final type = FileSystemEntity.typeSync(path, followLinks: false);
+  if (type == FileSystemEntityType.link) throw RouteError('refused', trf('Refusing symlink: {0}', [path]));
+  if (type != FileSystemEntityType.notFound && type != FileSystemEntityType.file) throw RouteError('refused', '$path: ${tr('not a file')}');
+  final f = File(path);
   f.createSync(recursive: true);
   final raf = f.openSync(mode: FileMode.append);
   try {

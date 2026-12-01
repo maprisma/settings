@@ -5,9 +5,10 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'animations.dart' show AnimationsService;
-import 'bar_cosmic.dart' show atomicWrite;
+import 'bar_cosmic.dart' show atomicWrite, withStateLock;
 import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
+import 'dir_list.dart' show refuseSymlink;
 import 'paths.dart' show appFolder;
 
 /// The Hyprland settings the Manager's Displays, Input and Appearance (animations) pages change. They live in a file of
@@ -45,8 +46,18 @@ final class HyprConfig {
     return {'monitors': <String, dynamic>{}, 'input': <String, dynamic>{}, 'animations': <String, dynamic>{}};
   }
 
+  /// Runs a read-change-write of the stored values under the Manager's state lock (the one the
+  /// Shortcuts page takes too: both write hypr-user.lua, and Maprisma Display stores through this
+  /// file from its own process). Not re-entrant: one call around the whole change.
+  Future<T> locked<T>(Future<T> Function() body) => withStateLock(ctx.paths, body);
+
   /// Saves [state], writes the Lua, makes sure hypr-user.lua loads it, and reloads Hyprland.
+  /// The caller holds [locked]. Our files are replaced in place, never written through a symlink:
+  /// all three are checked before anything is written.
   Future<Map<String, dynamic>> write(Map<String, dynamic> state) async {
+    for (final f in [stateFile, luaFile, userFile]) {
+      refuseSymlink(f);
+    }
     Directory(p.dirname(stateFile)).createSync(recursive: true);
     atomicWrite(stateFile, '${const JsonEncoder.withIndent('  ').convert(state)}\n');
     Directory(hyprDir).createSync(recursive: true);

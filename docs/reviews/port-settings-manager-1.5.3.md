@@ -40,3 +40,18 @@ Tests: `packages/maprisma_manager_core/test/review_port_0141_test.dart` (hostile
 | Low left: `HyprConfig` (displays/input/animations) has no symlink refusal / shared lock | not in this release's change set | `hypr_config.dart` |
 
 Tests: `test/review_r1_0141_test.dart` (15).
+
+## Open Lows of the agy reviews (2026-12-01) → fixed in 0.14.2
+
+| Low | Fix | Where |
+|---|---|---|
+| `ipc` action value: a segment could start with `-` | every dot-separated segment starts alphanumeric | `_ipcRe` (`_omarchyTableValueOk`) |
+| Lua `for` loop starting within 40 of the largest integer wrapped around (`n++` / `n - from` overflow) | counted by an iteration index, stops at `to` before stepping on | `_collectHelperCalls` |
+| `kioclient exec` without `--` before the target | `kioclient exec -- <target>` in the Exec line and in the test launch | `KdeShortcuts._execFor`, `KdeShortcuts.test` |
+| `ApplicationsService` read .desktop files without a size cap | `readTextCapped` (regular files only, 256 KiB, never reads past the cap; FIFOs skipped) for installed apps, autostart list/toggle/add | `dir_list.dart`, `ApplicationsService` |
+| Shortcuts (state) lock file not checked for being a symlink | a symlinked or non-regular lock file is refused before it is created or opened | `_locked` (`bar_cosmic.dart`) |
+| `HyprConfig` (displays, input, animations): no symlink refusal, no shared lock | `write` refuses symlinked `hyprland.json`, `hypr-manager.lua`, `hypr-user.lua` (dangling too) before any write; every read-change-write runs under `HyprConfig.locked` = `withStateLock` (the Shortcuts lock, also across processes) | `hypr_config.dart`, `displays.dart`, `input.dart`, `animations.dart` |
+
+Tests: `test/review_lows_0142_test.dart` (17: `-q.toggle` ipc, loop at 2^63-1, huge/FIFO .desktop and
+autostart entries, symlinked/FIFO lock, symlinked HyprConfig files, lock held in-process and by another
+process), `test/shortcuts_kde_test.dart` (2: kioclient `--` in Exec and in the test launch).

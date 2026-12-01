@@ -130,47 +130,51 @@ final class DisplaysService {
   Future<Map<String, dynamic>> store(Map<String, dynamic> params) => _serial(() async {
     if (_unkept) throw RouteError('refused', 'A display change in Maprisma Settings is waiting to be kept'); // for Maprisma Display (English only)
     final (mon, change) = await _change(params, store: true);
-    final state = hypr.read();
-    final monitors = state['monitors'] as Map<String, dynamic>;
-    final output = params['output'] as String;
-    final entry = Map<String, dynamic>.from((monitors[output] as Map?) ?? {'mode': mon['mode'], 'position': mon['position'], 'scale': mon['scale']});
-    for (final MapEntry(:key, :value) in change.entries) {
-      if (value == null) {
-        entry.remove(key);
-      } else {
-        entry[key] = value;
+    return hypr.locked(() {
+      final state = hypr.read();
+      final monitors = state['monitors'] as Map<String, dynamic>;
+      final output = params['output'] as String;
+      final entry = Map<String, dynamic>.from((monitors[output] as Map?) ?? {'mode': mon['mode'], 'position': mon['position'], 'scale': mon['scale']});
+      for (final MapEntry(:key, :value) in change.entries) {
+        if (value == null) {
+          entry.remove(key);
+        } else {
+          entry[key] = value;
+        }
       }
-    }
-    monitors[output] = entry;
-    return hypr.write(state);
+      monitors[output] = entry;
+      return hypr.write(state);
+    });
   });
 
   Future<Map<String, dynamic>> _set(Map<String, dynamic> params) async {
     final (mon, change) = await _change(params);
     final output = params['output'];
-    final state = hypr.read();
-    // A change on top of one not kept yet goes back to where the first one started.
-    if (!_unkept || _undo == null) {
-      _undo = {for (final e in (state['monitors'] as Map).entries) e.key as String: Map<String, dynamic>.from(e.value as Map)};
-    }
-    _unkept = true;
-    _revert?.cancel();
-    _revert = null;
-    final monitors = state['monitors'] as Map<String, dynamic>;
-    // A monitor's line always carries its mode and position: Hyprland needs both.
-    final entry = Map<String, dynamic>.from((monitors[output] as Map?) ?? {'mode': mon['mode'], 'position': mon['position'], 'scale': mon['scale']});
-    for (final MapEntry(:key, :value) in change.entries) {
-      if (value == null) {
-        entry.remove(key);
-      } else {
-        entry[key] = value;
+    return hypr.locked(() async {
+      final state = hypr.read();
+      // A change on top of one not kept yet goes back to where the first one started.
+      if (!_unkept || _undo == null) {
+        _undo = {for (final e in (state['monitors'] as Map).entries) e.key as String: Map<String, dynamic>.from(e.value as Map)};
       }
-    }
-    monitors[output as String] = entry;
-    // The countdown starts when the change is on screen (after the reload).
-    final written = await hypr.write(state);
-    _revert = Timer(keepFor, () => unawaited(_serial(_goBack)));
-    return {...written, 'canUndo': true, 'revertIn': keepFor.inSeconds};
+      _unkept = true;
+      _revert?.cancel();
+      _revert = null;
+      final monitors = state['monitors'] as Map<String, dynamic>;
+      // A monitor's line always carries its mode and position: Hyprland needs both.
+      final entry = Map<String, dynamic>.from((monitors[output] as Map?) ?? {'mode': mon['mode'], 'position': mon['position'], 'scale': mon['scale']});
+      for (final MapEntry(:key, :value) in change.entries) {
+        if (value == null) {
+          entry.remove(key);
+        } else {
+          entry[key] = value;
+        }
+      }
+      monitors[output as String] = entry;
+      // The countdown starts when the change is on screen (after the reload).
+      final written = await hypr.write(state);
+      _revert = Timer(keepFor, () => unawaited(_serial(_goBack)));
+      return {...written, 'canUndo': true, 'revertIn': keepFor.inSeconds};
+    });
   }
 
   /// The change was not kept in time (in the queue: never in the middle of another change).
@@ -206,10 +210,12 @@ final class DisplaysService {
     _revert = null;
     final before = _undo;
     if (before == null) throw RouteError('unavailable', tr('Nothing to undo'));
-    final state = hypr.read();
-    state['monitors'] = before;
-    _undo = null;
-    _unkept = false;
-    return await hypr.write(state);
+    return hypr.locked(() async {
+      final state = hypr.read();
+      state['monitors'] = before;
+      _undo = null;
+      _unkept = false;
+      return await hypr.write(state);
+    });
   }
 }
