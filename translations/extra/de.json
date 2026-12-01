@@ -399,6 +399,7 @@
   "free": "frei",
   "hyprctl binds failed": "hyprctl binds fehlgeschlagen",
   "hyprctl dispatch failed": "hyprctl dispatch fehlgeschlagen",
+  "hyprctl configerrors failed": "hyprctl configerrors fehlgeschlagen",
   "keyboard shortcuts": "Tastenkürzel",
   "press or pick a key": "Taste drücken oder wählen",
   "replaces “{0}”": "ersetzt „{0}“",

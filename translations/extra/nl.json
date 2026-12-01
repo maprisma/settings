@@ -399,6 +399,7 @@
   "free": "vrij",
   "hyprctl binds failed": "hyprctl binds mislukt",
   "hyprctl dispatch failed": "hyprctl dispatch mislukt",
+  "hyprctl configerrors failed": "hyprctl configerrors mislukt",
   "keyboard shortcuts": "sneltoetsen",
   "press or pick a key": "druk of kies een toets",
   "replaces “{0}”": "vervangt “{0}”",

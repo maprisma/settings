@@ -33,6 +33,28 @@ const hookMarker = '-- maprisma-settings-shortcuts';
 const hookLine =
     'pcall(dofile, os.getenv("HOME") .. "/.config/hypr/$shortcutsLuaName") $hookMarker';
 
+/// True when [line] ends with exactly our hook marker (a longer marker sharing its prefix is not ours).
+bool hasShortcutsHookMarker(String line) => line.trimRight().endsWith(hookMarker);
+
+/// Omarchy plugin ids that may be passed to omarchy-shell: must start alphanumeric (never an option).
+final _pluginIdRe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$');
+
+/// Most `.desktop` files read per applications folder (a folder with thousands of files stays bounded).
+const maxDesktopFilesPerDir = 4000;
+
+/// The shortcut action for an app that has no `.desktop` file (an AppImage, a bare program):
+/// a bare program path becomes a shell-quoted command (file names are data, never shell code);
+/// an Exec command line stays as it is.
+(String, String)? syntheticShortcutTarget({String desktopPath = '', String exec = '', String program = ''}) {
+  final path = desktopPath.trim();
+  if (path.isNotEmpty) return ('launch', path);
+  final prog = program.trim();
+  final cmd = exec.trim();
+  if (prog.isNotEmpty && (cmd.isEmpty || cmd == prog)) return ('command', shellQuote(prog));
+  if (cmd.isNotEmpty) return ('command', cmd);
+  return null;
+}
+
 const modBits = <String, int>{'SHIFT': 1, 'CTRL': 4, 'ALT': 8, 'SUPER': 64};
 const modOrder = ['SUPER', 'SHIFT', 'CTRL', 'ALT'];
 const modAliases = <String, String>{
@@ -1211,7 +1233,8 @@ List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
           exp.add({fp.group(1)!: k, fp.group(2)!: v});
         }
       } else if (fn != null) {
-        final from = int.parse(fn.group(2)!), to = int.parse(fn.group(3)!);
+        // tryParse: a huge bound in someone's hyprland.lua must not break the whole Shortcuts page
+        final from = int.tryParse(fn.group(2)!) ?? 0, to = int.tryParse(fn.group(3)!) ?? -1;
         for (var n = from; n <= to && n - from < 40; n++) {
           exp.add({fn.group(1)!: '$n'});
         }
@@ -2103,7 +2126,7 @@ final class ShortcutsService {
       }
       if (manifest == null) continue;
       final pid = '${manifest['id'] ?? p.basename(folder.path)}'.trim();
-      if (!_idRe.hasMatch(pid) || !seen.add(pid)) continue;
+      if (!_pluginIdRe.hasMatch(pid) || !seen.add(pid)) continue;
       final name = _cleanText(manifest['name'] ?? pid, limit: 100);
       final kinds = (manifest['kinds'] as List?)?.map((e) => '$e').toList() ?? const <String>[];
 
@@ -2180,8 +2203,12 @@ final class ShortcutsService {
     final out = <Map<String, dynamic>>[];
     for (final dir in searchDirs) {
       if (!dir.existsSync()) continue;
-      final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.desktop')).toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
+      final files = <File>[];
+      for (final f in dir.listSync()) {
+        if (f is File && f.path.endsWith('.desktop')) files.add(f);
+        if (files.length >= maxDesktopFilesPerDir) break;
+      }
+      files.sort((a, b) => a.path.compareTo(b.path));
       for (final file in files) {
         final fname = p.basename(file.path);
         if (seen.contains(fname)) continue;
@@ -2271,8 +2298,12 @@ final class ShortcutsService {
   // --- Lua rendering, persistence & rollback -----------------------------------------------------
 
   String _dispatcherLua(String kind, String value) {
-    if (kind == 'omarchy_expr' && isSafeOmarchyExpr(value)) return value.trim();
-    if (kind == 'launch') return '{ launch = ${escapeLuaString(value)} }';
+    if (kind == 'omarchy_expr') {
+      if (isSafeOmarchyExpr(value)) return value.trim();
+      return escapeLuaString('true'); // unsupported expression: bound to a no-op, never run as a command
+    }
+    // Omarchy's o.launch runs "uwsm-app -- " .. target through a shell: quote it (file names are data).
+    if (kind == 'launch') return '{ launch = ${escapeLuaString(shellQuote(value))} }';
     return escapeLuaString(value);
   }
 
@@ -2312,6 +2343,11 @@ final class ShortcutsService {
       }
       final cmd = _omarchyExprToCommand(expr);
       if (cmd != null) return '    hl.exec_cmd(${escapeLuaString(cmd)})';
+    }
+    if (kind == 'omarchy_expr') {
+      // never hand an expression we cannot lower to the shell as if it were a command
+      final note = 'unsupported action skipped: $value';
+      return '    ${luaComment(note.length <= 200 ? note : note.substring(0, 200))}';
     }
     if (kind == 'launch') {
       return '    hl.exec_cmd(${escapeLuaString('uwsm-app -- ${shellQuote(value)}')})';
@@ -2416,19 +2452,65 @@ final class ShortcutsService {
     return lines.join('\n');
   }
 
-  void _ensureHook() {
+  File? _hookTarget() {
     // Prefer hypr-user.lua (Maprisma Hyprland setup) if present, else hyprland.lua (Omarchy).
     final hyprUser = File(p.join(hyprDir, 'hypr-user.lua'));
     final hyprMain = File(p.join(hyprDir, 'hyprland.lua'));
-    final target = hyprUser.existsSync() ? hyprUser : (hyprMain.existsSync() ? hyprMain : null);
-    if (target == null) return;
+    return hyprUser.existsSync() ? hyprUser : (hyprMain.existsSync() ? hyprMain : null);
+  }
+
+  /// Adds our hook line; true when it was added now (a rollback then removes it again).
+  bool _ensureHook() {
+    final target = _hookTarget();
+    if (target == null) return false;
     if (FileSystemEntity.isLinkSync(target.path)) {
       throw RouteError('refused', trf('Refusing symlink: {0}', [target.path]));
     }
     final content = target.readAsStringSync();
-    if (content.split('\n').any((l) => l.contains(hookMarker))) return;
+    if (content.split('\n').any(hasShortcutsHookMarker)) return false;
     final sep = content.isEmpty || content.endsWith('\n') ? '' : '\n';
     atomicWrite(target.path, '$content$sep\n$hookLine\n');
+    return true;
+  }
+
+  /// Removes our hook line again (other lines kept; symlinks refused). Best effort for rollbacks.
+  void _removeHook() {
+    try {
+      final target = _hookTarget();
+      if (target == null || FileSystemEntity.isLinkSync(target.path)) return;
+      final lines = target.readAsStringSync().split('\n');
+      final kept = [for (final l in lines) if (!hasShortcutsHookMarker(l)) l];
+      if (kept.length == lines.length) return;
+      while (kept.isNotEmpty && kept.last.isEmpty) {
+        kept.removeLast();
+      }
+      atomicWrite(target.path, kept.isEmpty ? '' : '${kept.join('\n')}\n');
+    } on Object {
+      // the save error is the one to report
+    }
+  }
+
+  /// Puts back what a save found: the old files, no file where there was none, and no new hook.
+  void _rollback(String? oldLua, String? oldState, {required bool hookAdded}) {
+    if (hookAdded) _removeHook();
+    try {
+      if (oldLua == null) {
+        if (FileSystemEntity.typeSync(luaFile, followLinks: false) == FileSystemEntityType.file) File(luaFile).deleteSync();
+      } else {
+        atomicWrite(luaFile, oldLua);
+      }
+    } on Object {
+      // keep going: the state file is restored independently
+    }
+    try {
+      if (oldState == null) {
+        if (FileSystemEntity.typeSync(stateFile, followLinks: false) == FileSystemEntityType.file) File(stateFile).deleteSync();
+      } else {
+        atomicWrite(stateFile, oldState);
+      }
+    } on Object {
+      // best effort
+    }
   }
 
   Future<void> _saveAndApply(Map<String, dynamic> nextState, {String? undoLabel}) async {
@@ -2468,32 +2550,34 @@ final class ShortcutsService {
     final hasHypr = ctx.runner.which('hyprctl') != null;
     if (hasHypr) {
       final pre = await ctx.runner.run(['hyprctl', 'configerrors'], timeout: const Duration(seconds: 5));
-      if (pre.ok) errorsBefore = pre.stdout.trim();
+      // Without the errors from before, Hyprland's own old errors would look like ours.
+      if (!pre.ok) throw RouteError('failed', pre.stderr.trim().isNotEmpty ? pre.stderr.trim() : tr('hyprctl configerrors failed'));
+      errorsBefore = pre.stdout.trim();
     }
 
-    Directory(hyprDir).createSync(recursive: true);
-    atomicWrite(luaFile, renderLua(clean));
-    _ensureHook();
-    Directory(p.dirname(stateFile)).createSync(recursive: true);
-    atomicWrite(stateFile, '${const JsonEncoder.withIndent('  ').convert(clean)}\n');
+    var hookAdded = false;
+    try {
+      Directory(hyprDir).createSync(recursive: true);
+      atomicWrite(luaFile, renderLua(clean));
+      hookAdded = _ensureHook();
+      Directory(p.dirname(stateFile)).createSync(recursive: true);
+      atomicWrite(stateFile, '${const JsonEncoder.withIndent('  ').convert(clean)}\n');
+    } on Object catch (e) {
+      _rollback(oldLua, oldState, hookAdded: hookAdded);
+      if (e is RouteError) rethrow;
+      throw RouteError('failed', '$e');
+    }
 
     if (hasHypr) {
       final reload = await ctx.runner.run(['hyprctl', 'reload'], timeout: const Duration(seconds: 10));
-      final errs = await ctx.runner.run(['hyprctl', 'configerrors'], timeout: const Duration(seconds: 5));
-      final errText = errs.ok ? errs.stdout.trim() : '';
+      final errs = reload.ok ? await ctx.runner.run(['hyprctl', 'configerrors'], timeout: const Duration(seconds: 5)) : null;
+      final errText = errs != null && errs.ok ? errs.stdout.trim() : '';
       final bad = !reload.ok ||
+          errs == null ||
+          !errs.ok ||
           (errText.isNotEmpty && errText.toLowerCase() != 'no errors' && errText.toLowerCase() != 'none' && errText != errorsBefore);
       if (bad) {
-        if (oldLua == null) {
-          atomicWrite(luaFile, '');
-        } else {
-          atomicWrite(luaFile, oldLua);
-        }
-        if (oldState == null) {
-          if (File(stateFile).existsSync()) File(stateFile).deleteSync();
-        } else {
-          atomicWrite(stateFile, oldState);
-        }
+        _rollback(oldLua, oldState, hookAdded: hookAdded);
         await ctx.runner.run(['hyprctl', 'reload'], timeout: const Duration(seconds: 5));
         throw RouteError('failed', errText.isNotEmpty ? errText : tr('Hyprland rejected the updated shortcuts'));
       }

@@ -399,6 +399,7 @@
   "free": "livre",
   "hyprctl binds failed": "hyprctl binds falhou",
   "hyprctl dispatch failed": "hyprctl dispatch falhou",
+  "hyprctl configerrors failed": "hyprctl configerrors falhou",
   "keyboard shortcuts": "atalhos de teclado",
   "press or pick a key": "pressione ou escolha uma tecla",
   "replaces “{0}”": "substitui “{0}”",

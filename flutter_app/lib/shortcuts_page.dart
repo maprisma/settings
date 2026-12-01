@@ -22,6 +22,7 @@ import 'package:maprisma_manager_core/maprisma_manager_core.dart'
         shortcutModMask,
         shortcutsCollide,
         summarizeShortcutAction,
+        syntheticShortcutTarget,
         makeShortcutCombo,
         tr,
         trf;
@@ -1135,15 +1136,20 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
         }
         if (preselected == null) {
           final rawExec = '${want['exec'] ?? ''}'.trim();
-          final targetVal = wantPath.isNotEmpty ? wantPath : rawExec;
-          if (targetVal.isNotEmpty) {
+          // a bare program path (AppImage) becomes a shell-quoted command: file names are data
+          final target = syntheticShortcutTarget(
+            desktopPath: wantPath,
+            exec: rawExec,
+            program: want['program'] is String ? want['program'] as String : '',
+          );
+          if (target != null) {
             preselected = {
               'name': '${want['name'] ?? wantId}',
               'desktop_id': wantId,
               'desktop_path': wantPath,
               'exec': rawExec,
-              'action_kind': wantPath.isNotEmpty ? 'launch' : 'command',
-              'action_value': targetVal,
+              'action_kind': target.$1,
+              'action_value': target.$2,
               'subtitle': wantId,
               'actions': [
                 for (final act in ((want['actions'] as List?) ?? const []))
