@@ -1,10 +1,10 @@
 import 'translations.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'context.dart';
 import 'hypr_config.dart';
+import 'shortcuts.dart' show escapeLuaString;
 
 /// One animation leaf's curve, speed and style as Hyprland has it (after its parents).
 typedef AnimLeaf = ({String bezier, double speed, String style, bool enabled});
@@ -142,13 +142,14 @@ final class AnimationsService {
       for (final leaf in leaves) {
         final bl = base[leaf] is Map ? base[leaf] as Map : const {};
         final bezier = bl['bezier'] is String && (bl['bezier'] as String).isNotEmpty ? bl['bezier'] as String : 'default';
-        final factor = g['speed'] is num ? (g['speed'] as num).toDouble() : 1.0;
-        final baseSpeed = bl['speed'] is num ? (bl['speed'] as num).toDouble() : 8.0;
+        // Only finite, positive numbers count (hyprland.json is read as untrusted).
+        final factor = g['speed'] is num && (g['speed'] as num).isFinite && (g['speed'] as num) > 0 ? (g['speed'] as num).toDouble() : 1.0;
+        final baseSpeed = bl['speed'] is num && (bl['speed'] as num).isFinite ? (bl['speed'] as num).toDouble() : 8.0;
         final speed = (baseSpeed / factor).clamp(0.1, 100.0);
         final enabled = g['enabled'] is bool ? g['enabled'] as bool : bl['enabled'] != false;
         final style = styled.contains(leaf) ? (g['style'] is String ? g['style'] as String : (bl['style'] is String ? bl['style'] as String : '')) : (bl['style'] is String ? bl['style'] as String : '');
-        b.write('hl.animation({ leaf = ${jsonEncode(leaf)}, enabled = $enabled, speed = ${_num(speed)}, bezier = ${jsonEncode(bezier)}');
-        if (style.isNotEmpty) b.write(', style = ${jsonEncode(style)}');
+        b.write('hl.animation({ leaf = ${escapeLuaString(leaf)}, enabled = $enabled, speed = ${_num(speed)}, bezier = ${escapeLuaString(bezier)}');
+        if (style.isNotEmpty) b.write(', style = ${escapeLuaString(style)}');
         b.writeln(' })');
       }
     }
@@ -160,8 +161,11 @@ final class AnimationsService {
   /// Whether the Manager can write its file and hook it in (both there or creatable).
   bool get writable {
     bool fileOk(String path) {
+      // Never opened through a symlink (HyprConfig.write refuses those too) or into a FIFO.
+      final t = FileSystemEntity.typeSync(path, followLinks: false);
+      if (t == FileSystemEntityType.notFound) return true;
+      if (t != FileSystemEntityType.file) return false;
       final f = File(path);
-      if (!f.existsSync()) return true;
       try {
         f.openSync(mode: FileMode.append).closeSync();
         return true;
@@ -186,7 +190,7 @@ final class AnimationsService {
     final base = anim['base'] is Map ? Map<String, dynamic>.from(anim['base'] as Map) : baseFrom(live);
     Map<String, dynamic> group(String g, {required bool fromBase}) {
       final leaf = shown[g]!;
-      final r = fromBase ? base[leaf] as Map : () {
+      final r = fromBase ? (base[leaf] is Map ? base[leaf] as Map : const {}) : () {
         final v = resolve(live, leaf);
         return {'enabled': v.enabled, 'style': v.style};
       }();

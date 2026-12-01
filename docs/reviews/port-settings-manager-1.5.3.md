@@ -55,3 +55,17 @@ Tests: `test/review_r1_0141_test.dart` (15).
 Tests: `test/review_lows_0142_test.dart` (17: `-q.toggle` ipc, loop at 2^63-1, huge/FIFO .desktop and
 autostart entries, symlinked/FIFO lock, symlinked HyprConfig files, lock held in-process and by another
 process), `test/shortcuts_kde_test.dart` (2: kioclient `--` in Exec and in the test launch).
+
+### agy round 1 on 0.14.2 (5e0c7d6) → fixed
+
+| Finding | Fix | Where |
+|---|---|---|
+| Medium: `DisplaysService` changed undo/pending/countdown before the write; a refused write left a pending change with no countdown, a dropped countdown or a lost undo | undo, pending and countdown change only after `hypr.write` went through; a failed automatic go-back is tried again after `keepFor` | `_set`, `_undoNow`, `_goBack` |
+| Medium: `hyprland.json` keys and strings went into the Lua as they were (input keys as table keys, `jsonEncode` escapes, Infinity) | `read` keeps only map monitors, the page's input options and plain finite values (animations as a bounded tree); `lua` again filters input keys, quotes strings with `escapeLuaString`, writes non-finite numbers as nil; animations: `escapeLuaString`, finite speeds | `hypr_config.dart`, `animations.dart` |
+| Low: `AnimationsService.writable` opened a symlinked file for append | `typeSync(followLinks: false)`: links and non-files are not writable | `writable` |
+| Low: FIFO/folder/huge `hyprland.json` or `hypr-user.lua`; `_hook` failing after the other files were written | both read with `readTextCapped` (1 MiB); non-regular files refused in `write`; hypr-user.lua read before anything is written | `HyprConfig.read`, `write`, `_hookText` |
+| Low: Apps page read .desktop files uncapped; `xdg-mime default` with an id starting with `-` | `readTextCapped`; ids starting with `-` refused | `system_apps.dart`, `ApplicationsService.setDefault` |
+
+Left (Low): TOCTOU between the type check and the open (lock file, `readTextCapped`, `HyprConfig.write`) and the predictable temp name in `atomicWrite` (no O_EXCL/O_NOFOLLOW); all in the user's own folders.
+
+Tests: `test/review_agy_r1_0142_test.dart` (10).

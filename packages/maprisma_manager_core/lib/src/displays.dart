@@ -153,12 +153,7 @@ final class DisplaysService {
     return hypr.locked(() async {
       final state = hypr.read();
       // A change on top of one not kept yet goes back to where the first one started.
-      if (!_unkept || _undo == null) {
-        _undo = {for (final e in (state['monitors'] as Map).entries) e.key as String: Map<String, dynamic>.from(e.value as Map)};
-      }
-      _unkept = true;
-      _revert?.cancel();
-      _revert = null;
+      final before = _unkept && _undo != null ? _undo! : {for (final e in (state['monitors'] as Map).entries) e.key as String: Map<String, dynamic>.from(e.value as Map)};
       final monitors = state['monitors'] as Map<String, dynamic>;
       // A monitor's line always carries its mode and position: Hyprland needs both.
       final entry = Map<String, dynamic>.from((monitors[output] as Map?) ?? {'mode': mon['mode'], 'position': mon['position'], 'scale': mon['scale']});
@@ -170,8 +165,12 @@ final class DisplaysService {
         }
       }
       monitors[output as String] = entry;
-      // The countdown starts when the change is on screen (after the reload).
+      // The countdown starts when the change is on screen (after the reload). Nothing changes here
+      // before the write went through: a failed write keeps the undo and a running countdown.
       final written = await hypr.write(state);
+      _undo = before;
+      _unkept = true;
+      _revert?.cancel();
       _revert = Timer(keepFor, () => unawaited(_serial(_goBack)));
       return {...written, 'canUndo': true, 'revertIn': keepFor.inSeconds};
     });
@@ -184,7 +183,8 @@ final class DisplaysService {
     try {
       await _undoNow();
     } on Object {
-      // nothing more to do here: the page shows the state as it is
+      // The undo stays; try again after another [keepFor] (a busy lock, a file being replaced).
+      if (_unkept && _undo != null && _revert == null) _revert = Timer(keepFor, () => unawaited(_serial(_goBack)));
     }
   }
 
@@ -205,17 +205,20 @@ final class DisplaysService {
     return _undoNow();
   });
 
+  /// Undo, countdown and pending state change only after the write went through, so a failed
+  /// undo can be tried again (and the countdown keeps running).
   Future<Map<String, dynamic>> _undoNow() async {
-    _revert?.cancel();
-    _revert = null;
     final before = _undo;
     if (before == null) throw RouteError('unavailable', tr('Nothing to undo'));
     return hypr.locked(() async {
       final state = hypr.read();
       state['monitors'] = before;
+      final written = await hypr.write(state);
+      _revert?.cancel();
+      _revert = null;
       _undo = null;
       _unkept = false;
-      return await hypr.write(state);
+      return written;
     });
   }
 }

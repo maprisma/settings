@@ -8,8 +8,10 @@ import 'animations.dart' show AnimationsService;
 import 'bar_cosmic.dart' show atomicWrite, withStateLock;
 import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
-import 'dir_list.dart' show refuseSymlink;
+import 'dir_list.dart' show readTextCapped, refuseSymlink;
+import 'input.dart' show InputService;
 import 'paths.dart' show appFolder;
+import 'shortcuts.dart' show escapeLuaString;
 
 /// The Hyprland settings the Manager's Displays, Input and Appearance (animations) pages change. They live in a file of
 /// the Manager's own, `~/.config/hypr/hypr-manager.lua`, loaded last from hypr-user.lua (a
@@ -32,19 +34,48 @@ final class HyprConfig {
     if (ctx.runner.which('hyprctl') == null) throw RouteError('unavailable', tr('hyprctl is missing'));
   }
 
-  /// The stored values: {monitors: {name: {...}}, input: {key: value}, animations: {...}}.
+  /// The most hyprland.json / hypr-user.lua may hold to be read (real ones are a few KiB).
+  static const maxFileBytes = 1024 * 1024;
+
+  /// The stored values: {monitors: {name: {...}}, input: {key: value}, animations: {...}}. The file
+  /// is ours but read as untrusted: only monitor entries that are maps, only the input options the
+  /// page offers, and only finite numbers / strings / bools as values survive (the Lua is made
+  /// from them). A FIFO, huge or unreadable file counts as none.
   Map<String, dynamic> read() {
     Map<String, dynamic> part(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+    final empty = {'monitors': <String, dynamic>{}, 'input': <String, dynamic>{}, 'animations': <String, dynamic>{}};
+    final text = FileSystemEntity.isLinkSync(stateFile) ? null : readTextCapped(File(stateFile), maxBytes: maxFileBytes);
+    if (text == null) return empty;
     try {
-      final v = jsonDecode(File(stateFile).readAsStringSync());
-      if (v is Map<String, dynamic>) return {'monitors': part(v['monitors']), 'input': part(v['input']), 'animations': part(v['animations'])};
-    } on FileSystemException {
-      // none yet
+      final v = jsonDecode(text);
+      if (v is! Map<String, dynamic>) return empty;
+      final monitors = <String, dynamic>{
+        for (final e in part(v['monitors']).entries)
+          if (e.value is Map) e.key: {for (final f in (e.value as Map).entries) if (f.key is String && _plain(f.value)) f.key as String: f.value},
+      };
+      final input = <String, dynamic>{
+        for (final e in part(v['input']).entries)
+          if (InputService.options.containsKey(e.key) && _plain(e.value)) e.key: e.value,
+      };
+      return {'monitors': monitors, 'input': input, 'animations': _tree(part(v['animations'])) as Map<String, dynamic>};
     } on FormatException {
       // a broken file counts as none; the next write replaces it
     }
-    return {'monitors': <String, dynamic>{}, 'input': <String, dynamic>{}, 'animations': <String, dynamic>{}};
+    return empty;
   }
+
+  /// [v] with only string keys and [_plain] values, maps nested at most 4 deep (the animations'
+  /// groups and kept curves); anything else is dropped.
+  static Object? _tree(Object? v, [int depth = 0]) => v is Map
+      ? <String, dynamic>{
+          if (depth < 4)
+            for (final e in v.entries)
+              if (e.key is String && (e.value is Map || _plain(e.value))) e.key as String: _tree(e.value, depth + 1),
+        }
+      : v;
+
+  /// A value the Lua can carry: a string, a bool or a finite number (null for "unset").
+  static bool _plain(Object? v) => v == null || v is String || v is bool || (v is num && v.isFinite);
 
   /// Runs a read-change-write of the stored values under the Manager's state lock (the one the
   /// Shortcuts page takes too: both write hypr-user.lua, and Maprisma Display stores through this
@@ -52,35 +83,47 @@ final class HyprConfig {
   Future<T> locked<T>(Future<T> Function() body) => withStateLock(ctx.paths, body);
 
   /// Saves [state], writes the Lua, makes sure hypr-user.lua loads it, and reloads Hyprland.
-  /// The caller holds [locked]. Our files are replaced in place, never written through a symlink:
-  /// all three are checked before anything is written.
+  /// The caller holds [locked]. Our files are replaced in place, never written through a symlink
+  /// or into a FIFO/folder: all three are checked, and hypr-user.lua is read, before anything is
+  /// written (so a failing hook leaves the other two files as they were).
   Future<Map<String, dynamic>> write(Map<String, dynamic> state) async {
     for (final f in [stateFile, luaFile, userFile]) {
       refuseSymlink(f);
+      final t = FileSystemEntity.typeSync(f, followLinks: false);
+      if (t != FileSystemEntityType.notFound && t != FileSystemEntityType.file) throw RouteError('refused', trf('Not a regular file: {0}', [f]));
     }
+    final hook = _hookText();
     Directory(p.dirname(stateFile)).createSync(recursive: true);
     atomicWrite(stateFile, '${const JsonEncoder.withIndent('  ').convert(state)}\n');
     Directory(hyprDir).createSync(recursive: true);
     atomicWrite(luaFile, lua(state));
-    final hooked = _hook();
+    if (hook != null) atomicWrite(userFile, hook);
     final r = await ctx.runner.run(['hyprctl', 'reload'], timeout: const Duration(seconds: 10));
-    return {'written': true, 'hooked': hooked, 'reloaded': r.ok};
+    return {'written': true, 'hooked': hook != null, 'reloaded': r.ok};
   }
 
-  /// The marked require line at the end of hypr-user.lua (created when missing); false when it
-  /// was there already.
-  bool _hook() {
+  /// hypr-user.lua with the marked require line added at its end (created when missing); null when
+  /// the line is there already. Throws (before anything is written) when the file can't be read.
+  String? _hookText() {
     final f = File(userFile);
-    final text = f.existsSync() ? f.readAsStringSync() : '-- Personal Hyprland settings, loaded last (from hyprland.lua)\n';
-    if (text.contains('require, "hypr-manager")')) return false;
-    atomicWrite(userFile, '${text.endsWith('\n') ? text : '$text\n'}\n$requireLine\n');
-    return true;
+    String text;
+    if (!f.existsSync()) {
+      text = '-- Personal Hyprland settings, loaded last (from hyprland.lua)\n';
+    } else {
+      final t = readTextCapped(f, maxBytes: maxFileBytes);
+      if (t == null) throw RouteError('refused', trf('Cannot read {0}', [userFile]));
+      text = t;
+    }
+    if (text.contains('require, "hypr-manager")')) return null;
+    return '${text.endsWith('\n') ? text : '$text\n'}\n$requireLine\n';
   }
 
+  /// A Lua literal: strings through [escapeLuaString] (control characters dropped), non-finite
+  /// numbers and anything else as nil.
   static String _value(Object? v) => switch (v) {
-    String s => jsonEncode(s), // a Lua string with the same escapes
+    String s => escapeLuaString(s),
     bool b => '$b',
-    num n => '$n',
+    num n when n.isFinite => '$n',
     _ => 'nil',
   };
 
@@ -92,7 +135,8 @@ final class HyprConfig {
     // Monitors set to follow HDR (Maprisma Display) read the shared choice of Super+H.
     if (monitors.values.any((m) => m is Map && m['hdr'] == true)) b.write(hdrPreamble);
     for (final MapEntry(:key, :value) in monitors.entries) {
-      final m = value as Map;
+      if (key is! String || value is! Map) continue;
+      final m = value;
       b.writeln('hl.monitor({');
       b.writeln('    output = ${_value(key)},');
       for (final k in ['disabled', 'mode', 'position', 'scale', 'transform', 'vrr', 'mirror']) {
@@ -105,9 +149,11 @@ final class HyprConfig {
       b.writeln('})');
     }
     final input = (state['input'] as Map?) ?? const {};
-    if (input.isNotEmpty) {
-      final top = {for (final e in input.entries) if (!e.key.startsWith('touchpad.')) e.key: e.value};
-      final pad = {for (final e in input.entries) if (e.key.startsWith('touchpad.')) e.key.substring(9): e.value};
+    // Only the options the page offers become Lua table keys (never a key from the file as such).
+    final known = {for (final e in input.entries) if (e.key is String && InputService.options.containsKey(e.key)) e.key as String: e.value};
+    if (known.isNotEmpty) {
+      final top = {for (final e in known.entries) if (!e.key.startsWith('touchpad.')) e.key: e.value};
+      final pad = {for (final e in known.entries) if (e.key.startsWith('touchpad.')) e.key.substring(9): e.value};
       b.writeln('hl.config({');
       b.writeln('    input = {');
       for (final e in top.entries) {

@@ -15,6 +15,7 @@ import 'bar_cosmic.dart' show atomicWrite;
 import 'catalog.dart';
 import 'context.dart';
 import 'core.dart' show fetchInterval;
+import 'dir_list.dart' show readTextCapped;
 import 'icons.dart' show currentIconTheme;
 import 'jobs.dart' show JobLog, pacmanLockFile;
 import 'run.dart' show isExecutableFile;
@@ -748,7 +749,9 @@ final class SystemAppsService {
         final name = p.basename(f.path);
         if (!name.endsWith('.desktop')) continue;
         try {
-          final e = ApplicationsService.entry(f.readAsStringSync());
+          final text = readTextCapped(f);
+          if (text == null) continue;
+          final e = ApplicationsService.entry(text);
           if (e['Hidden'] != 'true' && e['X-GNOME-Autostart-enabled'] != 'false') {
             out.add(name);
           }
@@ -1319,12 +1322,8 @@ final class SystemAppsService {
       if (prog.isEmpty || !isExecutableFile(prog)) throw RouteError('not_installed', trf('{0} is missing', [prog]));
       argv = [prog];
     } else {
-      String text;
-      try {
-        text = File(desktopPath).readAsStringSync();
-      } on FileSystemException {
-        throw RouteError('not_installed', trf('{0} is missing', [desktopPath]));
-      }
+      final text = readTextCapped(File(desktopPath));
+      if (text == null) throw RouteError('not_installed', trf('{0} is missing', [desktopPath]));
       final groups = _parseDesktopGroups(text);
       final entry = groups['Desktop Entry'];
       if (entry == null) throw RouteError('invalid', desktopPath);
@@ -1398,7 +1397,9 @@ final class SystemAppsService {
       if (File(target).existsSync()) {
         ApplicationsService(ctx).setAutostart({'file': id, 'on': true});
       } else {
-        atomicWrite(target, File(desktopPath).readAsStringSync());
+        final text = readTextCapped(File(desktopPath));
+        if (text == null) throw RouteError('not_installed', trf('{0} is missing', [desktopPath]));
+        atomicWrite(target, text);
       }
     } else {
       if (File(target).existsSync()) {

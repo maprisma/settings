@@ -111,7 +111,7 @@ final class ApplicationsService {
     final mimes = roles[role];
     if (mimes == null) throw RouteError('bad_params', 'role');
     final a = installedApps()[app];
-    if (app is! String || a == null || !a.shown || !a.mime.any(mimes.contains)) throw RouteError('bad_params', 'app');
+    if (app is! String || app.startsWith('-') || a == null || !a.shown || !a.mime.any(mimes.contains)) throw RouteError('bad_params', 'app');
     final r = await ctx.runner.run(['xdg-mime', 'default', app, ...mimes], timeout: const Duration(seconds: 15));
     if (!r.ok) throw RouteError('failed', r.stderr.trim().isEmpty ? trf('exit {0}', [r.code]) : r.stderr.trim().split('\n').first);
     return {'role': role, 'app': app};
