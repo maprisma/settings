@@ -23,6 +23,7 @@ class AiDialogState extends State<AiDialog> {
   Map<String, dynamic>? run;
   String? error;
   bool loading = true;
+  bool refreshing = false;
   Timer? _timer;
   final _scroll = ScrollController();
 
@@ -62,6 +63,34 @@ class AiDialogState extends State<AiDialog> {
       if (mounted) {
         setState(() {
           loading = false;
+          error = e.reason ?? e.code;
+        });
+      }
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (refreshing || running) return;
+    setState(() {
+      refreshing = true;
+      error = null;
+    });
+    try {
+      final h = await widget.core('ai.helpers');
+      if (!mounted) return;
+      final nextHelpers = [for (final x in h['helpers'] as List) Map<String, dynamic>.from(x as Map)];
+      final nextReady = [for (final x in nextHelpers) if (x['signed_in'] == true) x];
+      setState(() {
+        helpers = nextHelpers;
+        if (helper == null || !nextReady.any((x) => x['id'] == helper)) {
+          helper = h['chosen'] as String?;
+        }
+        refreshing = false;
+      });
+    } on ServiceError catch (e) {
+      if (mounted) {
+        setState(() {
+          refreshing = false;
           error = e.reason ?? e.code;
         });
       }
@@ -158,6 +187,16 @@ class AiDialogState extends State<AiDialog> {
             ),
           ),
         ),
+        const SizedBox(width: 4),
+        IconButton(
+          key: const ValueKey('ai-helper-refresh'),
+          tooltip: tr('Refresh local LLMs'),
+          visualDensity: VisualDensity.compact,
+          onPressed: running || refreshing ? null : _refresh,
+          icon: refreshing
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.refresh, size: 18),
+        ),
       ],
     );
   }
@@ -250,7 +289,7 @@ class AiDialogState extends State<AiDialog> {
                   if (ready.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(tr('No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or connect pi or Hermes to a local model.'), style: TextStyle(color: scheme.error)),
+                      child: Text(tr('No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).'), style: TextStyle(color: scheme.error)),
                     ),
                   if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: scheme.error))),
                   if (r != null) ...[

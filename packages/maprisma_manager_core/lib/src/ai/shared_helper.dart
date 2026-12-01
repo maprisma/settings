@@ -1,9 +1,10 @@
 /// The AI helper every Maprisma app uses (Launcher, Theme, Playground, Notifier and the Manager's
 /// AI updates): `$XDG_CONFIG_HOME/maprisma-ai/settings.json`, a JSON object whose `helper` is
-/// `"auto"` or a helper id (a catalog id like `claude`, or a local model like
-/// `pi:<provider>/<model>`). A missing or broken file or value means "auto": the first installed
-/// helper in the catalog's order that can do what the app needs. A chosen helper that isn't
-/// installed (or can't do it) falls back to auto.
+/// `"auto"` or a helper id (a catalog id like `claude`, a direct local LLM like `ollama:<model>`,
+/// `llama:<model>`, `lmstudio:<model>`, or a pi local model like `pi:<provider>/<model>`). A
+/// missing or broken file or value means "auto": the first installed helper in the catalog's order
+/// that can do what the app needs. A chosen helper that isn't installed (or can't do it) falls
+/// back to auto.
 ///
 /// Writes keep every other key, go through a temporary file in the same folder and a rename;
 /// the folder is 0700, the file 0600. When the file doesn't exist yet, the Manager seeds it once
@@ -27,10 +28,22 @@ const sharedAiDir = 'maprisma-ai';
 const sharedAuto = 'auto';
 const sharedAiFileMax = 64 * 1024;
 
-final _helperId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,160}$');
+final _helperId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,159}$');
+final _localModelPart = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$');
 
-/// `"auto"` or a helper id.
-bool validSharedHelper(Object? value) => value is String && (value == sharedAuto || _helperId.hasMatch(value));
+/// `"auto"` or a helper id (`claude`, `ollama:<model>`, `llama:<model>`, `lmstudio:<model>`,
+/// `pi:<provider>/<model>`). Strict ASCII allowlist, no whitespace/control chars or `..`, max 160 chars.
+bool validSharedHelper(Object? value) {
+  if (value is! String) return false;
+  if (value == sharedAuto) return true;
+  if (value.length > 160 || value.contains('..') || !_helperId.hasMatch(value)) return false;
+  for (final prefix in const ['ollama:', 'llama:', 'lmstudio:']) {
+    if (value.startsWith(prefix)) {
+      return _localModelPart.hasMatch(value.substring(prefix.length));
+    }
+  }
+  return true;
+}
 
 String sharedAiFile(Paths paths) => p.join(paths.config, sharedAiDir, 'settings.json');
 

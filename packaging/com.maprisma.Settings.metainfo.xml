@@ -15,6 +15,16 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.14.0" date="2026-12-01">
+      <description>
+        <ul>
+          <li>Direct local LLM discovery, validation, selection and execution for Ollama (:11434), llama-server (:8080) and LM Studio (:1234) over UID-verified loopback</li>
+          <li>Local LLMs summary section on the AI settings page with one-click selection for all Maprisma apps</li>
+          <li>Compact Refresh button in the AI updates dialog to re-probe local LLM servers without closing it</li>
+          <li>Stricter shared AI helper ID validation (max 160 chars, no path traversal or control characters)</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-12-01">
       <description>
         <ul>

@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "applications par défaut navigateur terminal gestionnaire de fichiers démarrage auto",
   "time clock timezone ntp date locale language region": "heure horloge fuseau horaire ntp date locale langue région time",
   "about system hardware cpu gpu memory kernel version os": "à propos système matériel cpu gpu mémoire noyau kernel version os about",
-  "settings language corners skin screenshot f12 preferences": "paramètres langue coins habillage skin capture d’écran screenshot f12 préférences settings"
+  "settings language corners skin screenshot f12 preferences": "paramètres langue coins habillage skin capture d’écran screenshot f12 préférences settings",
+  "Local LLMs": "LLM locaux",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Aucun jeton, rien ne quitte ce PC. Cliquez sur un modèle pour l'utiliser dans toutes les applications Maprisma.",
+  "No local LLM server running": "Aucun serveur LLM local en cours d'exécution",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) et LM Studio (:1234) sont détectés automatiquement lorsqu'ils tournent sur ce PC.",
+  "Refresh local LLMs": "Actualiser les LLM locaux",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Aucun assistant prêt : installez un agent de code (Claude Code, Codex, Gemini CLI, pi, Hermes …) et connectez-vous, ou démarrez un serveur LLM local (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "réponse invalide du LLM local",
+  "local LLM returned HTTP {0}": "le LLM local a renvoyé HTTP {0}",
+  "empty reply from local LLM": "réponse vide du LLM local",
+  "local LLM request failed: {0}": "échec de la requête au LLM local : {0}",
+  "Could not apply shortcuts: {0}": "Impossible d'appliquer les raccourcis : {0}"
 }

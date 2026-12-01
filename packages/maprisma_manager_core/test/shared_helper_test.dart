@@ -25,10 +25,39 @@ void main() {
   });
 
   test('valid values: auto, catalog ids, local models; nothing else', () {
-    for (final ok in ['auto', 'claude', 'cursor-agent', 'pi:ollama/qwen3:8b', 'x@y+z', 'a' * 161]) {
+    for (final ok in [
+      'auto',
+      'claude',
+      'cursor-agent',
+      'pi:ollama/qwen3:8b',
+      'ollama:qwen3:8b',
+      'llama:gemma-4-26B-A4B-it-UD-Q4_K_M',
+      'lmstudio:lmstudio-community/Qwen3-8B-GGUF',
+      'x@y+z',
+      'a' * 160,
+    ]) {
       expect(validSharedHelper(ok), isTrue, reason: ok);
     }
-    for (final bad in [null, 3, '', '-x', '.x', '../x', 'a b', 'a\n', 'a' * 162, 'ä']) {
+    for (final bad in [
+      null,
+      3,
+      '',
+      '-x',
+      '.x',
+      '../x',
+      'a..b',
+      'ollama:',
+      'llama:',
+      'lmstudio:',
+      'ollama:-bad',
+      'ollama:a..b',
+      'llama:foo bar',
+      'lmstudio:bad\x00id',
+      'a b',
+      'a\n',
+      'a' * 161,
+      'ä',
+    ]) {
       expect(validSharedHelper(bad), isFalse, reason: '$bad');
     }
   });

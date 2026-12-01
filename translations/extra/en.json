@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "applications default apps browser terminal file manager autostart",
   "time clock timezone ntp date locale language region": "time clock timezone ntp date locale language region",
   "about system hardware cpu gpu memory kernel version os": "about system hardware cpu gpu memory kernel version os",
-  "settings language corners skin screenshot f12 preferences": "settings language corners skin screenshot f12 preferences"
+  "settings language corners skin screenshot f12 preferences": "settings language corners skin screenshot f12 preferences",
+  "Local LLMs": "Local LLMs",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.",
+  "No local LLM server running": "No local LLM server running",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.",
+  "Refresh local LLMs": "Refresh local LLMs",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "invalid reply from local LLM",
+  "local LLM returned HTTP {0}": "local LLM returned HTTP {0}",
+  "empty reply from local LLM": "empty reply from local LLM",
+  "local LLM request failed: {0}": "local LLM request failed: {0}",
+  "Could not apply shortcuts: {0}": "Could not apply shortcuts: {0}"
 }

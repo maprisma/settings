@@ -1928,7 +1928,18 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "applications default apps browser terminal file manager autostart",
     "time clock timezone ntp date locale language region": "time clock timezone ntp date locale language region",
     "about system hardware cpu gpu memory kernel version os": "about system hardware cpu gpu memory kernel version os",
-    "settings language corners skin screenshot f12 preferences": "settings language corners skin screenshot f12 preferences"
+    "settings language corners skin screenshot f12 preferences": "settings language corners skin screenshot f12 preferences",
+    "Local LLMs": "Local LLMs",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.",
+    "No local LLM server running": "No local LLM server running",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.",
+    "Refresh local LLMs": "Refresh local LLMs",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "invalid reply from local LLM",
+    "local LLM returned HTTP {0}": "local LLM returned HTTP {0}",
+    "empty reply from local LLM": "empty reply from local LLM",
+    "local LLM request failed: {0}": "local LLM request failed: {0}",
+    "Could not apply shortcuts: {0}": "Could not apply shortcuts: {0}"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -3858,7 +3869,18 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "anwendungen standard-apps browser terminal dateimanager autostart applications",
     "time clock timezone ntp date locale language region": "zeit uhr zeitzone ntp datum gebietsschema sprache region time",
     "about system hardware cpu gpu memory kernel version os": "über info system hardware cpu gpu arbeitsspeicher ram kernel version betriebssystem about",
-    "settings language corners skin screenshot f12 preferences": "einstellungen sprache ecken skin design bildschirmfoto screenshot f12 präferenzen settings"
+    "settings language corners skin screenshot f12 preferences": "einstellungen sprache ecken skin design bildschirmfoto screenshot f12 präferenzen settings",
+    "Local LLMs": "Lokale LLMs",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Keine Tokens, nichts verlässt diesen PC. Klicke ein Modell an, um es in allen Maprisma-Apps zu nutzen.",
+    "No local LLM server running": "Kein lokaler LLM-Server aktiv",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) und LM Studio (:1234) werden automatisch erkannt, wenn sie auf diesem PC laufen.",
+    "Refresh local LLMs": "Lokale LLMs aktualisieren",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Kein Helfer bereit: Installiere einen Coding-Agenten (Claude Code, Codex, Gemini CLI, pi, Hermes …) und melde dich an, oder starte einen lokalen LLM-Server (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "ungültige Antwort vom lokalen LLM",
+    "local LLM returned HTTP {0}": "lokales LLM antwortete mit HTTP {0}",
+    "empty reply from local LLM": "leere Antwort vom lokalen LLM",
+    "local LLM request failed: {0}": "Anfrage an lokales LLM fehlgeschlagen: {0}",
+    "Could not apply shortcuts: {0}": "Tastenkürzel konnten nicht angewendet werden: {0}"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -5788,7 +5810,18 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "applications par défaut navigateur terminal gestionnaire de fichiers démarrage auto",
     "time clock timezone ntp date locale language region": "heure horloge fuseau horaire ntp date locale langue région time",
     "about system hardware cpu gpu memory kernel version os": "à propos système matériel cpu gpu mémoire noyau kernel version os about",
-    "settings language corners skin screenshot f12 preferences": "paramètres langue coins habillage skin capture d’écran screenshot f12 préférences settings"
+    "settings language corners skin screenshot f12 preferences": "paramètres langue coins habillage skin capture d’écran screenshot f12 préférences settings",
+    "Local LLMs": "LLM locaux",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Aucun jeton, rien ne quitte ce PC. Cliquez sur un modèle pour l'utiliser dans toutes les applications Maprisma.",
+    "No local LLM server running": "Aucun serveur LLM local en cours d'exécution",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) et LM Studio (:1234) sont détectés automatiquement lorsqu'ils tournent sur ce PC.",
+    "Refresh local LLMs": "Actualiser les LLM locaux",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Aucun assistant prêt : installez un agent de code (Claude Code, Codex, Gemini CLI, pi, Hermes …) et connectez-vous, ou démarrez un serveur LLM local (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "réponse invalide du LLM local",
+    "local LLM returned HTTP {0}": "le LLM local a renvoyé HTTP {0}",
+    "empty reply from local LLM": "réponse vide du LLM local",
+    "local LLM request failed: {0}": "échec de la requête au LLM local : {0}",
+    "Could not apply shortcuts: {0}": "Impossible d'appliquer les raccourcis : {0}"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -7718,7 +7751,18 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "aplicaciones predeterminadas navegador terminal gestor de archivos autostart",
     "time clock timezone ntp date locale language region": "hora reloj zona horaria ntp fecha configuración regional idioma región time",
     "about system hardware cpu gpu memory kernel version os": "acerca de sistema hardware cpu gpu memoria kernel versión sistema operativo about",
-    "settings language corners skin screenshot f12 preferences": "ajustes configuración idioma esquinas estilo skin captura screenshot f12 preferencias settings"
+    "settings language corners skin screenshot f12 preferences": "ajustes configuración idioma esquinas estilo skin captura screenshot f12 preferencias settings",
+    "Local LLMs": "LLM locales",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Sin tokens, nada sale de este PC. Haz clic en un modelo para usarlo en todas las aplicaciones de Maprisma.",
+    "No local LLM server running": "No hay ningún servidor LLM local en ejecución",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) y LM Studio (:1234) se detectan automáticamente cuando se ejecutan en este PC.",
+    "Refresh local LLMs": "Actualizar LLM locales",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Ningún ayudante listo: instala un agente de programación (Claude Code, Codex, Gemini CLI, pi, Hermes …) e inicia sesión, o inicia un servidor LLM local (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "respuesta no válida del LLM local",
+    "local LLM returned HTTP {0}": "el LLM local devolvió HTTP {0}",
+    "empty reply from local LLM": "respuesta vacía del LLM local",
+    "local LLM request failed: {0}": "error en la solicitud al LLM local: {0}",
+    "Could not apply shortcuts: {0}": "No se pudieron aplicar los atajos: {0}"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -9648,7 +9692,18 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "applicazioni predefinite browser terminale gestore file avvio automatico",
     "time clock timezone ntp date locale language region": "ora orologio fuso orario ntp data locale lingua regione time",
     "about system hardware cpu gpu memory kernel version os": "informazioni sistema hardware cpu gpu memoria kernel versione os about",
-    "settings language corners skin screenshot f12 preferences": "impostazioni lingua angoli stile skin schermata screenshot f12 preferenze settings"
+    "settings language corners skin screenshot f12 preferences": "impostazioni lingua angoli stile skin schermata screenshot f12 preferenze settings",
+    "Local LLMs": "LLM locali",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Nessun token, nulla lascia questo PC. Fai clic su un modello per usarlo in tutte le app Maprisma.",
+    "No local LLM server running": "Nessun server LLM locale in esecuzione",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) e LM Studio (:1234) vengono rilevati automaticamente quando sono in esecuzione su questo PC.",
+    "Refresh local LLMs": "Aggiorna LLM locali",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Nessun assistente pronto: installa un agente di programmazione (Claude Code, Codex, Gemini CLI, pi, Hermes …) e accedi, oppure avvia un server LLM locale (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "risposta non valida dal LLM locale",
+    "local LLM returned HTTP {0}": "il LLM locale ha restituito HTTP {0}",
+    "empty reply from local LLM": "risposta vuota dal LLM locale",
+    "local LLM request failed: {0}": "richiesta al LLM locale non riuscita: {0}",
+    "Could not apply shortcuts: {0}": "Impossibile applicare le scorciatoie: {0}"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -11578,7 +11633,18 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "aplicativos padrão navegador terminal gerenciador de arquivos início automático",
     "time clock timezone ntp date locale language region": "hora relógio fuso horário ntp data localidade idioma região time",
     "about system hardware cpu gpu memory kernel version os": "sobre sistema hardware cpu gpu memória kernel versão sistema operacional about",
-    "settings language corners skin screenshot f12 preferences": "configurações idioma cantos tema skin captura de tela screenshot f12 preferências settings"
+    "settings language corners skin screenshot f12 preferences": "configurações idioma cantos tema skin captura de tela screenshot f12 preferências settings",
+    "Local LLMs": "LLMs locais",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Sem tokens, nada sai deste PC. Clique num modelo para o usar em todas as aplicações Maprisma.",
+    "No local LLM server running": "Nenhum servidor LLM local em execução",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) e LM Studio (:1234) são detetados automaticamente quando estão a correr neste PC.",
+    "Refresh local LLMs": "Atualizar LLMs locais",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Nenhum assistente pronto: instale um agente de programação (Claude Code, Codex, Gemini CLI, pi, Hermes …) e inicie sessão, ou inicie um servidor LLM local (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "resposta inválida do LLM local",
+    "local LLM returned HTTP {0}": "o LLM local devolveu HTTP {0}",
+    "empty reply from local LLM": "resposta vazia do LLM local",
+    "local LLM request failed: {0}": "falha no pedido ao LLM local: {0}",
+    "Could not apply shortcuts: {0}": "Não foi possível aplicar os atalhos: {0}"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -13508,7 +13574,18 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "toepassingen standaard-apps browser terminal bestandsbeheer autostart",
     "time clock timezone ntp date locale language region": "tijd klok tijdzone ntp datum landinstelling taal regio time",
     "about system hardware cpu gpu memory kernel version os": "over systeem hardware cpu gpu geheugen kernel versie besturingssysteem about",
-    "settings language corners skin screenshot f12 preferences": "instellingen taal hoeken stijl skin schermafbeelding screenshot f12 voorkeuren settings"
+    "settings language corners skin screenshot f12 preferences": "instellingen taal hoeken stijl skin schermafbeelding screenshot f12 voorkeuren settings",
+    "Local LLMs": "Lokale LLM's",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Geen tokens, niets verlaat deze pc. Klik op een model om het in alle Maprisma-apps te gebruiken.",
+    "No local LLM server running": "Geen lokale LLM-server actief",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) en LM Studio (:1234) worden automatisch gedetecteerd wanneer ze op deze pc draaien.",
+    "Refresh local LLMs": "Lokale LLM's vernieuwen",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Geen assistent klaar: installeer een codeeragent (Claude Code, Codex, Gemini CLI, pi, Hermes …) en meld je aan, of start een lokale LLM-server (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "ongeldig antwoord van lokale LLM",
+    "local LLM returned HTTP {0}": "lokale LLM gaf HTTP {0} terug",
+    "empty reply from local LLM": "leeg antwoord van lokale LLM",
+    "local LLM request failed: {0}": "verzoek aan lokale LLM mislukt: {0}",
+    "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -15438,6 +15515,17 @@ const catalogs = <String, Map<String, String>>{
     "applications default apps browser terminal file manager autostart": "aplikacje domyślne przeglądarka terminal menedżer plików autostart",
     "time clock timezone ntp date locale language region": "czas zegar strefa czasowa ntp data ustawienia regionalne język region time",
     "about system hardware cpu gpu memory kernel version os": "o systemie system sprzęt cpu gpu pamięć jądro kernel wersja os about",
-    "settings language corners skin screenshot f12 preferences": "ustawienia język narożniki skórka skin zrzut ekranu screenshot f12 preferencje settings"
+    "settings language corners skin screenshot f12 preferences": "ustawienia język narożniki skórka skin zrzut ekranu screenshot f12 preferencje settings",
+    "Local LLMs": "Lokalne LLM",
+    "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Bez tokenów, nic nie opuszcza tego komputera. Kliknij model, aby używać go we wszystkich aplikacjach Maprisma.",
+    "No local LLM server running": "Brak uruchomionego lokalnego serwera LLM",
+    "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) i LM Studio (:1234) są wykrywane automatycznie, gdy działają na tym komputerze.",
+    "Refresh local LLMs": "Odśwież lokalne LLM",
+    "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Brak gotowego asystenta: zainstaluj agenta programistycznego (Claude Code, Codex, Gemini CLI, pi, Hermes …) i zaloguj się, albo uruchom lokalny serwer LLM (Ollama, llama-server, LM Studio).",
+    "invalid reply from local LLM": "nieprawidłowa odpowiedź z lokalnego LLM",
+    "local LLM returned HTTP {0}": "lokalny LLM zwrócił kod HTTP {0}",
+    "empty reply from local LLM": "pusta odpowiedź z lokalnego LLM",
+    "local LLM request failed: {0}": "żądanie do lokalnego LLM nie powiodło się: {0}",
+    "Could not apply shortcuts: {0}": "Nie udało się zastosować skrótów: {0}"
   }
 };

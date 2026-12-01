@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "aplicativos padrão navegador terminal gerenciador de arquivos início automático",
   "time clock timezone ntp date locale language region": "hora relógio fuso horário ntp data localidade idioma região time",
   "about system hardware cpu gpu memory kernel version os": "sobre sistema hardware cpu gpu memória kernel versão sistema operacional about",
-  "settings language corners skin screenshot f12 preferences": "configurações idioma cantos tema skin captura de tela screenshot f12 preferências settings"
+  "settings language corners skin screenshot f12 preferences": "configurações idioma cantos tema skin captura de tela screenshot f12 preferências settings",
+  "Local LLMs": "LLMs locais",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Sem tokens, nada sai deste PC. Clique num modelo para o usar em todas as aplicações Maprisma.",
+  "No local LLM server running": "Nenhum servidor LLM local em execução",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) e LM Studio (:1234) são detetados automaticamente quando estão a correr neste PC.",
+  "Refresh local LLMs": "Atualizar LLMs locais",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Nenhum assistente pronto: instale um agente de programação (Claude Code, Codex, Gemini CLI, pi, Hermes …) e inicie sessão, ou inicie um servidor LLM local (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "resposta inválida do LLM local",
+  "local LLM returned HTTP {0}": "o LLM local devolveu HTTP {0}",
+  "empty reply from local LLM": "resposta vazia do LLM local",
+  "local LLM request failed: {0}": "falha no pedido ao LLM local: {0}",
+  "Could not apply shortcuts: {0}": "Não foi possível aplicar os atalhos: {0}"
 }

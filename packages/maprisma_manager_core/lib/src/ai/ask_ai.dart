@@ -246,6 +246,47 @@ Helper? helperFor(String id) {
 
 typedef LocalModel = ({String provider, String model, String host, int port});
 
+/// A direct loopback local LLM server probed via HTTP (Ollama, llama-server, LM Studio).
+typedef DirectLocalServer = ({
+  String idPrefix,
+  String label,
+  int port,
+  String listPath,
+  String chatPath,
+  bool isOllama,
+});
+
+const localProbeTimeout = Duration(milliseconds: 600);
+const maxLocalModels = 40;
+const maxLocalProbeBytes = 1024 * 1024;
+
+const directLocalServers = <DirectLocalServer>[
+  (
+    idPrefix: 'ollama',
+    label: 'Ollama',
+    port: 11434,
+    listPath: '/api/tags',
+    chatPath: '/api/chat',
+    isOllama: true,
+  ),
+  (
+    idPrefix: 'llama',
+    label: 'llama.cpp',
+    port: 8080,
+    listPath: '/v1/models',
+    chatPath: '/v1/chat/completions',
+    isOllama: false,
+  ),
+  (
+    idPrefix: 'lmstudio',
+    label: 'LM Studio',
+    port: 1234,
+    listPath: '/v1/models',
+    chatPath: '/v1/chat/completions',
+    isOllama: false,
+  ),
+];
+
 const localHosts = {'127.0.0.1', 'localhost', '::1'};
 const localUnits = {8080: 'llama-server.service', 11434: 'ollama.service'};
 final _name = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$');
@@ -253,6 +294,24 @@ final _notChat = RegExp(
   r'tts|whisper|embed|rerank|tokenizer|mmproj|clip|vae|diffusion|flux|sdxl|stable-?diffusion|speech|asr|vision-encoder',
   caseSensitive: false,
 );
+
+bool _validLocalModelName(String id) => id.isNotEmpty && !id.contains('..') && _name.hasMatch(id);
+
+/// Parses a direct local LLM helper id (`ollama:<model>`, `llama:<model>`, `lmstudio:<model>`).
+(DirectLocalServer, String)? parseDirectLocalHelper(
+  String helperId, {
+  List<DirectLocalServer> servers = directLocalServers,
+}) {
+  if (helperId.length > 160 || helperId.contains('..')) return null;
+  for (final s in servers) {
+    final prefix = '${s.idPrefix}:';
+    if (helperId.startsWith(prefix)) {
+      final model = helperId.substring(prefix.length);
+      return _validLocalModelName(model) ? (s, model) : null;
+    }
+  }
+  return null;
+}
 
 (String, int)? _localUrl(Object? value) {
   final url = Uri.tryParse('${value ?? ''}');
@@ -342,15 +401,84 @@ String localKey(LocalModel m) => '${m.host}|${m.port}|${m.model}';
   return (model: model, local: where == null ? null : (provider: provider!, model: model, host: where.$1, port: where.$2));
 }
 
+/// Probes loopback-only (`127.0.0.1`), UID-verified local LLM servers (Ollama, llama-server,
+/// LM Studio) in parallel with a short timeout and bounded response, deduplicated and capped.
+Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
+  List<DirectLocalServer> servers = directLocalServers,
+  bool? Function(int port)? trustPort,
+  Duration timeout = localProbeTimeout,
+  int limit = maxLocalModels,
+}) async {
+  final trust = trustPort ?? portIsTrusted;
+  final responses = await Future.wait([
+    for (final s in servers)
+      () async {
+        if (trust(s.port) != true) return (s, null as Object?);
+        final res = await _localJson(
+          'GET',
+          '127.0.0.1',
+          s.port,
+          s.listPath,
+          timeout: timeout,
+          trustPort: trust,
+          maxBytes: maxLocalProbeBytes,
+        );
+        return (s, res);
+      }(),
+  ]);
+  final seenIds = <String>{};
+  final seenPortModel = <String>{};
+  final out = <Map<String, dynamic>>[];
+  for (final (s, res) in responses) {
+    if (res is! Map) continue;
+    final rawList = s.isOllama ? res['models'] : res['data'];
+    if (rawList is! List) continue;
+    for (final item in rawList.whereType<Map>()) {
+      if (out.length >= limit) return out;
+      final id = s.isOllama ? '${item['name'] ?? item['model'] ?? ''}'.trim() : '${item['id'] ?? ''}'.trim();
+      if (!_validLocalModelName(id) || _notChat.hasMatch(id)) continue;
+      final helperId = '${s.idPrefix}:$id';
+      if (helperId.length > 160) continue;
+      if (!seenIds.add(helperId) || !seenPortModel.add('${s.port}|$id')) continue;
+      out.add({
+        'id': helperId,
+        'name': '${s.label} · $id',
+        'installed': true,
+        'signed_in': true,
+        'local': true,
+        'login': '',
+        'note': trf("On this PC ({0}): no tokens, nothing leaves the computer.", [s.label]),
+        'verified': true,
+      });
+    }
+  }
+  return out;
+}
+
 /// Every supported agent: installed? signed in? (no tokens spent). Codex is
 /// installed only when bubblewrap is there to jail it. A catalog helper counts
 /// as signed in when installed (only an Ask can tell); `verified` false marks
-/// an untested catalog entry.
-Future<List<Map<String, dynamic>>> helperStates(String home, Map<String, String> environment) async {
+/// an untested catalog entry. Also probes loopback UID-verified local LLM servers
+/// (Ollama, llama-server, LM Studio) alongside `pi` local models.
+Future<List<Map<String, dynamic>>> helperStates(
+  String home,
+  Map<String, String> environment, {
+  List<DirectLocalServer> localServers = directLocalServers,
+  bool? Function(int port)? trustPort,
+  Duration probeTimeout = localProbeTimeout,
+}) async {
   final all = helpers;
-  // Every program looked for at once (`mise which` only for one mise has a shim for).
+  // Every program looked for at once (`mise which` only for one mise has a shim for),
+  // in parallel with loopback local LLM discovery.
   final commands = {for (final h in all) h.argv.first}.toList();
+  final directFuture = discoverDirectLocalModels(
+    servers: localServers,
+    trustPort: trustPort,
+    timeout: probeTimeout,
+    limit: maxLocalModels,
+  );
   final paths = await Future.wait([for (final c in commands) findHelperCommand(c, home, environment)]);
+  final directLocal = await directFuture;
   final found = <String, String?>{for (var i = 0; i < commands.length; i++) commands[i]: paths[i]};
   Future<bool> has(String program) async =>
       (found.containsKey(program) ? found[program] : found[program] = await findHelperCommand(program, home, environment)) != null;
@@ -385,10 +513,22 @@ Future<List<Map<String, dynamic>>> helperStates(String home, Map<String, String>
       'verified': h.verified,
     });
   }
+  final seenLocalIds = <String>{};
+  var localCount = 0;
+  for (final entry in directLocal) {
+    if (localCount >= maxLocalModels) break;
+    if (seenLocalIds.add(entry['id'] as String)) {
+      out.add(entry);
+      localCount++;
+    }
+  }
   for (final m in pi?.local ?? const <LocalModel>[]) {
+    if (localCount >= maxLocalModels) break;
     if (m.provider == pi!.provider && m.model == pi.model) continue; // the "pi" entry already
+    final id = localHelperId(m);
+    if (!seenLocalIds.add(id)) continue;
     out.add({
-      'id': localHelperId(m),
+      'id': id,
       'name': 'pi · ${m.model}',
       'installed': true,
       'signed_in': true,
@@ -397,6 +537,7 @@ Future<List<Map<String, dynamic>>> helperStates(String home, Map<String, String>
       'note': trf("On this PC ({0}): no tokens, nothing leaves the computer.", [m.provider]),
       'verified': true,
     });
+    localCount++;
   }
   return out;
 }
@@ -404,6 +545,10 @@ Future<List<Map<String, dynamic>>> helperStates(String home, Map<String, String>
 /// The local model a helper runs on, or null (an online agent, or unknown).
 LocalModel? localModelOf(String? helperId, String home) {
   if (helperId == null) return null;
+  final direct = parseDirectLocalHelper(helperId);
+  if (direct != null) {
+    return (provider: direct.$1.idPrefix, model: direct.$2, host: '127.0.0.1', port: direct.$1.port);
+  }
   if (helperId == 'pi' || helperId.startsWith('pi:')) {
     final pi = piModels(home);
     if (helperId == 'pi') {
@@ -530,9 +675,21 @@ Future<bool> _portOpen(String host, int port) async {
 /// One small JSON request to a loopback model server: HTTP/1.0, one 3 s
 /// deadline for all of it, the reply capped at 1 MiB; null on any failure,
 /// and when the port is not provably the user's own.
-Future<Object?> localJson(String method, String host, int port, String path, [Object? body]) async {
+Future<Object?> localJson(String method, String host, int port, String path, [Object? body]) =>
+    _localJson(method, host, port, path, body: body);
+
+Future<Object?> _localJson(
+  String method,
+  String host,
+  int port,
+  String path, {
+  Object? body,
+  Duration timeout = const Duration(seconds: 3),
+  bool? Function(int port)? trustPort,
+  int maxBytes = maxLocalProbeBytes,
+}) async {
   if (!localHosts.contains(host) || port <= 0 || port >= 65536) return null;
-  if (portIsTrusted(port) != true) return null;
+  if ((trustPort ?? portIsTrusted)(port) != true) return null;
   final data = body == null ? const <int>[] : utf8.encode(jsonEncode(body));
   final head =
       '$method $path HTTP/1.0\r\nHost: $host\r\nAccept: application/json\r\n'
@@ -542,14 +699,14 @@ Future<Object?> localJson(String method, String host, int port, String path, [Ob
   Socket? socket;
   try {
     final work = () async {
-      socket = await Socket.connect(host, port, timeout: const Duration(seconds: 3));
+      socket = await Socket.connect(host, port, timeout: timeout);
       socket!.add([...utf8.encode(head), ...data]);
       await for (final chunk in socket!) {
         reply.add(chunk);
-        if (reply.length > 1024 * 1024) throw FormatException(tr("too large"));
+        if (reply.length > maxBytes) throw FormatException(tr("too large"));
       }
     }();
-    await work.timeout(const Duration(seconds: 3));
+    await work.timeout(timeout);
   } on Object {
     socket?.destroy();
     return null;
@@ -805,11 +962,19 @@ Future<int> folderSize(String folder, {int maxEntries = 2000}) async {
 /// One Ask at a time: the agent in a private folder, bounded in time,
 /// output and disk; local models' servers started and their loads tracked.
 final class AskRunner {
-  AskRunner({required this.home, required this.environment});
+  AskRunner({
+    required this.home,
+    required this.environment,
+    this.localServers = directLocalServers,
+    this.trustPort,
+  });
   final String home;
   final Map<String, String> environment;
+  final List<DirectLocalServer> localServers;
+  final bool? Function(int port)? trustPort;
 
   Process? _running;
+  Socket? _activeSocket;
   var _cancelled = false;
   bool get busy => _busy;
   var _busy = false;
@@ -823,6 +988,8 @@ final class AskRunner {
     _cancelled = true;
     final proc = _running;
     if (proc != null) _killGroup(proc);
+    _activeSocket?.destroy();
+    _activeSocket = null;
   }
 
   static void _killGroup(Process proc) {
@@ -837,6 +1004,10 @@ final class AskRunner {
     _busy = true;
     _cancelled = false;
     try {
+      final direct = parseDirectLocalHelper(helperId, servers: localServers);
+      if (direct != null) {
+        return await _runDirectLocalLlm(direct.$1, direct.$2, prompt, timeout);
+      }
       final helper = helperFor(helperId);
       if (helper == null) throw AskError(tr("unknown helper"));
       final local = localModelOf(helperId, home);
@@ -863,6 +1034,107 @@ final class AskRunner {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Sends a single chat-completion request directly to a trusted loopback local LLM
+  /// (Ollama `/api/chat`, or OpenAI-compatible `/v1/chat/completions` for llama-server / LM Studio).
+  Future<String> _runDirectLocalLlm(DirectLocalServer server, String model, String prompt, Duration timeout) async {
+    const host = '127.0.0.1';
+    final port = server.port;
+    final trusted = (trustPort ?? portIsTrusted)(port);
+    if (trusted == false) {
+      throw AskError(trf("port {0} is not your model server: not used", [port]));
+    }
+    if (trusted != true) {
+      throw AskError(trf("the local model server ({0}) is not running", [server.label]));
+    }
+    final payload = server.isOllama
+        ? {
+            'model': model,
+            'stream': false,
+            'messages': [
+              {'role': 'user', 'content': prompt},
+            ],
+          }
+        : {
+            'model': model,
+            'stream': false,
+            'temperature': 0.2,
+            'messages': [
+              {'role': 'user', 'content': prompt},
+            ],
+          };
+    final data = utf8.encode(jsonEncode(payload));
+    final head =
+        'POST ${server.chatPath} HTTP/1.0\r\nHost: $host\r\nAccept: application/json\r\n'
+        'Content-Type: application/json\r\nContent-Length: ${data.length}\r\n'
+        'Connection: close\r\n\r\n';
+    final reply = BytesBuilder(copy: false);
+    Socket? socket;
+    try {
+      socket = _activeSocket = await Socket.connect(host, port, timeout: const Duration(seconds: 5));
+      if (_cancelled) {
+        socket.destroy();
+        throw AskError('cancelled');
+      }
+      socket.add([...utf8.encode(head), ...data]);
+      await () async {
+        await for (final chunk in socket!) {
+          if (_cancelled) throw AskError('cancelled');
+          reply.add(chunk);
+          if (reply.length > maxAnswerBytes * 2) throw AskError(tr("the answer is too long"));
+        }
+      }().timeout(timeout, onTimeout: () => throw AskError(tr("no answer in time")));
+    } on AskError {
+      rethrow;
+    } on Object catch (e) {
+      if (_cancelled) throw AskError('cancelled');
+      throw AskError(trf("local LLM request failed: {0}", ['$e']));
+    } finally {
+      socket?.destroy();
+      _activeSocket = null;
+    }
+    if (_cancelled) throw AskError('cancelled');
+    final bytes = reply.takeBytes();
+    var split = -1;
+    for (var i = 0; i + 3 < bytes.length; i++) {
+      if (bytes[i] == 13 && bytes[i + 1] == 10 && bytes[i + 2] == 13 && bytes[i + 3] == 10) {
+        split = i;
+        break;
+      }
+    }
+    if (split < 0) throw AskError(tr("invalid reply from local LLM"));
+    final lines = latin1.decode(bytes.sublist(0, split)).split('\r\n');
+    final status = lines.first.split(' ');
+    final code = status.length >= 2 ? int.tryParse(status[1]) : null;
+    if (code == null || code >= 300) throw AskError(trf("local LLM returned HTTP {0}", [code ?? 'error']));
+    var body = bytes.sublist(split + 4);
+    if (lines.skip(1).any((l) => l.toLowerCase().startsWith('transfer-encoding:') && l.toLowerCase().contains('chunked'))) {
+      final un = unchunk(body);
+      if (un == null) throw AskError(tr("invalid reply from local LLM"));
+      body = un;
+    }
+    Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(body, allowMalformed: true));
+    } on FormatException {
+      throw AskError(tr("invalid reply from local LLM"));
+    }
+    if (decoded is! Map) throw AskError(tr("invalid reply from local LLM"));
+    String? content;
+    if (server.isOllama) {
+      final msg = decoded['message'];
+      if (msg is Map && msg['content'] is String) content = msg['content'] as String;
+    } else {
+      final choices = decoded['choices'];
+      if (choices is List && choices.isNotEmpty && choices.first is Map) {
+        final msg = (choices.first as Map)['message'];
+        if (msg is Map && msg['content'] is String) content = msg['content'] as String;
+      }
+    }
+    if (content == null || content.trim().isEmpty) throw AskError(tr("empty reply from local LLM"));
+    if (utf8.encode(content).length > maxAnswerBytes) throw AskError(tr("the answer is too long"));
+    return content;
   }
 
   Future<void> _remember(LocalModel m, bool? before) async {

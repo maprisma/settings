@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "anwendungen standard-apps browser terminal dateimanager autostart applications",
   "time clock timezone ntp date locale language region": "zeit uhr zeitzone ntp datum gebietsschema sprache region time",
   "about system hardware cpu gpu memory kernel version os": "über info system hardware cpu gpu arbeitsspeicher ram kernel version betriebssystem about",
-  "settings language corners skin screenshot f12 preferences": "einstellungen sprache ecken skin design bildschirmfoto screenshot f12 präferenzen settings"
+  "settings language corners skin screenshot f12 preferences": "einstellungen sprache ecken skin design bildschirmfoto screenshot f12 präferenzen settings",
+  "Local LLMs": "Lokale LLMs",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Keine Tokens, nichts verlässt diesen PC. Klicke ein Modell an, um es in allen Maprisma-Apps zu nutzen.",
+  "No local LLM server running": "Kein lokaler LLM-Server aktiv",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) und LM Studio (:1234) werden automatisch erkannt, wenn sie auf diesem PC laufen.",
+  "Refresh local LLMs": "Lokale LLMs aktualisieren",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Kein Helfer bereit: Installiere einen Coding-Agenten (Claude Code, Codex, Gemini CLI, pi, Hermes …) und melde dich an, oder starte einen lokalen LLM-Server (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "ungültige Antwort vom lokalen LLM",
+  "local LLM returned HTTP {0}": "lokales LLM antwortete mit HTTP {0}",
+  "empty reply from local LLM": "leere Antwort vom lokalen LLM",
+  "local LLM request failed: {0}": "Anfrage an lokales LLM fehlgeschlagen: {0}",
+  "Could not apply shortcuts: {0}": "Tastenkürzel konnten nicht angewendet werden: {0}"
 }

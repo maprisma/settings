@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "aplikacje domyślne przeglądarka terminal menedżer plików autostart",
   "time clock timezone ntp date locale language region": "czas zegar strefa czasowa ntp data ustawienia regionalne język region time",
   "about system hardware cpu gpu memory kernel version os": "o systemie system sprzęt cpu gpu pamięć jądro kernel wersja os about",
-  "settings language corners skin screenshot f12 preferences": "ustawienia język narożniki skórka skin zrzut ekranu screenshot f12 preferencje settings"
+  "settings language corners skin screenshot f12 preferences": "ustawienia język narożniki skórka skin zrzut ekranu screenshot f12 preferencje settings",
+  "Local LLMs": "Lokalne LLM",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Bez tokenów, nic nie opuszcza tego komputera. Kliknij model, aby używać go we wszystkich aplikacjach Maprisma.",
+  "No local LLM server running": "Brak uruchomionego lokalnego serwera LLM",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) i LM Studio (:1234) są wykrywane automatycznie, gdy działają na tym komputerze.",
+  "Refresh local LLMs": "Odśwież lokalne LLM",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Brak gotowego asystenta: zainstaluj agenta programistycznego (Claude Code, Codex, Gemini CLI, pi, Hermes …) i zaloguj się, albo uruchom lokalny serwer LLM (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "nieprawidłowa odpowiedź z lokalnego LLM",
+  "local LLM returned HTTP {0}": "lokalny LLM zwrócił kod HTTP {0}",
+  "empty reply from local LLM": "pusta odpowiedź z lokalnego LLM",
+  "local LLM request failed: {0}": "żądanie do lokalnego LLM nie powiodło się: {0}",
+  "Could not apply shortcuts: {0}": "Nie udało się zastosować skrótów: {0}"
 }

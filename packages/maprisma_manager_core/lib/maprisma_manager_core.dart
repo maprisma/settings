@@ -15,7 +15,21 @@ export 'package:maprisma_core_kit/screenshot.dart';
 export 'src/about.dart';
 export 'src/ai_update.dart';
 export 'src/applications.dart';
-export 'src/ai/ask_ai.dart' show AskError, helperStates, helpers, jailArgv, codexOff;
+export 'src/ai/ask_ai.dart'
+    show
+        AskError,
+        AskRunner,
+        DirectLocalServer,
+        codexOff,
+        directLocalServers,
+        discoverDirectLocalModels,
+        helperStates,
+        helpers,
+        jailArgv,
+        localProbeTimeout,
+        maxLocalModels,
+        parseDirectLocalHelper,
+        portIsTrusted;
 export 'src/ai/shared_helper.dart';
 export 'src/bar.dart';
 export 'src/bar_cosmic.dart';

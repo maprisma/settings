@@ -154,7 +154,12 @@ final class AiUpdater {
 
   bool get running => _run?['state'] == 'running';
 
-  Future<List<Map<String, dynamic>>> helperList() => helperStates(ctx.paths.home, ctx.environment);
+  Future<List<Map<String, dynamic>>> helperList() => helperStates(
+    ctx.paths.home,
+    ctx.environment,
+    localServers: runner.localServers,
+    trustPort: runner.trustPort,
+  );
 
   /// The helpers; `helper` is the choice shared by all Maprisma apps (ai/shared_helper.dart:
   /// "auto" or an id), `chosen` the one used: the shared choice when it is ready, else (automatic,

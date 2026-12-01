@@ -30,6 +30,9 @@ class AiPageState extends State<AiPage> with RoutePage {
   /// The helpers that can answer here (installed and signed in), in the catalog's order.
   static List<Map> ready(Map d) => [for (final h in (d['helpers'] as List?) ?? const []) if ((h as Map)['signed_in'] == true) h];
 
+  /// The ready local LLM models (Ollama, llama.cpp, LM Studio, pi / Hermes local models).
+  static List<Map> localReady(Map d) => [for (final h in ready(d)) if (h['local'] == true) h];
+
   /// The choices: Automatic (naming the one it picks), then every ready helper.
   static List<(String, String)> choices(Map d) {
     final list = ready(d);
@@ -77,7 +80,9 @@ class AiPageState extends State<AiPage> with RoutePage {
     final d = data;
     if (d == null) return SettingsPage(title: tr('AI'), actions: reloadActions(), children: loadingOrError(context));
     final list = ready(d);
+    final localList = localReady(d);
     final helper = d['helper'];
+    final scheme = Theme.of(context).colorScheme;
     final String? note;
     if (list.isEmpty) {
       note = tr('No AI helper is installed and signed in');
@@ -102,6 +107,40 @@ class AiPageState extends State<AiPage> with RoutePage {
               choices: choices(d),
               onChanged: working || list.isEmpty ? null : (v) => _set('helper', v),
             ),
+          ],
+        ),
+        SettingsSection(
+          key: const ValueKey('ai-local-llms'),
+          title: tr('Local LLMs'),
+          note: localList.isEmpty
+              ? null
+              : tr('No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.'),
+          children: [
+            if (localList.isEmpty)
+              SettingsItem(
+                key: const ValueKey('ai-local-none'),
+                leading: Icon(Icons.memory_outlined, color: scheme.onSurfaceVariant),
+                title: tr('No local LLM server running'),
+                description: tr('Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.'),
+              )
+            else
+              Padding(
+                padding: SettingsMetrics.rowPadding,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final h in localList)
+                      ChoiceChip(
+                        key: ValueKey('ai-local-${h['id']}'),
+                        avatar: const Icon(Icons.memory, size: 16),
+                        label: Text('${h['name']}'),
+                        selected: helper == h['id'],
+                        onSelected: working ? null : (_) => _set('helper', h['id'] as String),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
         SettingsSection(

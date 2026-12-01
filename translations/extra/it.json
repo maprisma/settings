@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "applicazioni predefinite browser terminale gestore file avvio automatico",
   "time clock timezone ntp date locale language region": "ora orologio fuso orario ntp data locale lingua regione time",
   "about system hardware cpu gpu memory kernel version os": "informazioni sistema hardware cpu gpu memoria kernel versione os about",
-  "settings language corners skin screenshot f12 preferences": "impostazioni lingua angoli stile skin schermata screenshot f12 preferenze settings"
+  "settings language corners skin screenshot f12 preferences": "impostazioni lingua angoli stile skin schermata screenshot f12 preferenze settings",
+  "Local LLMs": "LLM locali",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Nessun token, nulla lascia questo PC. Fai clic su un modello per usarlo in tutte le app Maprisma.",
+  "No local LLM server running": "Nessun server LLM locale in esecuzione",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) e LM Studio (:1234) vengono rilevati automaticamente quando sono in esecuzione su questo PC.",
+  "Refresh local LLMs": "Aggiorna LLM locali",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Nessun assistente pronto: installa un agente di programmazione (Claude Code, Codex, Gemini CLI, pi, Hermes …) e accedi, oppure avvia un server LLM locale (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "risposta non valida dal LLM locale",
+  "local LLM returned HTTP {0}": "il LLM locale ha restituito HTTP {0}",
+  "empty reply from local LLM": "risposta vuota dal LLM locale",
+  "local LLM request failed: {0}": "richiesta al LLM locale non riuscita: {0}",
+  "Could not apply shortcuts: {0}": "Impossibile applicare le scorciatoie: {0}"
 }

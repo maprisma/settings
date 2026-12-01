@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "aplicaciones predeterminadas navegador terminal gestor de archivos autostart",
   "time clock timezone ntp date locale language region": "hora reloj zona horaria ntp fecha configuración regional idioma región time",
   "about system hardware cpu gpu memory kernel version os": "acerca de sistema hardware cpu gpu memoria kernel versión sistema operativo about",
-  "settings language corners skin screenshot f12 preferences": "ajustes configuración idioma esquinas estilo skin captura screenshot f12 preferencias settings"
+  "settings language corners skin screenshot f12 preferences": "ajustes configuración idioma esquinas estilo skin captura screenshot f12 preferencias settings",
+  "Local LLMs": "LLM locales",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Sin tokens, nada sale de este PC. Haz clic en un modelo para usarlo en todas las aplicaciones de Maprisma.",
+  "No local LLM server running": "No hay ningún servidor LLM local en ejecución",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) y LM Studio (:1234) se detectan automáticamente cuando se ejecutan en este PC.",
+  "Refresh local LLMs": "Actualizar LLM locales",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Ningún ayudante listo: instala un agente de programación (Claude Code, Codex, Gemini CLI, pi, Hermes …) e inicia sesión, o inicia un servidor LLM local (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "respuesta no válida del LLM local",
+  "local LLM returned HTTP {0}": "el LLM local devolvió HTTP {0}",
+  "empty reply from local LLM": "respuesta vacía del LLM local",
+  "local LLM request failed: {0}": "error en la solicitud al LLM local: {0}",
+  "Could not apply shortcuts: {0}": "No se pudieron aplicar los atajos: {0}"
 }

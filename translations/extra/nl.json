@@ -460,5 +460,16 @@
   "applications default apps browser terminal file manager autostart": "toepassingen standaard-apps browser terminal bestandsbeheer autostart",
   "time clock timezone ntp date locale language region": "tijd klok tijdzone ntp datum landinstelling taal regio time",
   "about system hardware cpu gpu memory kernel version os": "over systeem hardware cpu gpu geheugen kernel versie besturingssysteem about",
-  "settings language corners skin screenshot f12 preferences": "instellingen taal hoeken stijl skin schermafbeelding screenshot f12 voorkeuren settings"
+  "settings language corners skin screenshot f12 preferences": "instellingen taal hoeken stijl skin schermafbeelding screenshot f12 voorkeuren settings",
+  "Local LLMs": "Lokale LLM's",
+  "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Geen tokens, niets verlaat deze pc. Klik op een model om het in alle Maprisma-apps te gebruiken.",
+  "No local LLM server running": "Geen lokale LLM-server actief",
+  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) en LM Studio (:1234) worden automatisch gedetecteerd wanneer ze op deze pc draaien.",
+  "Refresh local LLMs": "Lokale LLM's vernieuwen",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Geen assistent klaar: installeer een codeeragent (Claude Code, Codex, Gemini CLI, pi, Hermes …) en meld je aan, of start een lokale LLM-server (Ollama, llama-server, LM Studio).",
+  "invalid reply from local LLM": "ongeldig antwoord van lokale LLM",
+  "local LLM returned HTTP {0}": "lokale LLM gaf HTTP {0} terug",
+  "empty reply from local LLM": "leeg antwoord van lokale LLM",
+  "local LLM request failed: {0}": "verzoek aan lokale LLM mislukt: {0}",
+  "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}"
 }
