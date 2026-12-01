@@ -560,7 +560,7 @@ final class CosmicShortcuts implements NativeShortcuts {
     }
     v = p.basename(v);
     if (v.isEmpty || v.contains(RegExp(r'[\x00-\x1f\x7f]'))) throw RouteError('bad_params', 'action_value');
-    return 'gtk-launch ${shellQuote(v)}';
+    return 'gtk-launch -- ${shellQuote(v)}';
   }
 
   /// `Exec` of `[Desktop Action <action>]` in the .desktop file [path] (field codes removed).

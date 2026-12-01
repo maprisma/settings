@@ -546,7 +546,7 @@ void main() {
           ]);
       await k.kde.apply(st('D'));
       final comp = (k.applied!['custom'] as Map).keys.single as String;
-      expect(File(p.join(k.apps, comp)).readAsStringSync(), contains('Exec=gtk-launch org.kde.dolphin.desktop\n'));
+      expect(File(p.join(k.apps, comp)).readAsStringSync(), contains('Exec=gtk-launch -- org.kde.dolphin.desktop\n'));
       expect(k.keysOf(comp, '_launch'), [meta | alt | key('D')]);
       await k.kde.apply(st('E'));
       expect((k.applied!['custom'] as Map).keys.single, comp);
@@ -608,7 +608,7 @@ void main() {
 
     test('command and launch start detached', () async {
       w.fake('sh', 'echo "\$2" > "\$HOME/sh.out"');
-      w.fake('gtk-launch', 'echo "\$1" > "\$HOME/gtk.out"');
+      w.fake('gtk-launch', 'echo "\$2" > "\$HOME/gtk.out"');
       await k.kde.test('command', 'echo hi');
       await k.kde.test('launch', 'org.kde.dolphin.desktop');
       Future<String> wait(String name) async {

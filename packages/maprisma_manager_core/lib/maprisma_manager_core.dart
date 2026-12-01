@@ -15,6 +15,7 @@ export 'package:maprisma_core_kit/screenshot.dart';
 export 'src/about.dart';
 export 'src/ai_update.dart';
 export 'src/applications.dart';
+export 'src/dir_list.dart';
 export 'src/ai/ask_ai.dart'
     show
         AskError,

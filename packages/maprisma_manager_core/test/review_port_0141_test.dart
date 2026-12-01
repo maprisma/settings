@@ -87,9 +87,9 @@ void main() {
       final w = World.create();
       addTearDown(w.dispose);
       final svc = w.core(desktop: 'Hyprland').shortcuts;
-      // Safe by grammar, but not lowerable to a command (ipc needs "object.method").
+      // Not an "object.method": refused outright (agy r1), so it never reaches o.bind or a submap.
       const expr = r'{ ipc = "$(touch pwned)" }';
-      expect(isSafeOmarchyExpr(expr), isTrue);
+      expect(isSafeOmarchyExpr(expr), isFalse);
       final state = {
         'custom': [
           {'id': 'sc1', 'mods': ['SUPER'], 'key': 'U', 'description': 'one', 'action_kind': 'omarchy_expr', 'action_value': expr},
@@ -98,7 +98,7 @@ void main() {
       };
       final lua = svc.renderLua(state);
       expect(lua, isNot(contains(r'hl.exec_cmd("{')));
-      expect(lua, contains('unsupported action skipped'));
+      expect(lua, isNot(contains(r'$(touch pwned)')));
     });
   });
 

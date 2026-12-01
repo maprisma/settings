@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'bar_cosmic.dart' show atomicWrite;
 import 'context.dart';
+import 'dir_list.dart';
 
 /// One installed application (a .desktop file).
 typedef DesktopApp = ({String id, String name, String path, List<String> mime, bool shown});
@@ -62,8 +63,7 @@ final class ApplicationsService {
     for (final dir in appDirs) {
       final d = Directory(dir);
       if (!d.existsSync()) continue;
-      for (final f in d.listSync(recursive: true, followLinks: true).whereType<File>()) {
-        if (!f.path.endsWith('.desktop')) continue;
+      for (final f in desktopFilesUnder(d)) {
         final id = p.relative(f.path, from: dir).replaceAll('/', '-');
         if (out.containsKey(id)) continue;
         Map<String, String> e;
@@ -130,7 +130,7 @@ final class ApplicationsService {
     final entries = <Map<String, dynamic>>[];
     var bar = 0;
     if (dir.existsSync()) {
-      for (final f in dir.listSync().whereType<File>()) {
+      for (final f in listDirSafe(dir).whereType<File>()) {
         final id = p.basename(f.path);
         if (!id.endsWith('.desktop')) continue;
         if (maprismas(id)) {

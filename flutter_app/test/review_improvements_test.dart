@@ -496,8 +496,8 @@ esac
           case 'system_apps.open':
             openedParams = Map<String, dynamic>.from(params);
             return {'ok': true};
-          case 'shortcuts.list':
-            return {'backend': 'hyprland', 'items': const <Map<String, dynamic>>[], 'keycode_map': const <String, String>{}};
+          case 'shortcuts.get':
+            return {'backend': 'hyprland', 'items': const <Map<String, dynamic>>[], 'keycodeMap': const <String, String>{}};
           case 'shortcuts.targets':
             return {
               'apps': [

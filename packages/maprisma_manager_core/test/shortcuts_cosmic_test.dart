@@ -129,7 +129,7 @@ void main() {
     await b.apply(state);
     final text = File(customPath).readAsStringSync();
     expect(text, contains('(modifiers: [Super, Alt], key: "n", description: Some("Notes (Maprisma Settings)")): Spawn("notes \\"x\\""),'));
-    expect(text, contains('Spawn("gtk-launch \'org.gnome.TextEditor.desktop\'")'));
+    expect(text, contains('Spawn("gtk-launch -- \'org.gnome.TextEditor.desktop\'")'));
     expect(text, contains('(modifiers: [Super, Shift], key: "q", description: Some("Close window (Maprisma Settings)")): Close,'));
     expect(text, contains('(modifiers: [Super], key: "q", description: Some("Moved: Close window (Maprisma Settings)")): Disable,'));
     expect(text, contains('(modifiers: [], key: "Print", description: Some("Disabled: Take a screenshot (Maprisma Settings)")): Disable,'));
@@ -274,7 +274,7 @@ void main() {
     await b.test('native', 'System(LockScreen)');
     expect(started.last.last, 'loginctl lock-session');
     await b.test('launch', '/usr/share/applications/foo.desktop');
-    expect(started.last.last, "gtk-launch 'foo.desktop'");
+    expect(started.last.last, "gtk-launch -- 'foo.desktop'");
     await expectLater(b.test('native', 'Focus(Left)'), throwsA(isA<RouteError>().having((e) => e.code, 'code', 'unavailable')));
     expect(await b.capture(true), isFalse);
   });

@@ -436,7 +436,7 @@ final class _IconIndex {
           if (part.startsWith('scalable')) rank = 10000;
           final size = RegExp(r'^(\d+)(?:x\d+)?(?:@(\d+)x?)?$').firstMatch(part);
           if (size != null && rank < 10000) {
-            rank = int.parse(size[1]!) * (int.tryParse(size[2] ?? '') ?? 1);
+            rank = (int.tryParse(size[1]!) ?? 0) * (int.tryParse(size[2] ?? '') ?? 1);
           }
         }
         if (ext == '.svg' && rank < 10000) rank += 5000;

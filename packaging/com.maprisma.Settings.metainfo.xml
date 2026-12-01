@@ -22,6 +22,9 @@
           <li>Shortcuts: an Omarchy action that cannot be lowered is never handed to the shell; Omarchy plugin ids must start with a letter or digit</li>
           <li>Shortcuts: a failed save puts everything back (hook line, new file, state), also when Hyprland's error check fails</li>
           <li>Bounded discovery of .desktop files and robust parsing of huge loop bounds in hyprland.lua</li>
+          <li>Shortcuts: each Omarchy action value must fit its own grammar (no shell syntax in omarchy/ipc/panel/menu names); saves run one at a time and refuse symlinked shortcut files; a failed undo can be tried again</li>
+          <li>Add shortcut from the Apps and Maprisma Apps pages works again (it called a route that did not exist) and remembers the dialog size</li>
+          <li>Unreadable folders, folder symlink loops and odd plugin manifests no longer break the Shortcuts or Applications pages; bounded loop parsing in Lua binds</li>
         </ul>
       </description>
     </release>

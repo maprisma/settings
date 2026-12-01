@@ -725,7 +725,7 @@ Future<Object?> _localJson(
   final status = lines.first.split(' ');
   if (status.length < 2 || !status[0].startsWith('HTTP/1.')) return null;
   final code = int.tryParse(status[1]);
-  if (code == null || code >= 300) return null;
+  if (code == null || code < 200 || code >= 300) return null;
   var payload = bytes.sublist(split + 4);
   if (lines.skip(1).any((l) => l.toLowerCase().startsWith('transfer-encoding:') && l.toLowerCase().contains('chunked'))) {
     final un = unchunk(payload);
@@ -1107,7 +1107,7 @@ final class AskRunner {
     final lines = latin1.decode(bytes.sublist(0, split)).split('\r\n');
     final status = lines.first.split(' ');
     final code = status.length >= 2 ? int.tryParse(status[1]) : null;
-    if (code == null || code >= 300) throw AskError(trf("local LLM returned HTTP {0}", [code ?? 'error']));
+    if (code == null || code < 200 || code >= 300) throw AskError(trf("local LLM returned HTTP {0}", [code ?? 'error']));
     var body = bytes.sublist(split + 4);
     if (lines.skip(1).any((l) => l.toLowerCase().startsWith('transfer-encoding:') && l.toLowerCase().contains('chunked'))) {
       final un = unchunk(body);

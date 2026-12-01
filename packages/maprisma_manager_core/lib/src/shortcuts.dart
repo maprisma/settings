@@ -15,9 +15,10 @@ import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
 
-import 'bar_cosmic.dart' show atomicWrite;
+import 'bar_cosmic.dart' show atomicWrite, withStateLock;
 import 'catalog.dart';
 import 'context.dart';
+import 'dir_list.dart';
 import 'paths.dart' show appFolder;
 import 'run.dart' show isExecutableFile;
 import 'shortcuts_native.dart';
@@ -412,8 +413,52 @@ bool isSafeOmarchyExpr(Object? expr) {
     }
   }
   if (depth != 0) return false;
-  return _safeOmarchyExprs.any((rx) => rx.hasMatch(text));
+  if (!_safeOmarchyExprs.any((rx) => rx.hasMatch(text))) return false;
+  if (text.startsWith('{')) {
+    // Omarchy's command_from (helpers.lua) pastes some values into a shell command unquoted
+    // (`omarchy-launch-` .. omarchy): every value must fit its key's own grammar.
+    final t = omarchyTableAction(text);
+    if (t == null || !_omarchyTableValueOk(t.$1, t.$2)) return false;
+    final focus = t.$3;
+    if (focus != null && focus.isEmpty) return false;
+  }
+  return true;
 }
+
+final _omarchyTableRe = RegExp(
+  r'^\{\s*(omarchy|menu|panel|ipc|audio|brightness|panel_at|tui|webapp|launch)\s*=\s*"((?:[^"\\]|\\["\\])*)"'
+  r'(?:\s*,\s*focus\s*=\s*(?:(true|false)|"((?:[^"\\]|\\["\\])*)"))?\s*\}$',
+);
+
+String _unescapeLuaDq(String v) => v.replaceAllMapped(RegExp(r'\\(["\\])'), (m) => m.group(1)!);
+
+/// `{ key = "value"[, focus = …] }` → (key, unescaped value, focus or null); null when not that shape.
+(String, String, String?)? omarchyTableAction(String expr) {
+  final m = _omarchyTableRe.firstMatch(expr.trim());
+  if (m == null) return null;
+  final focus = m.group(3) ?? (m.group(4) == null ? null : _unescapeLuaDq(m.group(4)!));
+  return (m.group(1)!, _unescapeLuaDq(m.group(2)!), focus);
+}
+
+final _omarchyNameRe = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}(?: --?[a-z0-9][a-z0-9=-]{0,63}){0,4}$');
+final _menuNameRe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$');
+final _ipcRe = RegExp(r'^[A-Za-z0-9_-]{1,64}(?:\.[A-Za-z0-9_-]{1,64}){1,4}$');
+final _panelAtRe = RegExp(r'^(?:left|center|right):[0-9]{1,3}$');
+final _audioRe = RegExp(r'^[a-z][a-z-]{0,31}$');
+
+bool _omarchyTableValueOk(String key, String v) => switch (key) {
+      'omarchy' => _omarchyNameRe.hasMatch(v),
+      'menu' => _menuNameRe.hasMatch(v),
+      'panel' => _pluginIdRe.hasMatch(v),
+      'ipc' => _ipcRe.hasMatch(v),
+      'panel_at' => _panelAtRe.hasMatch(v),
+      'audio' => _audioRe.hasMatch(v),
+      'brightness' => v == 'raise' || v == 'lower',
+      // shell-quoted by Omarchy (tui, webapp); `launch` is a command line by Omarchy's design
+      // (o.launch = "uwsm-app -- " .. command): the user's own command, like the 'command' kind.
+      'tui' || 'webapp' || 'launch' => v.isNotEmpty,
+      _ => false,
+    };
 
 /// Indices of active (non-disabled) shortcut entries in [items] whose key combo collides
 /// with at least one other active entry (exact match or two-step leader/chord conflict).
@@ -979,13 +1024,14 @@ List<String> _splitTopLevel(String expr, String sep) {
 }
 
 /// Evaluate a key expression to every key chord it stands for, plus the variable it came from.
-List<(String, String?)> _evalKeyExpr(String expr, Map<String, String> env, Map<String, List<String>> vars) {
+List<(String, String?)> _evalKeyExpr(String expr, Map<String, String> env, Map<String, List<String>> vars, [int level = 0]) {
   final e = expr.trim();
-  if (e.isEmpty || e == 'nil') return const [];
+  // nested `{…}` / extend_keybind(…) in someone's config: bounded recursion
+  if (e.isEmpty || e == 'nil' || level > _maxKeyExprDepth) return const [];
   final q = _unquoteLua(e);
   if (q != null && _splitTopLevel(e, '..').length == 1) return [(q, null)];
   if (e.startsWith('{') && e.endsWith('}')) {
-    return [for (final part in _splitTopLevel(e.substring(1, e.length - 1), ',')) ..._evalKeyExpr(part, env, vars)];
+    return [for (final part in _splitTopLevel(e.substring(1, e.length - 1), ',')) ..._evalKeyExpr(part, env, vars, level + 1)];
   }
   final ext = RegExp(r'^extend_keybind\((.*)\)$').firstMatch(e);
   if (ext != null) {
@@ -993,7 +1039,7 @@ List<(String, String?)> _evalKeyExpr(String expr, Map<String, String> env, Map<S
     if (args.length != 2) return const [];
     final suffix = _evalScalar(args[1], env, vars);
     if (suffix == null) return const [];
-    return [for (final (base, v) in _evalKeyExpr(args[0], env, vars)) ('$base + $suffix', v)];
+    return [for (final (base, v) in _evalKeyExpr(args[0], env, vars, level + 1)) ('$base + $suffix', v)];
   }
   final vm = RegExp(r'^vars\.([A-Za-z_][A-Za-z0-9_]*)$').firstMatch(e);
   if (vm != null) return [for (final v in vars[vm.group(1)!] ?? const <String>[]) (v, vm.group(1))];
@@ -1181,6 +1227,14 @@ extension on RegExpMatch {
 /// Collect whole Lua statements that start with `create_bind(` (they may span several lines),
 /// together with the loop variables in effect (`for i = 1, 10 do`, `local key = i % 10`,
 /// `for _, dir in ipairs({ "left", ... }) do`).
+/// A JSON list, or empty for anything else (one bad entry in shortcuts.json must not drop the file).
+List<Object?> _listOf(Object? v) => v is List ? v : const [];
+
+const _maxKeyExprDepth = 16;
+const _maxLoopIterations = 40;
+const _maxLoopEnvs = 256;
+const _maxHelperCalls = 2000;
+
 List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
   final out = <(String, String, Map<String, String>)>[];
   final lines = [for (final l in text.split('\n')) _stripLuaComment(l)];
@@ -1211,7 +1265,16 @@ List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
   List<Map<String, String>> currentEnvs() {
     var envs = <Map<String, String>>[{}];
     for (final (exp, _) in frames) {
-      envs = [for (final a in envs) for (final b in exp) {...a, ...b}];
+      // nested loops multiply: stop at a bounded number of combinations
+      final next = <Map<String, String>>[];
+      outer:
+      for (final a in envs) {
+        for (final b in exp) {
+          if (next.length >= _maxLoopEnvs) break outer;
+          next.add({...a, ...b});
+        }
+      }
+      envs = next;
     }
     return envs;
   }
@@ -1229,17 +1292,20 @@ List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
       if (fp != null) {
         final src = fp.group(3)!;
         final entries = src.startsWith('{') ? tableEntries(src) : (tables[src] ?? const <(String, String)>[]);
-        for (final (k, v) in entries) {
+        for (final (k, v) in entries.take(_maxLoopIterations)) {
           exp.add({fp.group(1)!: k, fp.group(2)!: v});
         }
       } else if (fn != null) {
         // tryParse: a huge bound in someone's hyprland.lua must not break the whole Shortcuts page
-        final from = int.tryParse(fn.group(2)!) ?? 0, to = int.tryParse(fn.group(3)!) ?? -1;
-        for (var n = from; n <= to && n - from < 40; n++) {
-          exp.add({fn.group(1)!: '$n'});
+        // (an unparsable bound skips the loop instead of guessing)
+        final from = int.tryParse(fn.group(2)!), to = int.tryParse(fn.group(3)!);
+        if (from != null && to != null) {
+          for (var n = from; n <= to && n - from < _maxLoopIterations; n++) {
+            exp.add({fn.group(1)!: '$n'});
+          }
         }
       } else {
-        for (final m in _quotedStringRe.allMatches(fl!.group(2)!)) {
+        for (final m in _quotedStringRe.allMatches(fl!.group(2)!).take(_maxLoopIterations)) {
           exp.add({fl.group(1)!: _unquoteLua(m.group(0)!)!});
         }
       }
@@ -1257,7 +1323,7 @@ List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
         [
           for (final env in exp)
             if (env.containsKey(src))
-              {...env, name: mod != null ? '${(int.tryParse(env[src]!) ?? 0) % mod}' : env[src]!}
+              {...env, name: mod != null ? (mod > 0 ? '${(int.tryParse(env[src]!) ?? 0) % mod}' : '0') : env[src]!}
             else
               env,
         ],
@@ -1303,6 +1369,7 @@ List<(String, String, Map<String, String>)> _collectHelperCalls(String text) {
       }
       // Blocks opened inside the call (inline `function() … end`) also close inside it.
       for (final env in currentEnvs()) {
+        if (out.length >= _maxHelperCalls) break;
         out.add((callName, buf.toString(), env));
       }
       i = j + 1;
@@ -1485,9 +1552,9 @@ final class ShortcutsService {
     final overridesOut = out['overrides'] as List<Map<String, dynamic>>;
     final disabledOut = out['disabled'] as List<Map<String, dynamic>>;
 
-    for (final item in (raw['custom'] as List?) ?? const []) {
+    for (final item in _listOf(raw['custom'])) {
       if (item is! Map) continue;
-      final combo = makeShortcutCombo((item['mods'] as List?) ?? const [], item['key'], then: item['then']);
+      final combo = makeShortcutCombo(_listOf(item['mods']), item['key'], then: item['then']);
       if (combo == null) continue;
       final kind = '${item['action_kind'] ?? 'command'}';
       if (!actionKinds.contains(kind)) continue;
@@ -1509,10 +1576,10 @@ final class ShortcutsService {
       });
     }
 
-    for (final item in (raw['overrides'] as List?) ?? const []) {
+    for (final item in _listOf(raw['overrides'])) {
       if (item is! Map) continue;
-      final orig = makeShortcutCombo((item['orig_mods'] as List?) ?? const [], item['orig_key'], allowMouse: true);
-      final combo = makeShortcutCombo((item['mods'] as List?) ?? const [], item['key'], then: item['then']);
+      final orig = makeShortcutCombo(_listOf(item['orig_mods']), item['orig_key'], allowMouse: true);
+      final combo = makeShortcutCombo(_listOf(item['mods']), item['key'], then: item['then']);
       if (orig == null || combo == null) continue;
       final kind = '${item['action_kind'] ?? 'command'}';
       if (!actionKinds.contains(kind)) continue;
@@ -1537,9 +1604,9 @@ final class ShortcutsService {
       });
     }
 
-    for (final item in (raw['disabled'] as List?) ?? const []) {
+    for (final item in _listOf(raw['disabled'])) {
       if (item is! Map) continue;
-      final combo = makeShortcutCombo((item['mods'] as List?) ?? const [], item['key'], allowMouse: true);
+      final combo = makeShortcutCombo(_listOf(item['mods']), item['key'], allowMouse: true);
       if (combo == null) continue;
       final cat = '${item['category'] ?? 'originals'}';
       disabledOut.add({
@@ -1661,7 +1728,7 @@ final class ShortcutsService {
         : p.join(ctx.paths.root, 'usr/share/omarchy');
     final dir = Directory(p.join(omarchyRoot, 'default/hypr/bindings'));
     if (!dir.existsSync()) return const [];
-    final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.lua')).toList()
+    final files = listDirSafe(dir).whereType<File>().where((f) => f.path.endsWith('.lua')).toList()
       ..sort((a, b) => a.path.compareTo(b.path));
     var region = 'global';
     final regFile = File(ctx.environment['OMARCHY_REGION_FILE'] ?? p.join(ctx.paths.root, 'etc/omarchy/region'));
@@ -1693,15 +1760,11 @@ final class ShortcutsService {
     // Top-level files plus one level of sub-folders (Maprisma Shell keeps its binds in
     // hyprland/keybinds.lua). The folders are those Hyprland's own config loads from.
     final files = <File>[];
-    for (final ent in dir.listSync(followLinks: false)) {
+    for (final ent in listDirSafe(dir, followLinks: false)) {
       if (ent is File) {
         files.add(ent);
       } else if (ent is Directory && !p.basename(ent.path).startsWith('.')) {
-        try {
-          files.addAll(ent.listSync(followLinks: false).whereType<File>());
-        } on FileSystemException {
-          // unreadable folder: skip
-        }
+        files.addAll(listDirSafe(ent, followLinks: false).whereType<File>()); // unreadable folder: skipped
       }
     }
     String rel(File f) => p.relative(f.path, from: hyprDir);
@@ -2112,7 +2175,7 @@ final class ShortcutsService {
     if (!dir.existsSync()) return const [];
     final out = <Map<String, dynamic>>[];
     final seen = <String>{};
-    final folders = dir.listSync().whereType<Directory>().toList()..sort((a, b) => a.path.compareTo(b.path));
+    final folders = listDirSafe(dir).whereType<Directory>().take(500).toList()..sort((a, b) => a.path.compareTo(b.path));
     for (final folder in folders) {
       final manifestFile = File(p.join(folder.path, 'manifest.json'));
       final text = _readTextBounded(manifestFile, maxBytes: 64 * 1024);
@@ -2128,11 +2191,11 @@ final class ShortcutsService {
       final pid = '${manifest['id'] ?? p.basename(folder.path)}'.trim();
       if (!_pluginIdRe.hasMatch(pid) || !seen.add(pid)) continue;
       final name = _cleanText(manifest['name'] ?? pid, limit: 100);
-      final kinds = (manifest['kinds'] as List?)?.map((e) => '$e').toList() ?? const <String>[];
+      final rawKinds = manifest['kinds'];
+      final kinds = rawKinds is List ? [for (final e in rawKinds.take(16)) '$e'] : const <String>[];
 
       // Executable `*-toggle` script (e.g. ai-agents-map-toggle, launcher-toggle, theme-toggle, chords-toggle)
-      final toggles = folder
-          .listSync(followLinks: false)
+      final toggles = listDirSafe(folder, followLinks: false)
           .whereType<File>()
           .where((f) => p.basename(f.path).endsWith('-toggle') && isExecutableFile(f.path))
           .toList()
@@ -2197,14 +2260,14 @@ final class ShortcutsService {
         [
           Directory(p.join(ctx.paths.data, 'applications')),
           for (final d in (ctx.environment['XDG_DATA_DIRS'] ?? '/usr/local/share:/usr/share').split(':'))
-            if (d.trim().isNotEmpty) Directory(p.join(d.trim(), 'applications')),
+            if (d.trim().isNotEmpty && p.isAbsolute(d.trim())) Directory(p.join(d.trim(), 'applications')),
         ];
     final seen = <String>{};
     final out = <Map<String, dynamic>>[];
     for (final dir in searchDirs) {
       if (!dir.existsSync()) continue;
       final files = <File>[];
-      for (final f in dir.listSync()) {
+      for (final f in listDirSafe(dir)) {
         if (f is File && f.path.endsWith('.desktop')) files.add(f);
         if (files.length >= maxDesktopFilesPerDir) break;
       }
@@ -2299,7 +2362,9 @@ final class ShortcutsService {
 
   String _dispatcherLua(String kind, String value) {
     if (kind == 'omarchy_expr') {
-      if (isSafeOmarchyExpr(value)) return value.trim();
+      final expr = value.trim();
+      // a table Omarchy would lower to a command must lower here too, or it is never bound
+      if (isSafeOmarchyExpr(expr) && (!expr.startsWith('{') || _omarchyExprToCommand(expr) != null)) return expr;
       return escapeLuaString('true'); // unsupported expression: bound to a no-op, never run as a command
     }
     // Omarchy's o.launch runs "uwsm-app -- " .. target through a shell: quote it (file names are data).
@@ -2310,9 +2375,9 @@ final class ShortcutsService {
   String? _omarchyExprToCommand(String expr) {
     final text = expr.trim();
     if (text == 'o.launch_terminal()') return 'omarchy-launch-terminal';
-    final m = RegExp(r'(omarchy|menu|panel|ipc|audio|brightness|panel_at|tui|webapp|launch)\s*=\s*"([^"]+)"').firstMatch(text);
-    if (m == null) return null;
-    final k = m.group(1)!, v = m.group(2)!;
+    final t = omarchyTableAction(text);
+    if (t == null || !_omarchyTableValueOk(t.$1, t.$2)) return null;
+    final k = t.$1, v = t.$2, focus = t.$3;
     return switch (k) {
       'omarchy' => 'omarchy-launch-$v',
       'menu' => 'omarchy-menu toggle ${shellQuote(v)}',
@@ -2329,6 +2394,10 @@ final class ShortcutsService {
         }(),
       'tui' => 'omarchy-launch-tui ${shellQuote(v)}',
       'webapp' => 'omarchy-launch-webapp ${shellQuote(v)}',
+      // Omarchy: focus + launch → omarchy-launch-or-focus <match> <"uwsm-app -- " .. launch>
+      'launch' when focus != null && focus != 'false' && focus != 'true' =>
+        'omarchy-launch-or-focus ${shellQuote(focus)} ${shellQuote('uwsm-app -- $v')}',
+      // the user's own command line, exactly as Omarchy runs it (o.launch)
       'launch' => 'uwsm-app -- $v',
       _ => null,
     };
@@ -2456,28 +2525,34 @@ final class ShortcutsService {
     // Prefer hypr-user.lua (Maprisma Hyprland setup) if present, else hyprland.lua (Omarchy).
     final hyprUser = File(p.join(hyprDir, 'hypr-user.lua'));
     final hyprMain = File(p.join(hyprDir, 'hyprland.lua'));
-    return hyprUser.existsSync() ? hyprUser : (hyprMain.existsSync() ? hyprMain : null);
+    // (followLinks: false: a dangling hypr-user.lua link is still that file — and refused —, not a
+    // reason to fall back to hyprland.lua)
+    bool there(File f) => FileSystemEntity.typeSync(f.path, followLinks: false) != FileSystemEntityType.notFound;
+    return there(hyprUser) ? hyprUser : (there(hyprMain) ? hyprMain : null);
   }
 
-  /// Adds our hook line; true when it was added now (a rollback then removes it again).
-  bool _ensureHook() {
+  void _refuseSymlink(String path) {
+    if (FileSystemEntity.isLinkSync(path)) throw RouteError('refused', trf('Refusing symlink: {0}', [path]));
+  }
+
+  /// Adds our hook line; the file it was added to now (a rollback removes it from exactly that
+  /// file again), or null when nothing was added.
+  String? _ensureHook() {
     final target = _hookTarget();
-    if (target == null) return false;
-    if (FileSystemEntity.isLinkSync(target.path)) {
-      throw RouteError('refused', trf('Refusing symlink: {0}', [target.path]));
-    }
+    if (target == null) return null;
+    _refuseSymlink(target.path);
     final content = target.readAsStringSync();
-    if (content.split('\n').any(hasShortcutsHookMarker)) return false;
+    if (content.split('\n').any(hasShortcutsHookMarker)) return null;
     final sep = content.isEmpty || content.endsWith('\n') ? '' : '\n';
     atomicWrite(target.path, '$content$sep\n$hookLine\n');
-    return true;
+    return target.path;
   }
 
   /// Removes our hook line again (other lines kept; symlinks refused). Best effort for rollbacks.
-  void _removeHook() {
+  void _removeHook(String path) {
     try {
-      final target = _hookTarget();
-      if (target == null || FileSystemEntity.isLinkSync(target.path)) return;
+      final target = File(path);
+      if (FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.file) return;
       final lines = target.readAsStringSync().split('\n');
       final kept = [for (final l in lines) if (!hasShortcutsHookMarker(l)) l];
       if (kept.length == lines.length) return;
@@ -2491,8 +2566,8 @@ final class ShortcutsService {
   }
 
   /// Puts back what a save found: the old files, no file where there was none, and no new hook.
-  void _rollback(String? oldLua, String? oldState, {required bool hookAdded}) {
-    if (hookAdded) _removeHook();
+  void _rollback(String? oldLua, String? oldState, {required String? hookPath}) {
+    if (hookPath != null) _removeHook(hookPath);
     try {
       if (oldLua == null) {
         if (FileSystemEntity.typeSync(luaFile, followLinks: false) == FileSystemEntityType.file) File(luaFile).deleteSync();
@@ -2517,6 +2592,8 @@ final class ShortcutsService {
     final before = loadState();
     final clean = normalizeState(nextState);
     final nat = native;
+    // our own files are written in place of what is there: never through a symlink
+    _refuseSymlink(stateFile);
     if (nat != null) {
       final oldState = File(stateFile).existsSync() ? File(stateFile).readAsStringSync() : null;
       Directory(p.dirname(stateFile)).createSync(recursive: true);
@@ -2524,10 +2601,14 @@ final class ShortcutsService {
       try {
         await nat.apply(clean);
       } on Object catch (e) {
-        if (oldState == null) {
-          if (File(stateFile).existsSync()) File(stateFile).deleteSync();
-        } else {
-          atomicWrite(stateFile, oldState);
+        try {
+          if (oldState == null) {
+            if (File(stateFile).existsSync()) File(stateFile).deleteSync();
+          } else {
+            atomicWrite(stateFile, oldState);
+          }
+        } on Object {
+          // keep going: the desktop's own shortcuts are put back below
         }
         try {
           await nat.apply(before);
@@ -2543,6 +2624,7 @@ final class ShortcutsService {
       }
       return;
     }
+    _refuseSymlink(luaFile);
     final oldLua = File(luaFile).existsSync() ? File(luaFile).readAsStringSync() : null;
     final oldState = File(stateFile).existsSync() ? File(stateFile).readAsStringSync() : null;
 
@@ -2555,15 +2637,15 @@ final class ShortcutsService {
       errorsBefore = pre.stdout.trim();
     }
 
-    var hookAdded = false;
+    String? hookPath;
     try {
       Directory(hyprDir).createSync(recursive: true);
       atomicWrite(luaFile, renderLua(clean));
-      hookAdded = _ensureHook();
+      hookPath = _ensureHook();
       Directory(p.dirname(stateFile)).createSync(recursive: true);
       atomicWrite(stateFile, '${const JsonEncoder.withIndent('  ').convert(clean)}\n');
     } on Object catch (e) {
-      _rollback(oldLua, oldState, hookAdded: hookAdded);
+      _rollback(oldLua, oldState, hookPath: hookPath);
       if (e is RouteError) rethrow;
       throw RouteError('failed', '$e');
     }
@@ -2577,7 +2659,7 @@ final class ShortcutsService {
           !errs.ok ||
           (errText.isNotEmpty && errText.toLowerCase() != 'no errors' && errText.toLowerCase() != 'none' && errText != errorsBefore);
       if (bad) {
-        _rollback(oldLua, oldState, hookAdded: hookAdded);
+        _rollback(oldLua, oldState, hookPath: hookPath);
         await ctx.runner.run(['hyprctl', 'reload'], timeout: const Duration(seconds: 5));
         throw RouteError('failed', errText.isNotEmpty ? errText : tr('Hyprland rejected the updated shortcuts'));
       }
@@ -2603,7 +2685,7 @@ final class ShortcutsService {
     return combo;
   }
 
-  Future<Map<String, dynamic>> add(Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> add(Map<String, dynamic> params) => withStateLock(ctx.paths, () async {
     final combo = _requireCombo(params);
     if ((combo['mods'] as List).isEmpty) throw RouteError('bad_params', tr('Choose at least one modifier key'));
     final kind = '${params['action_kind'] ?? 'command'}';
@@ -2630,9 +2712,9 @@ final class ShortcutsService {
     });
     await _saveAndApply(state, undoLabel: tr('Add shortcut'));
     return get();
-  }
+      });
 
-  Future<Map<String, dynamic>> update(Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> update(Map<String, dynamic> params) => withStateLock(ctx.paths, () async {
     final id = '${params['id'] ?? ''}';
     if (!_idRe.hasMatch(id)) throw RouteError('bad_params', 'id');
     final combo = _requireCombo(params);
@@ -2664,9 +2746,9 @@ final class ShortcutsService {
     });
     await _saveAndApply(state, undoLabel: tr('Update shortcut'));
     return get();
-  }
+      });
 
-  Future<Map<String, dynamic>> rebind(Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> rebind(Map<String, dynamic> params) => withStateLock(ctx.paths, () async {
     final orig = _requireCombo(params, modsKey: 'orig_mods', keyName: 'orig_key', allowThen: false, allowMouse: true);
     final combo = _requireCombo(params);
     if ((combo['mods'] as List).isEmpty) throw RouteError('bad_params', tr('Choose at least one modifier key'));
@@ -2718,27 +2800,27 @@ final class ShortcutsService {
     });
     await _saveAndApply(state, undoLabel: tr('Change shortcut'));
     return get();
-  }
+      });
 
-  Future<Map<String, dynamic>> remove(Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> remove(Map<String, dynamic> params) => withStateLock(ctx.paths, () async {
     final id = '${params['id'] ?? ''}';
     if (!_idRe.hasMatch(id)) throw RouteError('bad_params', 'id');
     final state = loadState();
     (state['custom'] as List).removeWhere((c) => (c as Map)['id'] == id);
     await _saveAndApply(state, undoLabel: tr('Remove shortcut'));
     return get();
-  }
+      });
 
-  Future<Map<String, dynamic>> reset(Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> reset(Map<String, dynamic> params) => withStateLock(ctx.paths, () async {
     final id = '${params['id'] ?? ''}';
     if (!_idRe.hasMatch(id)) throw RouteError('bad_params', 'id');
     final state = loadState();
     (state['overrides'] as List).removeWhere((o) => (o as Map)['id'] == id);
     await _saveAndApply(state, undoLabel: tr('Reset shortcut'));
     return get();
-  }
+      });
 
-  Future<Map<String, dynamic>> disable(Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> disable(Map<String, dynamic> params) => withStateLock(ctx.paths, () async {
     final combo = _requireCombo(params, allowThen: false, allowMouse: true);
     final cid = shortcutComboId(combo);
     final state = loadState();
@@ -2759,23 +2841,24 @@ final class ShortcutsService {
     }
     await _saveAndApply(state, undoLabel: tr('Disable shortcut'));
     return get();
-  }
+      });
 
-  Future<Map<String, dynamic>> restore(Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> restore(Map<String, dynamic> params) => withStateLock(ctx.paths, () async {
     final combo = _requireCombo(params, allowThen: false, allowMouse: true);
     final cid = shortcutComboId(combo);
     final state = loadState();
     (state['disabled'] as List).removeWhere((d) => shortcutComboId(d as Map<String, dynamic>) == cid);
     await _saveAndApply(state, undoLabel: tr('Restore shortcut'));
     return get();
-  }
+      });
 
-  Future<Map<String, dynamic>> undo() async {
+  Future<Map<String, dynamic>> undo() => withStateLock(ctx.paths, () async {
     if (_undoStack.isEmpty) throw RouteError('unavailable', tr('Nothing to undo'));
-    final (prevState, label) = _undoStack.removeLast();
+    final (prevState, label) = _undoStack.last;
     await _saveAndApply(prevState);
+    _undoStack.removeLast(); // only once the undo is saved (a failed one can be tried again)
     return {...await get(), 'undone': label};
-  }
+      });
 
   Future<Map<String, dynamic>> _dispatchLua(String expr) async {
     final res = await ctx.runner.run(['hyprctl', 'dispatch', expr], timeout: const Duration(seconds: 4));
@@ -2810,7 +2893,7 @@ final class ShortcutsService {
       final uwsm = ctx.runner.which('uwsm-app');
       if (uwsm != null && await startDetached(uwsm, ['--', val])) return {'ok': true};
       final gtkLaunch = ctx.runner.which('gtk-launch');
-      if (gtkLaunch != null && val.endsWith('.desktop') && await startDetached(gtkLaunch, [p.basename(val)])) return {'ok': true};
+      if (gtkLaunch != null && val.endsWith('.desktop') && await startDetached(gtkLaunch, ['--', p.basename(val)])) return {'ok': true};
       throw RouteError('failed', tr('Could not launch application'));
     }
     if (kind == 'omarchy_expr') {

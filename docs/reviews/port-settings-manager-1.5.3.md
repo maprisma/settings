@@ -26,3 +26,17 @@ Lows that stayed open there. Each finding was first checked against the Dart/Flu
 Tests: `packages/maprisma_manager_core/test/review_port_0141_test.dart` (hostile file names run through
 `/bin/sh`, `{ ipc = "$(touch pwned)" }`, rejected save, failing configerrors, `-q` plugin id, 4 050
 .desktop files, 23-digit loop bound). New string "hyprctl configerrors failed" in all 8 catalogs.
+
+## agy pre-release review, round 1 (on 9f8c243) → fixed
+
+| Finding | Fix | Where |
+|---|---|---|
+| High: Omarchy table values (`omarchy`, `ipc`, …) with shell syntax accepted; Lua escapes not unescaped; unlowerable tables emitted into `o.bind` | Per-key value grammar (`_omarchyTableValueOk`), one parser `omarchyTableAction` with unescaping, `o.bind` gets `"true"` for anything not lowerable. `launch` stays a command line by Omarchy's design (`o.launch`), like the `command` kind; `focus` + `launch` lowered like Omarchy's `launch_sole` | `isSafeOmarchyExpr`, `_omarchyExprToCommand`, `_dispatcherLua` |
+| High: "Add shortcut" on the Apps pages called `shortcuts.list` / `settings.read` (no such routes) | `shortcuts.get`, `keycodeMap`, `settings.get`; dialog size saved; a test checks every `core('…')` route in flutter_app/lib against the core's route table | `openAddShortcutForApp`, `test/ui_routes_test.dart` |
+| Medium: helper-bind parsing unbounded (`% 0`, nested loops, recursion, overflowing loop start) | modulo 0 guarded, 40 iterations per loop, 256 combinations, 2000 calls, depth 16, unparsable bounds skip the loop | `_collectHelperCalls`, `_evalKeyExpr` |
+| Medium: `kinds` cast outside try; `listSync` unguarded; recursive app scan followed folder links | `rawKinds is List`; `listDirSafe`; `desktopFilesUnder` (no folder links, 4000 files, depth 4) | `dir_list.dart`, `listOmarchyPluginTargets`, `ApplicationsService` |
+| Medium: no save lock; symlinked Lua/state files written through; hook removed from a re-resolved file; KDE/COSMIC state restore unguarded; undo popped before success | all mutating routes under `withStateLock`; symlinks refused; `_ensureHook` returns the path and rollback removes the hook from exactly it; dangling `hypr-user.lua` link refused; guarded restore; undo pops after the save | `ShortcutsService` |
+| Lows fixed: relative XDG_DATA_DIRS, tolerant `normalizeState` lists, capture `catchError`, `gtk-launch --`, icon size `tryParse`, HTTP `< 200` | | |
+| Low left: `HyprConfig` (displays/input/animations) has no symlink refusal / shared lock | not in this release's change set | `hypr_config.dart` |
+
+Tests: `test/review_r1_0141_test.dart` (15).

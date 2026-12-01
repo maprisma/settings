@@ -874,7 +874,7 @@ Future<void> openAddShortcutForApp(
   final messenger = ScaffoldMessenger.maybeOf(context);
   Map<String, dynamic> data;
   try {
-    data = await core('shortcuts.list');
+    data = await core('shortcuts.get');
   } on ServiceError catch (e) {
     messenger?.showSnackBar(
       SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))),
@@ -887,18 +887,13 @@ Future<void> openAddShortcutForApp(
       if (x is Map) Map<String, dynamic>.from(x),
   ];
   final keycodeMap = {
-    for (final e in ((data['keycode_map'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+    for (final e in ((data['keycodeMap'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
   };
   Size? initialSize;
   try {
-    final s = await core('settings.read');
-    final raw = s['shortcut_dialog_size'];
-    if (raw is List && raw.length == 2 && raw[0] is num && raw[1] is num) {
-      initialSize = Size(
-        (raw[0] as num).toDouble().clamp(440.0, 1800.0),
-        (raw[1] as num).toDouble().clamp(460.0, 1400.0),
-      );
-    }
+    final s = await core('settings.get');
+    final sz = shortcutDialogSize(s['shortcut_dialog_size']);
+    if (sz != null) initialSize = Size(sz[0].toDouble(), sz[1].toDouble());
   } catch (_) {}
   if (!context.mounted) return;
   final res = await showDialog<_DialogResult>(
@@ -911,6 +906,13 @@ Future<void> openAddShortcutForApp(
       initialApp: app,
       initialActionId: actionId,
       initialSize: initialSize,
+      onSizeChanged: (size) async {
+        final norm = shortcutDialogSize([size.width.round(), size.height.round()]);
+        if (norm == null) return;
+        try {
+          await core('settings.set', {'key': 'shortcut_dialog_size', 'value': norm});
+        } catch (_) {}
+      },
       allowTwoStep: '${data['backend'] ?? 'hyprland'}' == 'hyprland',
     ),
   );
@@ -1076,7 +1078,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
     if (_capturing) {
       _capturing = false;
       ShortcutDialog._capturingCount = math.max(0, ShortcutDialog._capturingCount - 1);
-      unawaited(widget.core('shortcuts.capture', {'enabled': false}));
+      unawaited(widget.core('shortcuts.capture', {'enabled': false}).catchError((_) => <String, dynamic>{}));
     }
     _descCtrl.dispose();
     _cmdCtrl.dispose();
@@ -1202,7 +1204,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
     }
     setState(() => _capturing = enabled);
     if (enabled) _captureFocus.requestFocus();
-    unawaited(widget.core('shortcuts.capture', {'enabled': enabled}));
+    unawaited(widget.core('shortcuts.capture', {'enabled': enabled}).catchError((_) => <String, dynamic>{}));
   }
 
   bool get _typingInEntry => _descFocus.hasFocus || _cmdFocus.hasFocus || _appSearchFocus.hasFocus;
