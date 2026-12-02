@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:maprisma_core_kit/desktop.dart' show kdeIniValue, ronField;
 import 'package:path/path.dart' as p;
 
+import 'ai/posix.dart' show Posix;
 import 'bar_cosmic.dart' show atomicWrite;
 import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
@@ -95,6 +96,11 @@ final class AppearanceFontsService {
   static const _maxConfigBytes = 1024 * 1024;
   static final _cursorName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._+@ -]{0,99}$');
   static final _hex = RegExp(r'^#[0-9a-fA-F]{6}$');
+  static final _control = RegExp(r'[\x00-\x1f\x7f]');
+
+  /// A font family name that may become an argument or a config value: no control characters, not
+  /// starting with "-" (an option to kwriteconfig6 / omarchy), at most 99 characters.
+  static bool saneFamily(String f) => f.isNotEmpty && f.length < 100 && !f.startsWith('-') && !f.contains(_control);
 
   // ---------------------------------------------------------------- the desktop
 
@@ -145,9 +151,10 @@ final class AppearanceFontsService {
     if (v.isEmpty) return null;
     v = v.replaceFirst(RegExp(r'^(u?int32|int64|uint64|double|byte)\s+'), '');
     if (v.length >= 2 && ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"')))) {
-      return v.substring(1, v.length - 1).replaceAll(r"\'", "'").replaceAll(r'\"', '"').replaceAll(r'\\', r'\');
+      v = v.substring(1, v.length - 1).replaceAll(r"\'", "'").replaceAll(r'\"', '"').replaceAll(r'\\', r'\');
     }
-    return v;
+    // Never a line break or other control character into a file or an argument.
+    return v.replaceAll(_control, '');
   }
 
   Future<String?> _gget(String key) async {
@@ -160,6 +167,13 @@ final class AppearanceFontsService {
 
   // ---------------------------------------------------------------- font names
 
+  /// [s] as a finite number, else null: `double.tryParse` reads "NaN", "Infinity" and a long run of
+  /// digits as non-finite numbers, which no JSON answer (and no config file) can carry.
+  static double? finite(String? s) {
+    final v = double.tryParse(s ?? '');
+    return v != null && v.isFinite ? v : null;
+  }
+
   static String num2(num v) {
     final d = v.toDouble();
     return d == d.roundToDouble() ? d.toStringAsFixed(0) : '${double.parse(d.toStringAsFixed(1))}';
@@ -169,7 +183,7 @@ final class AppearanceFontsService {
   static (String, double?) splitPango(String font) {
     final m = RegExp(r'^(.*?),?\s+(\d+(?:\.\d+)?)$').firstMatch(font.trim());
     if (m == null) return (font.trim(), null);
-    return (m.group(1)!.trim(), double.tryParse(m.group(2)!));
+    return (m.group(1)!.trim(), finite(m.group(2)));
   }
 
   static String pango(String family, double? size) => size == null ? family : '$family ${num2(size)}';
@@ -178,7 +192,7 @@ final class AppearanceFontsService {
   static (String?, double?) splitQfont(String? value) {
     if (value == null || value.trim().isEmpty) return (null, null);
     final parts = value.split(',');
-    return (parts.first.trim().isEmpty ? null : parts.first.trim(), parts.length > 1 ? double.tryParse(parts[1].trim()) : null);
+    return (parts.first.trim().isEmpty ? null : parts.first.trim(), parts.length > 1 ? finite(parts[1].trim()) : null);
   }
 
   /// [old] with its family and/or point size replaced (KDE's default font when there is none).
@@ -224,7 +238,8 @@ final class AppearanceFontsService {
   }
 
   Future<void> _kwrite(String file, String group, String key, String? value) =>
-      _must(['kwriteconfig6', '--file', file, '--group', group, '--key', key, value ?? '--delete']);
+      // "--" ends the options: a value starting with "-" stays a value.
+      _must(['kwriteconfig6', '--file', file, '--group', group, '--key', key, if (value == null) '--delete' else ...['--', value]]);
 
   Future<void> _kdeNotify(int type) async {
     if (ctx.runner.which('dbus-send') == null) return;
@@ -247,7 +262,7 @@ final class AppearanceFontsService {
       final set = <String>{};
       for (final line in const LineSplitter().convert(r.stdout)) {
         final first = line.split(',').first.trim();
-        if (first.isNotEmpty && first.length < 100 && !first.contains(RegExp(r'[\x00-\x1f]'))) set.add(first);
+        if (saneFamily(first)) set.add(first);
       }
       return set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     }
@@ -290,7 +305,7 @@ final class AppearanceFontsService {
     double? v;
     for (final line in const LineSplitter().convert(text)) {
       final m = re.firstMatch(line);
-      if (m != null) v = double.tryParse(m.group(1)!) ?? v;
+      if (m != null) v = finite(m.group(1)) ?? v;
     }
     return v;
   }
@@ -326,7 +341,7 @@ final class AppearanceFontsService {
         continue;
       }
       final m = (section == '[font]' ? RegExp(r'^size\s*=\s*([0-9.]+)') : section.isEmpty ? RegExp(r'^font\.size\s*=\s*([0-9.]+)') : null)?.firstMatch(t);
-      if (m != null) v = double.tryParse(m.group(1)!) ?? v;
+      if (m != null) v = finite(m.group(1)) ?? v;
     }
     return v;
   }
@@ -371,7 +386,7 @@ final class AppearanceFontsService {
     for (final line in const LineSplitter().convert(text)) {
       if (line.trimLeft().startsWith('[')) break;
       final m = RegExp(r'^\s*font\s*=\s*([^,]*)').firstMatch(line);
-      if (m != null) return double.tryParse(RegExp(r':size=([0-9.]+)').firstMatch(m.group(1)!)?.group(1) ?? '');
+      if (m != null) return finite(RegExp(r':size=([0-9.]+)').firstMatch(m.group(1)!)?.group(1));
     }
     return null;
   }
@@ -409,10 +424,11 @@ final class AppearanceFontsService {
     if (text == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [path]));
     final next = change(text);
     if (next == text) return;
-    final mode = File(real).statSync().mode & 0x1ff;
+    final st = File(real).statSync();
+    if (st.type != FileSystemEntityType.file) throw RouteError('refused', trf('Not a regular file or too large: {0}', [path]));
     try {
       // A new temporary file of an unguessable name, created exclusively with the old mode.
-      atomicWrite(real, next, mode: mode);
+      atomicWrite(real, next, mode: st.mode & 0x1ff);
     } on FileSystemException catch (e) {
       throw RouteError('failed', e.message);
     }
@@ -433,7 +449,8 @@ final class AppearanceFontsService {
   /// The size Omarchy ships for [t] (its default config), or null.
   double? _omarchyTerminalDefault(TerminalKind t) {
     final text = readTextCapped(File(p.join(_omarchyPath, 'config', t.file)), maxBytes: _maxConfigBytes);
-    return text == null ? null : terminalSize(t.id, text);
+    final v = text == null ? null : terminalSize(t.id, text);
+    return v != null && v >= minFontSize && v <= maxFontSize ? v : null;
   }
 
   // ---------------------------------------------------------------- rendering
@@ -537,26 +554,37 @@ final class AppearanceFontsService {
 
   /// A cursor theme that ships hyprcursor shapes (Hyprland's own format) too.
   bool _hyprcursorTheme(String name) {
+    if (!_cursorName.hasMatch(name)) return false;
     for (final base in [p.join(ctx.paths.data, 'icons'), p.join(ctx.paths.home, '.icons'), ctx.paths.sys('/usr/local/share/icons'), ctx.paths.sys('/usr/share/icons')]) {
       if (File(p.join(base, name, 'manifest.hl')).existsSync() || File(p.join(base, name, 'manifest.toml')).existsSync()) return true;
     }
     return false;
   }
 
+  /// The cursor now. Every source (kcminputrc, gsettings, the environment) is untrusted: a theme
+  /// that is not a plain name (an option, a path, empty) and a size out of 8–256 are not taken, so
+  /// neither reaches hyprctl, plasma-apply-cursortheme, a path or hyprland.json.
   Future<({String theme, int size})> _cursor({required bool gtk}) async {
+    String? name(String? t) => t != null && _cursorName.hasMatch(t) ? t : null;
+    int? px(String? s) {
+      final v = int.tryParse(s ?? '');
+      return v != null && v >= 8 && v <= 256 ? v : null;
+    }
+
     if (_kde) {
       final text = _read(kcminputrc);
-      return (theme: kdeIniValue(text, 'Mouse', 'cursorTheme') ?? 'breeze_cursors', size: int.tryParse(kdeIniValue(text, 'Mouse', 'cursorSize') ?? '') ?? 24);
+      return (theme: name(kdeIniValue(text, 'Mouse', 'cursorTheme')) ?? 'breeze_cursors', size: px(kdeIniValue(text, 'Mouse', 'cursorSize')) ?? 24);
     }
     if (_hyprland) {
-      final c = hypr.read()['cursor'];
-      if (c is Map && c['theme'] is String && c['size'] is int) return (theme: c['theme'] as String, size: c['size'] as int);
+      final c = HyprConfig.cursorFrom(hypr.read()['cursor']);
+      if (c != null) return (theme: c['theme'] as String, size: c['size'] as int);
     }
+    final envTheme = name(ctx.environment['XCURSOR_THEME']), envSize = px(ctx.environment['XCURSOR_SIZE']);
     if (gtk) {
-      final t = await _gget('cursor-theme'), s = int.tryParse(await _gget('cursor-size') ?? '');
-      if (t != null) return (theme: t, size: s ?? 24);
+      final t = name(await _gget('cursor-theme')), s = px(await _gget('cursor-size'));
+      if (t != null) return (theme: t, size: s ?? envSize ?? 24);
     }
-    return (theme: ctx.environment['XCURSOR_THEME'] ?? 'default', size: int.tryParse(ctx.environment['XCURSOR_SIZE'] ?? '') ?? 24);
+    return (theme: envTheme ?? 'default', size: envSize ?? 24);
   }
 
   // ---------------------------------------------------------------- Omarchy shell.toml
@@ -637,12 +665,36 @@ final class AppearanceFontsService {
 
   /// Writes the shell's override in place (not by rename): the shell watches this file, and
   /// Omarchy's own `omarchy display text size` writes it the same way.
+  /// The file is opened first (never through a symlink, never blocking on a FIFO, created when
+  /// missing) and checked to be a regular file of this user on the opened descriptor; then that file
+  /// is truncated and written.
   void _writeShellToml(String text) {
-    final f = File(omarchyShellToml);
-    final t = FileSystemEntity.typeSync(f.path, followLinks: false);
-    if (t != FileSystemEntityType.notFound && t != FileSystemEntityType.file) throw RouteError('refused', trf('Not a regular file or too large: {0}', [f.path]));
-    f.parent.createSync(recursive: true);
-    f.writeAsStringSync(text, flush: true);
+    final path = omarchyShellToml;
+    final t = FileSystemEntity.typeSync(path, followLinks: false);
+    if (t != FileSystemEntityType.notFound && t != FileSystemEntityType.file) throw RouteError('refused', trf('Not a regular file or too large: {0}', [path]));
+    try {
+      Directory(p.dirname(path)).createSync(recursive: true);
+      final raf = Posix.instance.openOwnRegular(path, mode: FileMode.write);
+      if (raf == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [path]));
+      try {
+        raf.writeStringSync(text);
+        raf.flushSync();
+      } finally {
+        raf.closeSync();
+      }
+    } on FileSystemException catch (e) {
+      throw RouteError('failed', e.message);
+    }
+  }
+
+  /// shell.toml's text for a change: '' when there is none; a file that is there but can't be read
+  /// whole (a symlink, a FIFO, too large, not UTF-8) is refused, never replaced by our lines alone.
+  String _readShellTomlForChange() {
+    final path = omarchyShellToml;
+    if (FileSystemEntity.typeSync(path, followLinks: false) == FileSystemEntityType.notFound) return '';
+    final text = readTextCapped(File(path), maxBytes: _maxConfigBytes, followLinks: false);
+    if (text == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [path]));
+    return text;
   }
 
   // ---------------------------------------------------------------- appearance.get
@@ -686,7 +738,7 @@ final class AppearanceFontsService {
 
     // text size
     double? scale;
-    if (gtk) scale = double.tryParse(await _gget('text-scaling-factor') ?? '');
+    if (gtk) scale = finite(await _gget('text-scaling-factor'));
     final terms = [
       for (final t in installedTerminals())
         {'id': t.id, 'name': t.name, 'size': terminalSize(t.id, _read(_terminalFile(t))), 'file': _terminalFile(t)},
@@ -852,6 +904,8 @@ final class AppearanceFontsService {
 
   /// GTK's settings.ini `gtk-font-name=` lines that are there follow the interface font.
   void _syncGtkIni(String font) {
+    // One line of INI only (gsettings' value is untrusted: no line break may add keys or sections).
+    if (font.contains(_control)) return;
     for (final v in ['gtk-3.0', 'gtk-4.0']) {
       final path = p.join(ctx.paths.config, v, 'settings.ini');
       if (FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.file) continue;
@@ -863,6 +917,8 @@ final class AppearanceFontsService {
 
   /// foot.ini's primary font family follows the monospace font (as in Maprisma Theme).
   Future<void> _syncFoot(String family) async {
+    // A family fontconfig would read as more than a name (":size=", ",fallback", "=") is left out.
+    if (!saneFamily(family) || family.contains(RegExp(r'[:,=\\]'))) return;
     final path = p.join(ctx.paths.config, 'foot', 'foot.ini');
     if (!FileSystemEntity.isFileSync(path)) return;
     await _replaceConfig(path, (text) {
@@ -881,7 +937,7 @@ final class AppearanceFontsService {
   Future<Object?> _setScale(Object? value) async {
     if (!_hasGsettings) throw RouteError('unavailable', tr('This desktop has no setting for that'));
     final v = value is num && value.isFinite ? double.parse(value.toDouble().clamp(minScale, maxScale).toStringAsFixed(2)) : throw RouteError('bad_params', 'value');
-    final old = double.tryParse(await _gget('text-scaling-factor') ?? '');
+    final old = finite(await _gget('text-scaling-factor'));
     await _gset('text-scaling-factor', '$v');
     return old;
   }
@@ -964,7 +1020,8 @@ final class AppearanceFontsService {
         if (field != 'size') await _kwrite('kcminputrc', 'Mouse', 'cursorTheme', theme);
         if (field != 'theme') await _kwrite('kcminputrc', 'Mouse', 'cursorSize', '$size');
       }
-      if (ctx.runner.which('plasma-apply-cursortheme') != null) await _run(['plasma-apply-cursortheme', theme ?? 'breeze_cursors']);
+      final applied = theme ?? 'breeze_cursors';
+      if (ctx.runner.which('plasma-apply-cursortheme') != null && _cursorName.hasMatch(applied)) await _run(['plasma-apply-cursortheme', applied]);
       return;
     }
     if (gtk) {
@@ -993,6 +1050,7 @@ final class AppearanceFontsService {
         saveError = e.message ?? e.code;
       }
       final live = theme == null ? await _cursor(gtk: gtk) : (theme: theme, size: size!);
+      if (!_cursorName.hasMatch(live.theme)) throw RouteError('bad_params', trf('{0} is not an installed cursor theme', [live.theme]));
       await _must(['hyprctl', 'setcursor', live.theme, '${live.size}']);
       if (saveError != null) throw RouteError('failed', trf('The cursor changed but could not be saved: {0}', [saveError]));
     }
@@ -1001,7 +1059,7 @@ final class AppearanceFontsService {
   Future<Object?> _setShellText(Object? value) async {
     if (!omarchy) throw RouteError('unavailable', tr('Only on Omarchy'));
     if (value is! String || !_hex.hasMatch(value)) throw RouteError('bad_params', tr('A colour as #rrggbb'));
-    final text = _read(omarchyShellToml);
+    final text = _readShellTomlForChange();
     final old = shellTextColor(text);
     var next = text;
     for (final s in shellTextSections) {
@@ -1081,7 +1139,7 @@ final class AppearanceFontsService {
           await _applyCursor(null, null, gtk: gtk);
         case 'shellText':
           if (!omarchy) throw RouteError('unavailable', tr('Only on Omarchy'));
-          final text = _read(omarchyShellToml);
+          final text = _readShellTomlForChange();
           var next = text;
           for (final s in shellTextSections) {
             next = tomlSet(next, s, 'text', null, onlyMarked: true);

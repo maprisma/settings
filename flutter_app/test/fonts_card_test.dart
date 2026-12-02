@@ -120,6 +120,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a typed NaN or Infinity is refused in the card; a failure that is no ServiceError never leaves it busy', (tester) async {
+    fakeAppearance(w);
+    tester.view.physicalSize = const Size(1000, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final inner = call(w.core(desktop: 'GNOME'));
+    final sent = <Object?>[];
+    var fail = false;
+    Future<Map<String, dynamic>> core(String m, [Map<String, dynamic> params = const {}]) {
+      if (m == 'appearance.set') {
+        sent.add(params['value']);
+        if (fail) return Future.error(StateError('not JSON'));
+      }
+      return inner(m, params);
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(24), child: FontsCard(core: core))),
+    ));
+    await settle(tester);
+    for (final bad in ['NaN', 'Infinity', '-inf']) {
+      await tester.enterText(find.byKey(const ValueKey('text-scale-custom')), bad);
+      await tester.tap(find.byKey(const ValueKey('text-scale-apply')));
+      await settle(tester, 2);
+      expect(find.text('A number from 50 to 300'), findsOneWidget, reason: bad);
+    }
+    expect(sent, isEmpty);
+    fail = true;
+    await tester.enterText(find.byKey(const ValueKey('text-scale-custom')), '120');
+    await tester.tap(find.byKey(const ValueKey('text-scale-apply')));
+    await settle(tester);
+    expect(sent, [1.2]);
+    expect(find.textContaining('not JSON'), findsOneWidget);
+    // not stuck: the button works again
+    expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('text-scale-apply'))).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('COSMIC: interface and monospace families only (no sizes, no cursor, no scaling)', (tester) async {
     fakeAppearance(w);
     await show(tester, 'COSMIC');

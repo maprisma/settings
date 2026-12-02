@@ -231,4 +231,141 @@ void main() {
       expect(maxListedEntries, 20000);
     });
   });
+
+  group('agy round 1 (Appearance)', () {
+    List<String> log(String n) {
+      final f = File(p.join(w.home, n));
+      return f.existsSync() ? f.readAsLinesSync() : const [];
+    }
+
+    void gs(String key, String value) => w.writeFile(p.join(w.home, 'gs', key), '$value\n');
+
+    test('cursor: an option-like or path-like theme from gsettings never reaches hyprctl, a path or hyprland.json', () async {
+      fakeAppearance(w, omarchy: true);
+      w.writeFile(hypr('hyprland.lua'), omarchyMain);
+      for (final bad in ["'--batch'", "'../../../etc'", "''", "'/tmp/x'"]) {
+        gs('cursor-theme', bad);
+        File(p.join(w.home, '.config/maprisma-settings/hyprland.json')).parent.createSync(recursive: true);
+        File(p.join(w.home, '.config/maprisma-settings/hyprland.json')).writeAsStringSync('{}');
+        final core = w.core(desktop: 'Hyprland');
+        final got = await core.call('appearance.get');
+        expect((got['cursor'] as Map)['theme'], 'default', reason: bad);
+        await core.call('appearance.set', {'key': 'cursor.size', 'value': 32});
+        expect(log('hyprctl.log').last, 'setcursor default 32', reason: bad);
+        final state = jsonDecode(File(p.join(w.home, '.config/maprisma-settings/hyprland.json')).readAsStringSync()) as Map;
+        expect(state['cursor'], {'theme': 'default', 'size': 32, 'hyprcursor': false}, reason: bad);
+      }
+    });
+
+    test('cursor (KDE): a bad kcminputrc theme falls back to breeze_cursors; values go after "--"', () async {
+      fakeAppearance(w, kde: true);
+      w.writeFile(p.join(w.home, '.config/kcminputrc'), '[Mouse]\ncursorTheme=-x\ncursorSize=999999\n');
+      final core = w.core(desktop: 'KDE');
+      final got = await core.call('appearance.get');
+      expect(got['cursor'], allOf(containsPair('theme', 'breeze_cursors'), containsPair('size', 24)));
+      await core.call('appearance.set', {'key': 'cursor.size', 'value': 48});
+      expect(log('kwrite.log').last, '--file kcminputrc --group Mouse --key cursorSize -- 48');
+      expect(log('plasma.log').last, 'breeze_cursors');
+    });
+
+    test('font families: option-like and control-character names are not offered (so never set)', () async {
+      fakeAppearance(w);
+      w.fake('fc-list', "printf -- '--delete\\nEvil\\177Name\\nInter\\n-x,alias\\n'");
+      final r = await w.core(desktop: 'GNOME').call('appearance.get');
+      expect((r['fonts'] as Map)['families'], ['Inter']);
+      expect(AppearanceFontsService.saneFamily('-x'), isFalse);
+      expect(AppearanceFontsService.saneFamily('A\nB'), isFalse);
+      expect(AppearanceFontsService.saneFamily('Noto Sans'), isTrue);
+    });
+
+    test('gsettings values lose control characters: no line can be added to settings.ini', () async {
+      expect(AppearanceFontsService.gvParse("'Evil\r[Settings]\x1b 11'"), 'Evil[Settings] 11');
+      fakeAppearance(w);
+      w.writeFile(p.join(w.home, '.config/gtk-3.0/settings.ini'), '[Settings]\ngtk-font-name=Cantarell 11\ngtk-theme-name=Adwaita\n');
+      gs('font-name', "'Cantarell\r 11'");
+      await w.core(desktop: 'GNOME').call('appearance.set', {'key': 'interface.size', 'value': 12});
+      final ini = File(p.join(w.home, '.config/gtk-3.0/settings.ini')).readAsStringSync();
+      expect(ini, '[Settings]\ngtk-font-name=Cantarell 12\ngtk-theme-name=Adwaita\n');
+    });
+
+    test('foot.ini: a monospace family with fontconfig syntax is not written there', () async {
+      fakeAppearance(w);
+      w.fake('fc-list', "printf 'Evil:size=99\\nHack\\n'");
+      const foot = '[main]\nfont=Hack:size=11\n';
+      w.writeFile(p.join(w.home, '.config/foot/foot.ini'), foot);
+      final core = w.core(desktop: 'Hyprland');
+      await core.call('appearance.set', {'key': 'monospace.family', 'value': 'Evil:size=99'});
+      expect(File(p.join(w.home, '.config/foot/foot.ini')).readAsStringSync(), foot);
+      await core.call('appearance.set', {'key': 'monospace.family', 'value': 'Hack'});
+    });
+
+    group('shell.toml', () {
+      String toml() => p.join(w.home, '.config/omarchy/shell.toml');
+      setUp(() {
+        fakeAppearance(w, omarchy: true);
+        w.writeFile(hypr('hyprland.lua'), omarchyMain);
+      });
+
+      test('too large or not UTF-8: refused and left as it was (never replaced by our lines alone)', () async {
+        final core = w.core(desktop: 'Hyprland');
+        final big = '[font]\nbase-size = 14\n${'# x\n' * 300000}';
+        w.writeFile(toml(), big);
+        await expectLater(core.call('appearance.set', {'key': 'shell.text', 'value': '#112233'}), refused());
+        expect(File(toml()).readAsStringSync(), big);
+        final bytes = [...utf8.encode('[font]\nbase-size = 14\n# caf'), 0xe9, 10];
+        File(toml()).writeAsBytesSync(bytes);
+        await expectLater(core.call('appearance.set', {'key': 'shell.text', 'value': '#112233'}), refused());
+        await expectLater(core.call('appearance.reset', {'group': 'shellText'}), refused());
+        expect(File(toml()).readAsBytesSync(), bytes);
+      });
+
+      test('a symlink or FIFO is refused at once; a regular file is written in place (same file)', () async {
+        final core = w.core(desktop: 'Hyprland');
+        final real = p.join(w.home, 'elsewhere.toml');
+        w.writeFile(real, '[font]\nbase-size = 14\n');
+        Directory(p.dirname(toml())).createSync(recursive: true);
+        Link(toml()).createSync(real);
+        await expectLater(core.call('appearance.set', {'key': 'shell.text', 'value': '#112233'}), refused());
+        expect(File(real).readAsStringSync(), '[font]\nbase-size = 14\n');
+        Link(toml()).deleteSync();
+        expect(Process.runSync('mkfifo', [toml()]).exitCode, 0);
+        await expectLater(core.call('appearance.set', {'key': 'shell.text', 'value': '#112233'}).timeout(const Duration(seconds: 5)), refused());
+        File(toml()).deleteSync();
+        w.writeFile(toml(), '[font]\nbase-size = 14\n');
+        final before = Process.runSync('stat', ['-c', '%i', toml()]).stdout;
+        await core.call('appearance.set', {'key': 'shell.text', 'value': '#112233'});
+        expect(Process.runSync('stat', ['-c', '%i', toml()]).stdout, before);
+        expect(File(toml()).readAsStringSync(), allOf(contains('base-size = 14'), contains('text = "#112233" # maprisma-settings')));
+      });
+    });
+
+    test('modes: a private (0600) hyprland.lua and terminal config stay private when rewritten', () async {
+      fakeAppearance(w, omarchy: true);
+      w.writeFile(hypr('hyprland.lua'), omarchyMain);
+      Process.runSync('chmod', ['600', hypr('hyprland.lua')]);
+      await w.core(desktop: 'Hyprland').call('input.set', {'key': 'repeat_rate', 'value': 40});
+      expect(File(hypr('hyprland.lua')).readAsStringSync(), contains('hypr-manager.lua")'));
+      expect(File(hypr('hyprland.lua')).statSync().mode & 0x1ff, 0x180);
+      final f = p.join(w.home, 'private.conf');
+      File(f).writeAsStringSync('a');
+      Process.runSync('chmod', ['640', f]);
+      atomicWrite(f, 'b');
+      expect(File(f).statSync().mode & 0x1ff, 0x1a0);
+    });
+
+    test('non-finite numbers in configs and gsettings read as none (appearance.get still answers)', () async {
+      fakeAppearance(w);
+      w.fake('kitty', 'exit 0');
+      w.writeFile(p.join(w.home, '.config/kitty/kitty.conf'), 'font_size ${'9' * 400}\n');
+      gs('text-scaling-factor', 'NaN');
+      gs('font-name', "'Cantarell ${'9' * 400}'");
+      final r = await w.core(desktop: 'GNOME').call('appearance.get');
+      expect(jsonEncode(r), isA<String>());
+      expect((r['text'] as Map)['scale'], isNull);
+      expect(((r['text'] as Map)['terminals'] as List).single['size'], isNull);
+      expect(((r['fonts'] as Map)['interface'] as Map)['size'], isNull);
+      expect(AppearanceFontsService.finite('Infinity'), isNull);
+      expect(AppearanceFontsService.finite('12.5'), 12.5);
+    });
+  });
 }

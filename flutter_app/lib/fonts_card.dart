@@ -64,9 +64,16 @@ class _FontsCardState extends State<FontsCard> with RoutePage {
       r = await core(route, params);
     } on ServiceError catch (e) {
       if (mounted) setState(() => errors[group] = failure(e));
+    } on Object catch (e) {
+      // anything else (a value the request can't carry) is shown too, never leaves the card busy
+      if (mounted) setState(() => errors[group] = '$e');
+    } finally {
+      try {
+        if (mounted) await load();
+      } finally {
+        if (mounted) setState(() => working = false);
+      }
     }
-    if (mounted) await load();
-    if (mounted) setState(() => working = false);
     return r;
   }
 
@@ -319,7 +326,7 @@ class _FontsCardState extends State<FontsCard> with RoutePage {
                         ? null
                         : () {
                             final pct = double.tryParse(scaleField.text.trim().replaceAll(',', '.'));
-                            if (pct == null) return setState(() => errors['text'] = tr('A number from 50 to 300'));
+                            if (pct == null || !pct.isFinite) return setState(() => errors['text'] = tr('A number from 50 to 300'));
                             unawaited(_set('text', 'text.scale', (pct.clamp(50, 300)) / 100));
                           },
                     child: Text(tr('Apply')),

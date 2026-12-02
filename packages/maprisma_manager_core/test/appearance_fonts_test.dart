@@ -350,16 +350,16 @@ void main() {
     test('set: kwriteconfig6 with the family (followers of the same family too), rendering keys, cursor', () async {
       await core.call('appearance.set', {'key': 'interface.family', 'value': 'Inter'});
       expect(log('kwrite.log'), [
-        '--file kdeglobals --group General --key font Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1',
-        '--file kdeglobals --group General --key menuFont Inter,10,-1,5',
+        '--file kdeglobals --group General --key font -- Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1',
+        '--file kdeglobals --group General --key menuFont -- Inter,10,-1,5',
       ]);
       await core.call('appearance.set', {'key': 'monospace.size', 'value': 12});
-      expect(log('kwrite.log').last, '--file kdeglobals --group General --key fixed Hack,12,-1,5');
+      expect(log('kwrite.log').last, '--file kdeglobals --group General --key fixed -- Hack,12,-1,5');
       expect(await refusal(core.call('appearance.set', {'key': 'document.family', 'value': 'Inter'})), 'unavailable');
       await core.call('appearance.set', {'key': 'rendering.antialias', 'value': 'grayscale'});
-      expect(log('kwrite.log'), containsAll(['--file kdeglobals --group General --key XftAntialias true', '--file kdeglobals --group General --key XftSubPixel none']));
+      expect(log('kwrite.log'), containsAll(['--file kdeglobals --group General --key XftAntialias -- true', '--file kdeglobals --group General --key XftSubPixel -- none']));
       await core.call('appearance.set', {'key': 'cursor.theme', 'value': 'Bibata-Modern-Ice'});
-      expect(log('kwrite.log').last, '--file kcminputrc --group Mouse --key cursorTheme Bibata-Modern-Ice');
+      expect(log('kwrite.log').last, '--file kcminputrc --group Mouse --key cursorTheme -- Bibata-Modern-Ice');
       expect(log('plasma.log'), ['Bibata-Modern-Ice']);
       await core.call('appearance.reset', {'group': 'fonts'});
       expect(log('kwrite.log'), containsAll(['--file kdeglobals --group General --key font --delete', '--file kdeglobals --group General --key fixed --delete']));

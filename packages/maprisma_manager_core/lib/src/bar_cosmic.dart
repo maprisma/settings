@@ -250,11 +250,15 @@ void atomicWrite(String path, String text, {int? mode}) => atomicWriteBytesTo(pa
 /// Writes [bytes] to a new temporary file next to [path] and renames it over [path]. The temporary
 /// file has an unguessable name and is created exclusively, never through a symlink (O_EXCL |
 /// O_NOFOLLOW), so nothing planted next to [path] is written through; the rename replaces [path]
-/// itself (a symlink there is replaced, not followed). [mode]: its permission bits, else the
-/// umask's.
+/// itself (a symlink there is replaced, not followed). [mode]: its permission bits; else those
+/// of the regular file it replaces (a private 0600 config stays private), else the umask's.
 void atomicWriteBytesTo(String path, List<int> bytes, {int? mode}) {
   final dir = p.dirname(path);
   Directory(dir).createSync(recursive: true);
+  if (mode == null && FileSystemEntity.typeSync(path, followLinks: false) == FileSystemEntityType.file) {
+    final st = FileStat.statSync(path);
+    if (st.type == FileSystemEntityType.file) mode = st.mode & 0x1ff;
+  }
   for (var attempt = 0; ; attempt++) {
     final tmp = p.join(dir, '.${p.basename(path)}.maprisma-settings.$pid.${_tmpToken()}.tmp');
     if (!Posix.instance.writeNew(tmp, bytes, mode: mode)) {

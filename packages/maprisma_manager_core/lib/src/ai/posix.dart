@@ -114,20 +114,22 @@ final class Posix {
   }
 
   /// Create [path] new (O_EXCL, never through a symlink, the umask's mode
-  /// from 0666, or exactly [mode] when given) and write [bytes] to it, synced.
+  /// from 0666, or exactly [mode]'s permission bits when given) and write
+  /// [bytes] to it, synced. With [mode] the file is created 0600 and only then
+  /// widened, so it is never readable by others before its mode is set.
   /// False when it exists or a write fails (nothing is left behind then).
   bool writeNew(String path, List<int> bytes, {int? mode}) {
     final fd =
         _withPath(
           path,
-          (name) => _open(name, 0x1 | 0x40 | 0x80 | _noFollow | _cloexec, 0x1b6),
+          (name) => _open(name, 0x1 | 0x40 | 0x80 | _noFollow | _cloexec, mode == null ? 0x1b6 : 0x180),
         ) ??
         -1;
     if (fd < 0) return false;
     final buffer = calloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
     var ok = true;
     try {
-      if (mode != null) ok = _fchmod(fd, mode & 0xfff) == 0;
+      if (mode != null) ok = _fchmod(fd, mode & 0x1ff) == 0;
       buffer.asTypedList(bytes.length).setAll(0, bytes);
       var done = 0;
       while (ok && done < bytes.length) {
