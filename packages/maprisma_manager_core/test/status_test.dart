@@ -245,6 +245,22 @@ void main() {
       expect(a['updates']['sourceDiffers'], isNull);
       expect(a['updates']['sourceReasons'].single, contains('no repo to compare'));
     });
+
+    test('no receipt, but folder version is newer than installed bundle: sourceDiffers is true', () async {
+      w.install('radio');
+      w.writeFile(p.join(w.paths.lib, 'maprisma-radio/data/flutter_assets/version.json'), jsonEncode({'version': '0.2.0'}));
+      w.repo('maprisma-radio');
+      w.writeFile(p.join(w.projects, 'maprisma-radio/flutter_app/pubspec.yaml'), 'name: maprisma_radio\nversion: 0.9.1+16\n');
+      var a = appOf(await list(), 'radio');
+      expect(a['updates']['buildUnknown'], isTrue);
+      expect(a['updates']['sourceDiffers'], isTrue);
+      expect(a['updates']['sourceReasons'].single, contains('0.2.0'));
+      expect(a['updates']['sourceReasons'].single, contains('0.9.1'));
+
+      w.writeFile(p.join(w.paths.lib, 'maprisma-radio/data/flutter_assets/version.json'), jsonEncode({'version': '0.9.1'}));
+      a = appOf(await list(), 'radio');
+      expect(a['updates']['sourceDiffers'], isNull);
+    });
   });
 
   test('prerequisites are looked up in PATH (and flutter from MAPRISMA_FLUTTER)', () async {

@@ -61,4 +61,25 @@ void main() {
     expect(plan.steps[2].options, {'tag': 'v0.5.0'});
     expect([for (final (a, why) in plan.skipped) '${a['id']}: $why'], ['narrator: uncommitted changes in maprisma-narrator', 'hue: needs Repair first']);
   });
+
+  test('non-installable newer release with unknown build still offers Update and joins Update all', () {
+    final radio = {
+      ...app('radio'),
+      'supportedHere': true,
+      'repair': false,
+      'repos': [{'repo': 'maprisma-radio', 'dirty': false}],
+      'updates': {
+        'buildUnknown': true,
+        'sourceDiffers': null,
+        'upstreamNew': 0,
+        'githubNew': 0,
+        'releaseNew': {'tag': 'v0.9.1', 'version': '0.9.1', 'installed': '0.2.0', 'installable': false},
+      },
+    };
+    expect(updateReasons(radio), isNotEmpty);
+    expect(canUpdate(radio), isTrue);
+    expect(newerRelease(radio), isNull);
+    final plan = updateAllPlan([radio]);
+    expect([for (final s in plan.steps) '${s.app['id']}:${s.kind}'], ['radio:update']);
+  });
 }

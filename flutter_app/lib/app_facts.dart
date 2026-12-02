@@ -63,12 +63,14 @@ List<String> updateReasons(App a) {
   return out;
 }
 
-/// Whether "Update" (pull and build) makes sense: new commits somewhere, or the folder differs.
+/// Whether "Update" (pull and build) makes sense: new commits somewhere, the folder differs,
+/// or a newer GitHub release exists that isn't installed from a prebuilt release archive.
 bool canUpdate(App a) {
   if (!installed(a)) return false;
   final u = a['updates'] as Map? ?? {};
   final n = newCommits(a);
-  return n.github > 0 || n.upstream > 0 || n.folder > 0 || u['sourceDiffers'] == true;
+  final rel = u['releaseNew'] as Map?;
+  return n.github > 0 || n.upstream > 0 || n.folder > 0 || u['sourceDiffers'] == true || (rel != null && rel['installable'] != true);
 }
 
 /// The newer release to install (`{tag, version, installed, installable}`), or null.

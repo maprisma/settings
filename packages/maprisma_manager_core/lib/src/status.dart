@@ -337,6 +337,14 @@ final class StatusReader {
     }
     final pkgVersion = components.map((c) => c.packageVersion).whereType<String>().firstOrNull;
     final installedVersion = pkgVersion ?? bundleVersion(app);
+    final fVersion = folderVersion(app);
+    if (receipt == null && installedAtAll && installedVersion != null && fVersion != null) {
+      final cmp = compareVersions(fVersion, installedVersion);
+      if (cmp != null && cmp > 0) {
+        sourceDiffers = true;
+        differReasons.add(trf('{0}: built {1}, folder at {2}', [app.mainInput.repo, installedVersion, fVersion]));
+      }
+    }
     final mainFacts = sources.first['github'] as Map<String, dynamic>?;
     final latest = mainFacts?['release'] as Map<String, dynamic>?;
     Map<String, dynamic>? releaseNew;
@@ -395,7 +403,7 @@ final class StatusReader {
       },
       'versions': {
         'installed': installedVersion,
-        'folder': folderVersion(app),
+        'folder': fVersion,
         'release': latest?['tag'] is String ? tagVersion(latest!['tag'] as String) : null,
       },
       'sources': {
