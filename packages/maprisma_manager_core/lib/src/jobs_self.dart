@@ -171,6 +171,7 @@ extension _SelfUpdate on JobEngine {
       '--wait-timeout', '${selfQuitTimeout.inSeconds}',
     ];
     final env = scriptEnv(c)..remove('MAPRISMA_MANAGER_JOB');
+    final recordedInputs = await _refreshPostBuildInputs(prep.inputs);
     r.job['selfUpdate'] = {
       'stage': stage,
       'state': 'waiting',
@@ -179,7 +180,7 @@ extension _SelfUpdate on JobEngine {
       'restart': restart,
       'waitFor': waitFor,
       'version': newVersion,
-      'inputs': prep.inputs,
+      'inputs': recordedInputs,
       if (prep.notes.isNotEmpty) 'sources': prep.notes,
     };
     _persist(r.job);

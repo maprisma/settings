@@ -838,6 +838,33 @@ final class JobEngine {
     return (status: status, repos: repos, notes: notes, inputs: inputs, upToDate: false);
   }
 
+  /// Re-reads dirty/fingerprint after a folder build: build tools (flutter pub get, cargo) may
+  /// update a tracked lockfile during the build on the same commit, which should match the build
+  /// just installed instead of immediately reporting "uncommitted changes in the folder".
+  Future<List<Map<String, dynamic>>> _refreshPostBuildInputs(List<Map<String, dynamic>> inputs) async {
+    final out = <Map<String, dynamic>>[];
+    for (final input in inputs) {
+      final repo = input['repo'] as String;
+      final commit = input['commit'] as String?;
+      final folder = ctx.repoFolder(repo);
+      final g = await ctx.git.inspect(repo, folder);
+      if (commit != null && g.isRepo && g.head == commit && g.dirty != null) {
+        final dirty = g.dirty!;
+        if (dirty != input['dirty'] || dirty) {
+          out.add({
+            'repo': repo,
+            'commit': commit,
+            'dirty': dirty,
+            'fingerprint': ?await ctx.git.fingerprint(folder, (f) => sha256File(f)),
+          });
+          continue;
+        }
+      }
+      out.add(input);
+    }
+    return out;
+  }
+
   Future<Map<String, dynamic>> _install(_Run r) async {
     final app = r.app;
     final release = r.kind == JobKind.release;
@@ -989,6 +1016,7 @@ final class JobEngine {
     final carriedInputs = release && receipt != null && carried.isNotEmpty
         ? [for (final i in receipt.inputs) if (!repos.contains(i.repo)) i.toJson()]
         : const <Map<String, dynamic>>[];
+    final recordedInputs = rel == null ? await _refreshPostBuildInputs(inputs) : inputs;
     final receiptJson = <String, dynamic>{
       'schema': 1,
       'id': app.id,
@@ -1002,7 +1030,7 @@ final class JobEngine {
       'source': rel == null
           ? {'kind': 'folder'}
           : {'kind': 'release', 'tag': rel.release['tag'], 'asset': rel.asset, 'sha256': rel.sha256, 'url': ?rel.release['url']},
-      'inputs': [...inputs, ...carriedInputs],
+      'inputs': [...recordedInputs, ...carriedInputs],
       'paths': [
         for (final (_, path) in cat)
           if (pathState(path, normalized: norm.contains(path) ? normalizedHidden : null) case final st when st['exists'] == true)

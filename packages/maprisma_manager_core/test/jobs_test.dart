@@ -64,6 +64,7 @@ echo "FLUTTER=${FLUTTER:-}"
 echo "MM_FAKE=${MM_FAKE:-}"
 echo "JOB=${MAPRISMA_MANAGER_JOB:-}"
 if [ -e "$ctl/fail-build" ]; then echo "build failed" >&2; exit 3; fi
+if [ -e "$ctl/touch-lock" ]; then echo "lock-updated" >> README; fi
 if [ -e "$ctl/stubborn" ]; then ( trap '' TERM; while :; do sleep 0.05; done ) & fi
 if [ -e "$ctl/long-line" ]; then head -c 300000 /dev/zero | tr '\0' 'x'; echo; fi
 while [ -e "$ctl/hold-build" ]; do sleep 0.05; done
@@ -603,6 +604,19 @@ exit 0''');
     final out2 = _Capture();
     expect(await runCli(['log', job['id'] as String], service: c, out: out2), 0);
     expect(out2.text, contains('installed'));
+  });
+
+  test('build mutating a tracked lockfile stays up to date right after install', () async {
+    final c = core();
+    File(p.join(ctl, 'touch-lock')).writeAsStringSync('');
+    final job = await run(c, 'install');
+    expect(job['state'], 'succeeded', reason: log(job));
+    var a = appOf(await c.call('apps.list'), 'fake');
+    expect(a['updates']['sourceDiffers'], isFalse);
+    // A subsequent edit after the build still triggers sourceDiffers.
+    File(p.join(w.projects, 'fake-app/README')).writeAsStringSync('edited after build\n');
+    a = appOf(await c.call('apps.list'), 'fake');
+    expect(a['updates']['sourceDiffers'], isTrue);
   });
 }
 
