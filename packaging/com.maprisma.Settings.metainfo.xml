@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.15.1" date="2026-12-02">
+      <description>
+        <ul>
+          <li>Maprisma Apps: installed apps without a build receipt whose local folder or GitHub release is newer now offer Update in their menu and join Update all (no more update mark without an Update entry)</li>
+          <li>Maprisma Apps: receipts now refresh the folder's post-build fingerprint so build tools updating a tracked lockfile (e.g. pubspec.lock) during an install or update don't immediately re-trigger "uncommitted changes in the folder"</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.15.0" date="2026-12-02">
       <description>
         <ul>
