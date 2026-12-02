@@ -199,14 +199,15 @@ void main() {
     test('a dangling hypr-user.lua link is refused instead of hooking hyprland.lua', () async {
       _fakeHyprctl(w);
       final hypr = Directory(p.join(w.home, '.config/hypr'))..createSync(recursive: true);
-      final main = File(p.join(hypr.path, 'hyprland.lua'))..writeAsStringSync('-- main\n');
+      // hyprland.lua loads hypr-user.lua (Maprisma's setup), so that link is the hook file.
+      final main = File(p.join(hypr.path, 'hyprland.lua'))..writeAsStringSync('-- main\npcall(require, "hypr-user")\n');
       Link(p.join(hypr.path, 'hypr-user.lua')).createSync(p.join(w.home, 'missing.lua'));
       final core = w.core(desktop: 'Hyprland');
       await expectLater(
         core.call('shortcuts.add', {'mods': ['SUPER', 'SHIFT'], 'key': 'X', 'description': 'x', 'action_kind': 'command', 'action_value': 'echo hi'}),
         throwsA(isA<RouteError>()),
       );
-      expect(main.readAsStringSync(), '-- main\n');
+      expect(main.readAsStringSync(), '-- main\npcall(require, "hypr-user")\n');
       expect(File(p.join(hypr.path, shortcutsLuaName)).existsSync(), isFalse);
     });
 

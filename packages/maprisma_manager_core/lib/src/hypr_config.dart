@@ -28,13 +28,11 @@ final class HyprConfig {
   String get userFile => p.join(hyprDir, 'hypr-user.lua');
   String get mainFile => p.join(hyprDir, 'hyprland.lua');
 
-  /// The file that loads hypr-manager.lua: hypr-user.lua when it is there (Maprisma's Hyprland
-  /// setup) or there is no hyprland.lua either (then it is made), else hyprland.lua (Omarchy,
-  /// whose hyprland.lua loads no hypr-user.lua). As the Shortcuts page picks its file.
-  String get hookFile {
-    bool there(String f) => FileSystemEntity.typeSync(f, followLinks: false) != FileSystemEntityType.notFound;
-    return there(userFile) || !there(mainFile) ? userFile : mainFile;
-  }
+  /// The file that loads hypr-manager.lua ([hyprHookFile]): hypr-user.lua when hyprland.lua loads
+  /// it (Maprisma's Hyprland setup) or there is no hyprland.lua either (then it is made), else
+  /// hyprland.lua (Omarchy, whose hyprland.lua loads no hypr-user.lua: one left there by an older
+  /// version is never read, so the hook goes into hyprland.lua).
+  String get hookFile => hyprHookFile(hyprDir) ?? userFile;
   String get stateFile => p.join(ctx.paths.config, appFolder, 'hyprland.json');
 
   static const requireLine = 'pcall(require, "hypr-manager") -- Maprisma Settings: Displays, Input devices, Animations (keep last)';
@@ -58,7 +56,7 @@ final class HyprConfig {
   Map<String, dynamic> read() {
     Map<String, dynamic> part(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
     final empty = <String, dynamic>{'monitors': <String, dynamic>{}, 'input': <String, dynamic>{}, 'animations': <String, dynamic>{}};
-    final text = FileSystemEntity.isLinkSync(stateFile) ? null : readTextCapped(File(stateFile), maxBytes: maxFileBytes);
+    final text = readTextCapped(File(stateFile), maxBytes: maxFileBytes, followLinks: false);
     if (text == null) return empty;
     try {
       final v = jsonDecode(text);
@@ -116,7 +114,7 @@ final class HyprConfig {
   /// file from its own process). Not re-entrant: one call around the whole change.
   Future<T> locked<T>(Future<T> Function() body) => withStateLock(ctx.paths, body);
 
-  /// Saves [state], writes the Lua, makes sure hypr-user.lua loads it, and reloads Hyprland.
+  /// Saves [state], writes the Lua, makes sure [hookFile] loads it, and reloads Hyprland.
   /// The caller holds [locked]. Our files are replaced in place, never written through a symlink
   /// or into a FIFO/folder: all three are checked, and hypr-user.lua is read, before anything is
   /// written (so a failing hook leaves the other two files as they were).
@@ -143,14 +141,16 @@ final class HyprConfig {
   String? _hookText(String file) {
     final f = File(file);
     String text;
-    if (!f.existsSync()) {
+    if (FileSystemEntity.typeSync(file, followLinks: false) == FileSystemEntityType.notFound) {
       text = '-- Personal Hyprland settings, loaded last (from hyprland.lua)\n';
     } else {
-      final t = readTextCapped(f, maxBytes: maxFileBytes);
+      // Opened without following a link and checked on the opened file (a swap after the checks in
+      // [write] is refused, not read through).
+      final t = readTextCapped(f, maxBytes: maxFileBytes, followLinks: false);
       if (t == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [file]));
       text = t;
     }
-    if (text.contains('require, "hypr-manager")') || text.contains('hypr-manager.lua")')) return null;
+    if (loadsHyprManager(text)) return null;
     final line = file == userFile ? requireLine : dofileLine;
     return '${text.endsWith('\n') ? text : '$text\n'}\n$line\n';
   }
@@ -257,4 +257,34 @@ final class HyprConfig {
       throw RouteError('failed', tr('hyprctl gave no readable answer'));
     }
   }
+}
+
+/// Whether [text] (hypr-user.lua or hyprland.lua) has a live line loading hypr-manager: our
+/// require line (hypr-user.lua) or a dofile of hypr-manager.lua (hyprland.lua). A commented-out line
+/// does not count, so the hook is added again then; a present one is never added twice.
+bool loadsHyprManager(String text) {
+  for (final raw in text.split('\n')) {
+    final line = raw.trimLeft();
+    if (line.startsWith('--')) continue;
+    if (line.contains('require, "hypr-manager")') || line.contains('hypr-manager.lua")')) return true;
+  }
+  return false;
+}
+
+/// The file in [hyprDir] that takes the lines loading the Manager's own Lua (hypr-manager.lua, the
+/// Shortcuts page's file): hypr-user.lua when it is there and hyprland.lua loads it (or there is no
+/// hyprland.lua), hyprland.lua when there is one that loads no hypr-user.lua (Omarchy: a
+/// hypr-user.lua made there by an older version is never read), null when neither file exists.
+/// A link counts as there (and is refused by the writers). A hyprland.lua that can't be read
+/// (too large, a FIFO) keeps the old choice, hypr-user.lua.
+String? hyprHookFile(String hyprDir) {
+  final user = p.join(hyprDir, 'hypr-user.lua'), main = p.join(hyprDir, 'hyprland.lua');
+  bool there(String f) => FileSystemEntity.typeSync(f, followLinks: false) != FileSystemEntityType.notFound;
+  final hasUser = there(user), hasMain = there(main);
+  if (!hasMain) return hasUser ? user : null;
+  if (!hasUser) return main;
+  final text = readTextCapped(File(main), maxBytes: HyprConfig.maxFileBytes);
+  if (text == null) return user;
+  final loadsUser = text.split('\n').any((l) => !l.trimLeft().startsWith('--') && l.contains('hypr-user'));
+  return loadsUser ? user : main;
 }

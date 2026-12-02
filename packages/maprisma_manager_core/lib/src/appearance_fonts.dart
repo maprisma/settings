@@ -410,17 +410,10 @@ final class AppearanceFontsService {
     final next = change(text);
     if (next == text) return;
     final mode = File(real).statSync().mode & 0x1ff;
-    final tmp = p.join(p.dirname(real), '.${p.basename(real)}.maprisma-settings.$pid.tmp');
     try {
-      File(tmp).writeAsStringSync(next, flush: true);
-      if (mode != 0x1a4) await _run(['chmod', mode.toRadixString(8), tmp]);
-      File(tmp).renameSync(real);
+      // A new temporary file of an unguessable name, created exclusively with the old mode.
+      atomicWrite(real, next, mode: mode);
     } on FileSystemException catch (e) {
-      try {
-        if (File(tmp).existsSync()) File(tmp).deleteSync();
-      } on FileSystemException {
-        // nothing more to do
-      }
       throw RouteError('failed', e.message);
     }
   }

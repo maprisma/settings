@@ -20,7 +20,17 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.14.2" date="2026-12-01">
+    <release version="0.15.0" date="2026-12-02">
+      <description>
+        <ul>
+          <li>Appearance: fonts (interface, document, monospace, with a live preview; Omarchy's Nerd Fonts), text size (interface scaling, terminal font sizes, Omarchy's text size), text rendering (antialiasing, hinting, subpixel order), cursor theme and size and, on Omarchy, the CJK glyph forms and the shell's text colour, on Hyprland, GNOME, KDE Plasma and COSMIC as far as each desktop has them</li>
+          <li>Displays, Input devices, Animations and Shortcuts on Omarchy: hypr-manager.lua is loaded from the end of hyprland.lua (Omarchy never loads hypr-user.lua, so these changes now really apply, also when an older version left a hypr-user.lua there); the line is added once, under the shared lock, and never through a symlink</li>
+          <li>Files are replaced through a new temporary file with an unguessable name, created exclusively and never through a symlink; the lock file and capped reads are opened first and checked on the opened file (a FIFO never blocks, a swapped-in symlink is refused)</li>
+          <li>Apps page: an entry that is not valid UTF-8 opens and starts at login (copied byte for byte) instead of reading as missing; folder listings stop at 20000 entries instead of reading a whole huge folder first</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.14.2" date="2026-12-02">
       <description>
         <ul>
           <li>Shortcuts: every part of an Omarchy ipc action must start with a letter or digit (never an option for omarchy-shell); KDE launches pass "--" to kioclient before the target</li>

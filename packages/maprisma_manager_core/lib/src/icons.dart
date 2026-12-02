@@ -244,19 +244,8 @@ final class _IconState {
   void save() => atomicWrite(p.join(dir, 'icon.json'), const JsonEncoder.withIndent('  ').convert(data));
 }
 
-/// Writes [bytes] next to [path] and renames it over it (mode 644).
-void atomicWriteBytes(String path, List<int> bytes) {
-  Directory(p.dirname(path)).createSync(recursive: true);
-  final tmp = File(p.join(p.dirname(path), '.${p.basename(path)}.maprisma-settings.$pid.tmp'));
-  tmp.writeAsBytesSync(bytes, flush: true);
-  try {
-    Process.runSync('/usr/bin/chmod', ['644', tmp.path], includeParentEnvironment: false);
-    tmp.renameSync(path);
-  } on Object {
-    if (tmp.existsSync()) tmp.deleteSync();
-    rethrow;
-  }
-}
+/// Writes [bytes] next to [path] and renames it over it (mode 644; see [atomicWriteBytesTo]).
+void atomicWriteBytes(String path, List<int> bytes) => atomicWriteBytesTo(path, bytes, mode: 0x1a4);
 
 String _sha(List<int> bytes) => sha256Bytes(bytes);
 

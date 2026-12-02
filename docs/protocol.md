@@ -827,9 +827,13 @@ keys are the ones Maprisma Theme writes (so the two apps never fight).
   `[tooltip]`, `[notifications]`, `[launcher]`, `[menu]` of the shell's machine-level override,
   which Omarchy layers over every theme and the shell watches live; written in place (like
   `omarchy display text size`), other keys kept; Reset takes out only the marked lines.
-- **Hyprland hook:** hypr-manager.lua is loaded from hypr-user.lua when there is one (or neither
-  file exists), else from the end of hyprland.lua (Omarchy loads no hypr-user.lua):
-  `pcall(dofile, "<~/.config/hypr/hypr-manager.lua>") -- Maprisma Settings: …`.
+- **Hyprland hook:** hypr-manager.lua is loaded from hypr-user.lua when hyprland.lua loads that
+  file (or there is no hyprland.lua), else from the end of hyprland.lua (Omarchy loads no
+  hypr-user.lua; one an older version made there is left alone):
+  `pcall(dofile, "<~/.config/hypr/hypr-manager.lua>") -- Maprisma Settings: …`. The Shortcuts page
+  picks its file the same way (`hyprHookFile`). The line is added once (a commented-out one does
+  not count), under the shared state lock, and a symlinked hook file is refused before anything is
+  written.
 
 Routes:
 

@@ -11,11 +11,11 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'applications.dart';
-import 'bar_cosmic.dart' show atomicWrite;
+import 'bar_cosmic.dart' show atomicWriteBytesTo;
 import 'catalog.dart';
 import 'context.dart';
 import 'core.dart' show fetchInterval;
-import 'dir_list.dart' show readTextCapped;
+import 'dir_list.dart' show listDirCapped, maxListedEntries, readBytesCapped, readTextCapped;
 import 'icons.dart' show currentIconTheme;
 import 'jobs.dart' show JobLog, pacmanLockFile;
 import 'run.dart' show isExecutableFile;
@@ -740,16 +740,17 @@ final class SystemAppsService {
   }
 
   /// Active autostart desktop file names in `~/.config/autostart`.
-  Set<String> _enabledAutostarts() {
+  Future<Set<String>> _enabledAutostarts() async {
     final dir = Directory(ctx.paths.autostart);
     if (!dir.existsSync()) return const {};
     final out = <String>{};
     try {
-      for (final f in dir.listSync().whereType<File>()) {
+      for (final f in await listDirCapped(dir, maxListedEntries)) {
         final name = p.basename(f.path);
         if (!name.endsWith('.desktop')) continue;
         try {
-          final text = readTextCapped(f);
+          // Not valid UTF-8 is read as the list reads it (the entry is shown, so it counts here too).
+          final text = readTextCapped(File(f.path), maxBytes: _maxDesktopBytes, allowMalformed: true);
           if (text == null) continue;
           final e = ApplicationsService.entry(text);
           if (e['Hidden'] != 'true' && e['X-GNOME-Autostart-enabled'] != 'false') {
@@ -910,14 +911,9 @@ final class SystemAppsService {
     for (final dir in _appDirs()) {
       final d = Directory(dir);
       if (!d.existsSync()) continue;
-      List<FileSystemEntity> files;
-      try {
-        files = d.listSync(followLinks: false);
-      } on FileSystemException {
-        continue;
-      }
-      // A folder with an absurd number of entries is read only so far.
-      for (final entity in files.take(20000)) {
+      // A folder with an absurd number of entries is read only so far (streamed and stopped there).
+      final files = await listDirCapped(d, maxListedEntries);
+      for (final entity in files) {
         final path = entity.path;
         final file = p.basename(path);
         if (!file.endsWith('.desktop') || file == '.desktop') continue;
@@ -989,12 +985,7 @@ final class SystemAppsService {
     for (final sub in ['Applications', 'AppImages']) {
       final dir = Directory(p.join(ctx.paths.home, sub));
       if (!dir.existsSync()) continue;
-      List<FileSystemEntity> files;
-      try {
-        files = dir.listSync(followLinks: false);
-      } on FileSystemException {
-        continue;
-      }
+      final files = await listDirCapped(dir, maxListedEntries);
       for (final f in files) {
         final path = f.path;
         final base = p.basename(path);
@@ -1045,7 +1036,7 @@ final class SystemAppsService {
     ).wait;
     final pacmanDb = _readPacmanDb();
     final procNames = _runningProcessNames();
-    final autostarts = _enabledAutostarts();
+    final autostarts = await _enabledAutostarts();
     final rolesByDesktop = _defaultRolesByDesktop();
     final userAppsDir = ctx.paths.apps;
 
@@ -1318,7 +1309,8 @@ final class SystemAppsService {
       if (prog.isEmpty || !isExecutableFile(prog)) throw RouteError('not_installed', trf('{0} is missing', [prog]));
       argv = [prog];
     } else {
-      final text = readTextCapped(File(desktopPath));
+      // Read as the list reads it: an entry the list shows (not valid UTF-8 too) opens, not "missing".
+      final text = readTextCapped(File(desktopPath), maxBytes: _maxDesktopBytes, allowMalformed: true);
       if (text == null) throw RouteError('not_installed', trf('{0} is missing', [desktopPath]));
       final groups = _parseDesktopGroups(text);
       final entry = groups['Desktop Entry'];
@@ -1393,9 +1385,10 @@ final class SystemAppsService {
       if (File(target).existsSync()) {
         ApplicationsService(ctx).setAutostart({'file': id, 'on': true});
       } else {
-        final text = readTextCapped(File(desktopPath));
-        if (text == null) throw RouteError('not_installed', trf('{0} is missing', [desktopPath]));
-        atomicWrite(target, text);
+        // The bytes as they are (an entry the list shows, not valid UTF-8 too, is copied unchanged).
+        final bytes = readBytesCapped(File(desktopPath), maxBytes: _maxDesktopBytes);
+        if (bytes == null) throw RouteError('not_installed', trf('{0} is missing', [desktopPath]));
+        atomicWriteBytesTo(target, bytes);
       }
     } else {
       if (File(target).existsSync()) {

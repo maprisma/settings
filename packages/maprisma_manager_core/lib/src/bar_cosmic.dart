@@ -1,9 +1,12 @@
 import 'translations.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
+import 'ai/posix.dart' show Posix;
 import 'context.dart';
 import 'paths.dart';
 import 'procs.dart';
@@ -240,24 +243,42 @@ String? _readOrNull(String path) {
   }
 }
 
-/// Writes [text] to a temporary file next to [path] and renames it over [path].
-void atomicWrite(String path, String text) {
-  Directory(p.dirname(path)).createSync(recursive: true);
-  final tmp = File(p.join(p.dirname(path), '.${p.basename(path)}.maprisma-settings.$pid.tmp'));
-  final raf = tmp.openSync(mode: FileMode.writeOnly);
-  try {
-    raf.writeStringSync(text);
-    raf.flushSync();
-  } finally {
-    raf.closeSync();
-  }
-  try {
-    tmp.renameSync(path);
-  } on FileSystemException {
-    if (tmp.existsSync()) tmp.deleteSync();
-    rethrow;
+/// Writes [text] to a new temporary file next to [path] and renames it over [path] (see
+/// [atomicWriteBytesTo]).
+void atomicWrite(String path, String text, {int? mode}) => atomicWriteBytesTo(path, utf8.encode(text), mode: mode);
+
+/// Writes [bytes] to a new temporary file next to [path] and renames it over [path]. The temporary
+/// file has an unguessable name and is created exclusively, never through a symlink (O_EXCL |
+/// O_NOFOLLOW), so nothing planted next to [path] is written through; the rename replaces [path]
+/// itself (a symlink there is replaced, not followed). [mode]: its permission bits, else the
+/// umask's.
+void atomicWriteBytesTo(String path, List<int> bytes, {int? mode}) {
+  final dir = p.dirname(path);
+  Directory(dir).createSync(recursive: true);
+  for (var attempt = 0; ; attempt++) {
+    final tmp = p.join(dir, '.${p.basename(path)}.maprisma-settings.$pid.${_tmpToken()}.tmp');
+    if (!Posix.instance.writeNew(tmp, bytes, mode: mode)) {
+      if (attempt < 4) continue;
+      throw FileSystemException('Could not write a temporary file', tmp);
+    }
+    try {
+      File(tmp).renameSync(path);
+    } on FileSystemException {
+      try {
+        File(tmp).deleteSync();
+      } on FileSystemException {
+        // gone
+      }
+      rethrow;
+    }
+    return;
   }
 }
+
+final _tmpRandom = Random.secure();
+
+/// 16 random hex digits for a temporary file's name.
+String _tmpToken() => [for (var i = 0; i < 8; i++) _tmpRandom.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
 
 /// How many backups of each kind are kept.
 const keepBackups = 20;
@@ -311,9 +332,11 @@ Future<T> _locked<T>(Paths paths, Future<T> Function() body) async {
   final type = FileSystemEntity.typeSync(path, followLinks: false);
   if (type == FileSystemEntityType.link) throw RouteError('refused', trf('Refusing symlink: {0}', [path]));
   if (type != FileSystemEntityType.notFound && type != FileSystemEntityType.file) throw RouteError('refused', '$path: ${tr('not a file')}');
-  final f = File(path);
-  f.createSync(recursive: true);
-  final raf = f.openSync(mode: FileMode.append);
+  Directory(p.dirname(path)).createSync(recursive: true);
+  // The checks above give the message; this one decides: opened first (no-follow, non-blocking),
+  // then its type and owner are checked on the opened file, so a swap after the check is caught.
+  final raf = Posix.instance.openOwnRegular(path);
+  if (raf == null) throw RouteError('refused', '$path: ${tr('not a file')}');
   try {
     final deadline = DateTime.now().add(const Duration(seconds: 10));
     while (true) {

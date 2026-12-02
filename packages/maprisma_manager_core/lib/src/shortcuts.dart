@@ -19,6 +19,7 @@ import 'bar_cosmic.dart' show atomicWrite, withStateLock;
 import 'catalog.dart';
 import 'context.dart';
 import 'dir_list.dart';
+import 'hypr_config.dart' show hyprHookFile;
 import 'paths.dart' show appFolder;
 import 'run.dart' show isExecutableFile;
 import 'shortcuts_native.dart';
@@ -2528,13 +2529,11 @@ final class ShortcutsService {
   }
 
   File? _hookTarget() {
-    // Prefer hypr-user.lua (Maprisma Hyprland setup) if present, else hyprland.lua (Omarchy).
-    final hyprUser = File(p.join(hyprDir, 'hypr-user.lua'));
-    final hyprMain = File(p.join(hyprDir, 'hyprland.lua'));
-    // (followLinks: false: a dangling hypr-user.lua link is still that file — and refused —, not a
-    // reason to fall back to hyprland.lua)
-    bool there(File f) => FileSystemEntity.typeSync(f.path, followLinks: false) != FileSystemEntityType.notFound;
-    return there(hyprUser) ? hyprUser : (there(hyprMain) ? hyprMain : null);
+    // hypr-user.lua (Maprisma Hyprland setup) when hyprland.lua loads it, else hyprland.lua
+    // (Omarchy), as the Displays/Input/Appearance hook (hyprHookFile). A dangling hypr-user.lua link
+    // is still that file — and refused —, not a reason to fall back to hyprland.lua.
+    final f = hyprHookFile(hyprDir);
+    return f == null ? null : File(f);
   }
 
   void _refuseSymlink(String path) => refuseSymlink(path);
@@ -2546,7 +2545,7 @@ final class ShortcutsService {
     if (target == null) return null;
     _refuseSymlink(target.path);
     // A regular file of sane size only: a FIFO here must not block every change under the lock.
-    final content = readTextCapped(target, maxBytes: 1024 * 1024);
+    final content = readTextCapped(target, maxBytes: 1024 * 1024, followLinks: false);
     if (content == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [target.path]));
     if (content.split('\n').any(hasShortcutsHookMarker)) return null;
     final sep = content.isEmpty || content.endsWith('\n') ? '' : '\n';
