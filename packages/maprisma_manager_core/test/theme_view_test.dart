@@ -30,6 +30,7 @@ void main() {
       'favorite': true,
       'preview': p.join(w.home, 'themes/nord/preview.png'),
       'wallpapers': [p.join(w.home, 'themes/nord/backgrounds/b.png'), p.join(w.home, 'themes/nord/backgrounds/a.png')],
+      'pinned_wallpaper': p.join(w.home, 'themes/nord/backgrounds/b.png'),
       'mode': 'dark',
       'colors': {'background': '#2e3440', 'foreground': '#d8dee9', 'accent': '#88c0d0'},
     });
@@ -52,6 +53,34 @@ void main() {
     }
     await expectLater(core.call('theme.apply', {'slug': 3}), throwsA(isA<RouteError>()));
     expect(log(), ['apply latte', 'apply broken']);
+  });
+
+  test('theme.apply with wallpaper and theme.set_wallpaper pass the wallpaper path and reject bad paths', () async {
+    fakeThemeCore(w);
+    final core = w.core();
+    final wallA = p.join(w.home, 'themes/nord/backgrounds/a.png');
+    final r = await core.call('theme.apply', {'slug': 'nord', 'wallpaper': wallA});
+    expect(r['applied'], 'nord');
+    expect(r['wallpaper_set'], isTrue);
+    final setR = await core.call('theme.set_wallpaper', {'slug': 'nord', 'path': wallA});
+    expect(setR['set'], isTrue);
+    expect(log(), ['apply nord $wallA', 'bg set nord $wallA']);
+    for (final bad in ['relative.png', '', '/a\nb.png', '/a\x00b.png', 42]) {
+      await expectLater(
+        core.call('theme.apply', {'slug': 'nord', 'wallpaper': bad}),
+        throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')),
+        reason: '$bad',
+      );
+      await expectLater(
+        core.call('theme.set_wallpaper', {'slug': 'nord', 'path': bad}),
+        throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')),
+        reason: '$bad',
+      );
+    }
+    await expectLater(
+      core.call('theme.set_wallpaper', {'slug': 'nord'}),
+      throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')),
+    );
   });
 
   test('without Theme: not_installed; an older Theme core without list: too_old', () async {

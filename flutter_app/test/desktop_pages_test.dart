@@ -656,6 +656,61 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Theme: scrolling wallpapers in the big preview applies that exact wallpaper (both current and other themes)', (tester) async {
+    fakeThemeCore(w);
+    final wallA = p.join(w.home, 'themes/nord/backgrounds/a.png');
+    final wallB = p.join(w.home, 'themes/nord/backgrounds/b.png');
+    await open(tester, 'Hyprland');
+    await nav(tester, 'theme');
+    final flip = bigFlip()!;
+    final applyBtn = find.byKey(const ValueKey('theme-apply'));
+    final next = find.descendant(of: find.byKey(const ValueKey('theme-big')), matching: find.byKey(const ValueKey('flip-next-nord')));
+
+    // Current theme (Nord): auto-rotate lands on b.png (already pinned), so Apply stays disabled.
+    expect(next, findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await frames(tester);
+    expect(flip.currentWallpaperPath, wallB);
+    expect(tester.widget<FilledButton>(applyBtn).onPressed, isNull, reason: 'b.png is already pinned');
+
+    // Scrolling to another wallpaper enables Apply and calls bg set for that exact wallpaper.
+    await tester.tap(next);
+    await frames(tester);
+    expect(flip.currentWallpaperPath, wallA);
+    expect(tester.widget<FilledButton>(applyBtn).onPressed, isNotNull);
+    expect(find.descendant(of: applyBtn, matching: find.text('Apply')), findsOneWidget);
+    await tester.tap(applyBtn);
+    await settle(tester, 8);
+    expect(log('theme.log'), ['bg set nord $wallA']);
+    expect(tester.widget<FilledButton>(applyBtn).onPressed, isNull, reason: 'a.png is now pinned');
+    expect(find.descendant(of: applyBtn, matching: find.text('In use')), findsOneWidget);
+
+    // Switch to another theme (Autumn), then select Nord again (arrows visible immediately before auto-rotate),
+    // scroll from preview (-1) -> b.png (0) -> a.png (1), and Apply theme -> sends exact wallpaper!
+    await tester.tap(tile('autumn'));
+    await settle(tester, 2);
+    await tester.tap(applyBtn);
+    await settle(tester, 8);
+    expect(log('theme.log'), ['bg set nord $wallA', 'apply autumn']);
+
+    await tester.tap(tile('nord'));
+    await settle(tester, 2);
+    expect(bigFlip()!.isShowingWallpaper, isFalse, reason: 'still on preview before the 2 s auto-rotate delay');
+    final nextAgain = find.descendant(of: find.byKey(const ValueKey('theme-big')), matching: find.byKey(const ValueKey('flip-next-nord')));
+    expect(nextAgain, findsOneWidget, reason: 'arrows visible immediately on big preview');
+    await tester.tap(nextAgain);
+    await frames(tester);
+    expect(bigFlip()!.currentWallpaperPath, wallB);
+    await tester.tap(nextAgain);
+    await frames(tester);
+    expect(bigFlip()!.currentWallpaperPath, wallA);
+    expect(find.descendant(of: applyBtn, matching: find.text('Apply theme')), findsOneWidget);
+    await tester.tap(applyBtn);
+    await settle(tester, 8);
+    expect(log('theme.log'), ['bg set nord $wallA', 'apply autumn', 'apply nord $wallA']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Theme: Theme\'s switches off (no auto-turn, no card flip) and reduced motion keep the previews still', (tester) async {
     fakeThemeCore(w);
     w.writeFile(p.join(w.home, '.config/maprisma-theme/settings.json'), '{"preview_flip_3d":false,"preview_big_auto_rotate":false}');

@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.15.2" date="2026-12-02">
+      <description>
+        <ul>
+          <li>Theme: scrolling through wallpapers in the big preview now applies that exact wallpaper when applying a theme, and enables Apply to switch wallpapers directly on the current theme</li>
+          <li>Theme: big preview navigation arrows are now visible immediately without waiting for the auto-rotate delay</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.15.1" date="2026-12-02">
       <description>
         <ul>

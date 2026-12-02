@@ -43,7 +43,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.15.1';
+const coreVersion = '0.15.2';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -313,6 +313,7 @@ final class CoreService {
       // The Theme page: Maprisma Theme's themes, applied through its core (theme_view.dart).
       'theme.list': (_) => themeView.list(),
       'theme.apply': (params) => themeView.apply(params),
+      'theme.set_wallpaper': (params) => themeView.setWallpaper(params),
       // The Presets page: workspace presets, app presets and saved presets through Maprisma Theme's core.
       'presets.load': (_) => presetsView.load(),
       'presets.set': (params) => presetsView.set(params),

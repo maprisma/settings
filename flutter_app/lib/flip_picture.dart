@@ -34,6 +34,7 @@ class FlipPicture extends StatefulWidget {
     this.badges,
     this.instant = false,
     this.onShownChanged,
+    this.alwaysShowNavigation = false,
   });
 
   final String slug;
@@ -48,6 +49,9 @@ class FlipPicture extends StatefulWidget {
   final Widget fallback;
   final Widget? badges;
   final bool instant;
+
+  /// Large previews expose navigation immediately, without waiting for a flip.
+  final bool alwaysShowNavigation;
 
   /// Called after a frame in which the shown face changed.
   final VoidCallback? onShownChanged;
@@ -369,11 +373,30 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
   }
 
   void rotateStep(int stepDir) {
-    if (_wallpapers.isEmpty || !_interactive) return;
+    if (_wallpapers.isEmpty) return;
+    if (widget.alwaysShowNavigation) {
+      _cancelTimers();
+      _interactive = true;
+      _navSteady = true;
+    }
+    if (!_interactive) return;
     if (!_navSteady && !isShowingWallpaper) return;
     _navSteady = true;
     final sign = stepDir >= 0 ? 1.0 : -1.0;
     final delta = stepDir >= 0 ? 1 : -1;
+    if (_fromFace == -1 && _target == peekProgress) {
+      final nxt = _nextFaceInCycle(-1, delta);
+      _prefetchAround(nxt);
+      if (delta > 0 && _toFace == nxt) {
+        _queued = null;
+        _direction = 1.0;
+        _animateTo(1.0);
+      } else {
+        _queued = (nxt, sign);
+        _animateTo(0.0);
+      }
+      return;
+    }
     if (_progress >= 1.0) {
       final cur = _toFace;
       final nxt = _nextFaceInCycle(cur, delta);
@@ -534,8 +557,9 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
       badgesOpacity = 0.0;
     }
     final faceOpacity = (1.0 - localDeg.abs() / 55.0).clamp(0.0, 1.0);
-    final showNav = _wallpapers.isNotEmpty && ((_interactive && _navSteady) || face >= 0);
-    final navOpacity = (_interactive && _navSteady) ? 1.0 : faceOpacity;
+    final steadyNav = widget.alwaysShowNavigation || (_interactive && _navSteady);
+    final showNav = _wallpapers.isNotEmpty && (steadyNav || face >= 0);
+    final navOpacity = steadyNav ? 1.0 : faceOpacity;
 
     return LayoutBuilder(
       builder: (context, constraints) {

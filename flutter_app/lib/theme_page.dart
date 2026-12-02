@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
@@ -72,6 +73,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
   final gridFocus = FocusNode(debugLabel: 'theme grid');
   final scroll = ScrollController();
   final bigFlip = GlobalKey<FlipPictureState>();
+  final _bigShown = ValueNotifier<int>(0);
   final _tileKeys = <String, GlobalKey>{};
   int columns = 1;
   Timer? _hoverTimer;
@@ -99,6 +101,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
     _ownSearchFocus.dispose();
     gridFocus.dispose();
     scroll.dispose();
+    _bigShown.dispose();
     super.dispose();
   }
 
@@ -121,11 +124,34 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
     }
   }
 
-  Future<void> apply(Map t) async {
-    if (applying != null || t['current'] == true) return;
+  String? _bigWallpaper(Map t) {
+    final flip = bigFlip.currentState;
+    return flip != null && flip.widget.slug == t['slug'] ? flip.currentWallpaperPath : null;
+  }
+
+  Future<void> apply(Map t, {String? wallpaper}) async {
+    if (applying != null) return;
+    final isCurrent = t['current'] == true;
+    final pinned = t['pinned_wallpaper'] as String?;
+    if (isCurrent) {
+      if (wallpaper == null || wallpaper == pinned) return;
+      setState(() => applying = t['slug'] as String);
+      try {
+        await widget.core('theme.set_wallpaper', {'slug': t['slug'], 'path': wallpaper});
+      } on ServiceError catch (e) {
+        tellOn(this, failure(e));
+      } finally {
+        if (mounted) setState(() => applying = null);
+      }
+      await load();
+      return;
+    }
     setState(() => applying = t['slug'] as String);
     try {
-      await widget.core('theme.apply', {'slug': t['slug']});
+      await widget.core('theme.apply', {
+        'slug': t['slug'],
+        'wallpaper': ?wallpaper,
+      });
       tellOn(this, trf('{0} is the theme now', [t['name']]));
     } on ServiceError catch (e) {
       tellOn(this, failure(e));
@@ -181,7 +207,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
     select(slug);
     if (last != null && last.$1 == slug && now.difference(last.$2) <= doubleClickTime) {
       _lastTap = null;
-      unawaited(apply(t));
+      unawaited(apply(t, wallpaper: _bigWallpaper(t)));
     }
   }
 
@@ -213,7 +239,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
       case LogicalKeyboardKey.end:
         to = list.length - 1;
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
-        if (cur != null && e is KeyDownEvent) unawaited(apply(cur));
+        if (cur != null && e is KeyDownEvent) unawaited(apply(cur, wallpaper: _bigWallpaper(cur)));
         return KeyEventResult.handled;
       default:
         return KeyEventResult.ignored;
@@ -423,11 +449,14 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
               key: const ValueKey('theme-big'),
               theme: big,
               flipKey: bigFlip,
+              shown: _bigShown,
+              onShownChanged: () => _bigShown.value++,
               maxPictureHeight: previewHeight,
               delaySeconds: autoRotate ? delay : 0,
               instant: reduced,
               busy: applying == big['slug'],
-              onApply: applying == null && big['current'] != true ? () => apply(big) : null,
+              canApply: applying == null,
+              onApply: (wp) => apply(big, wallpaper: wp),
             ),
             const SizedBox(height: 16),
           ],
@@ -504,6 +533,8 @@ Widget themePicture({
   required int cacheWidth,
   Key? flipKey,
   Widget? badges,
+  bool alwaysShowNavigation = false,
+  VoidCallback? onShownChanged,
 }) {
   final colors = (theme['colors'] as Map?) ?? const {};
   final preview = theme['preview'] as String?;
@@ -521,6 +552,8 @@ Widget themePicture({
       instant: instant,
       fallback: swatch,
       badges: badges,
+      alwaysShowNavigation: alwaysShowNavigation,
+      onShownChanged: onShownChanged,
     );
   }
   return ClipRRect(
@@ -540,18 +573,23 @@ class BigThemePreview extends StatelessWidget {
     super.key,
     required this.theme,
     required this.flipKey,
+    required this.shown,
+    required this.onShownChanged,
     required this.maxPictureHeight,
     required this.delaySeconds,
     required this.instant,
     required this.busy,
+    required this.canApply,
     required this.onApply,
   });
   final Map theme;
   final GlobalKey<FlipPictureState> flipKey;
+  final ValueListenable<int> shown;
+  final VoidCallback onShownChanged;
   final double maxPictureHeight;
   final double delaySeconds;
-  final bool instant, busy;
-  final VoidCallback? onApply;
+  final bool instant, busy, canApply;
+  final void Function(String? wallpaper) onApply;
 
   static const _swatchKeys = ['background', 'foreground', 'accent', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
 
@@ -567,7 +605,18 @@ class BigThemePreview extends StatelessWidget {
     final inner = c.radius == 0 ? 0.0 : (c.radius - 4).clamp(2.0, 12.0);
     final picture = Stack(fit: StackFit.expand, children: [
       // Another theme: FlipPicture starts again from its preview (it resets on a new slug).
-      themePicture(theme: t, radius: inner, flip: true, active: true, delaySeconds: delaySeconds, instant: instant, cacheWidth: 1280, flipKey: flipKey),
+      themePicture(
+        theme: t,
+        radius: inner,
+        flip: true,
+        active: true,
+        delaySeconds: delaySeconds,
+        instant: instant,
+        cacheWidth: 1280,
+        flipKey: flipKey,
+        alwaysShowNavigation: true,
+        onShownChanged: onShownChanged,
+      ),
       if (busy)
         ClipRRect(
           borderRadius: BorderRadius.circular(inner),
@@ -611,11 +660,27 @@ class BigThemePreview extends StatelessWidget {
           Text(trf('Wallpapers: {0} (‹ › on the picture)', [_wallpapers(t).length]), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ],
         const SizedBox(height: 16),
-        FilledButton.icon(
-          key: const ValueKey('theme-apply'),
-          onPressed: onApply,
-          icon: Icon(current ? Icons.check : Icons.play_arrow, size: 18),
-          label: Text(current ? tr('In use') : tr('Apply theme')),
+        ValueListenableBuilder<int>(
+          valueListenable: shown,
+          builder: (context, _, _) {
+            final flip = flipKey.currentState;
+            final wp = flip != null && flip.widget.slug == t['slug'] ? flip.currentWallpaperPath : null;
+            final pinned = t['pinned_wallpaper'] as String?;
+            final wallpaperChange = current && wp != null && wp != pinned;
+            final enabled = canApply && (!current || wallpaperChange);
+            final label = wallpaperChange
+                ? tr('Apply')
+                : current
+                ? tr('In use')
+                : tr('Apply theme');
+            final icon = current && !wallpaperChange ? Icons.check : Icons.play_arrow;
+            return FilledButton.icon(
+              key: const ValueKey('theme-apply'),
+              onPressed: enabled ? () => onApply(wp) : null,
+              icon: Icon(icon, size: 18),
+              label: Text(label),
+            );
+          },
         ),
       ],
     );

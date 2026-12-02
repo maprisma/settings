@@ -342,24 +342,44 @@ void fakeThemeCore(World w, {bool old = false}) {
       ..writeAsBytesSync(base64Decode(tinyPng));
   }
   final walls = p.join(w.home, 'themes/nord/backgrounds');
+  w.writeFile(p.join(w.home, 'theme-wallpaper'), '$walls/b.png');
   w.writeFile(p.join(w.home, '.local/bin/maprisma-theme-core'), old
       ? '#!/bin/sh\necho \'{"error":"bad_args"}\'\nexit 2\n'
       : '''#!/bin/sh
 IFS= read -r cur < "\$HOME/theme-current" || true
+IFS= read -r wp < "\$HOME/theme-wallpaper" || true
 t() { [ "\$1" = "\$cur" ] && echo true || echo false; }
 case "\$1" in
   list)
+    if [ "\$cur" = nord ]; then pin="\\"\$wp\\""; else pin=null; fi
     printf '{"current":"%s","themes":[' "\$cur"
-    printf '{"slug":"nord","name":"Nord","current":%s,"favorite":true,"hidden":false,"preview":"$preview","wallpapers":["$walls/b.png","$walls/gone.png","relative.png","$walls/a.png"],"colors":{"mode":"dark","background":"#2e3440","foreground":"#d8dee9","accent":"#88c0d0"}},' "\$(t nord)"
+    printf '{"slug":"nord","name":"Nord","current":%s,"favorite":true,"hidden":false,"preview":"$preview","wallpapers":["$walls/b.png","$walls/gone.png","relative.png","$walls/a.png"],"pinned_wallpaper":%s,"colors":{"mode":"dark","background":"#2e3440","foreground":"#d8dee9","accent":"#88c0d0"}},' "\$(t nord)" "\$pin"
     printf '{"slug":"latte","name":"Catppuccin Latte","current":%s,"favorite":false,"hidden":false,"preview":null,"wallpapers":["$walls/a.png"],"colors":{"mode":"light","background":"#eff1f5","foreground":"#4c4f69","accent":"#1e66f5","red":"#d20f39"}},' "\$(t latte)"
     printf '{"slug":"secret","name":"Secret","current":%s,"favorite":false,"hidden":true,"preview":null,"colors":{"mode":"dark","background":"#000000"}},' "\$(t secret)"
     printf '{"slug":"autumn","name":"Autumn","current":%s,"favorite":false,"hidden":false,"preview":"/nowhere/x.png","colors":{"mode":"dark","background":"#2a1d17","foreground":"#e8d5c0","accent":"#e07a3f","green":"bad"}}' "\$(t autumn)"
     echo ']}' ;;
   apply)
-    echo "apply \$2" >> "\$HOME/theme.log"
+    if [ -n "\$3" ]; then
+      echo "apply \$2 \$3" >> "\$HOME/theme.log"
+    else
+      echo "apply \$2" >> "\$HOME/theme.log"
+    fi
     if [ "\$2" = broken ]; then echo '{"error":"not_found","message":"no theme broken"}'; exit 1; fi
     echo "\$2" > "\$HOME/theme-current"
-    printf '{"applied":"%s","done":["colors","wallpaper"]}\n' "\$2" ;;
+    if [ -n "\$3" ]; then
+      echo "\$3" > "\$HOME/theme-wallpaper"
+      printf '{"applied":"%s","done":["colors","wallpaper"],"wallpaper_set":true}\n' "\$2"
+    else
+      printf '{"applied":"%s","done":["colors","wallpaper"]}\n' "\$2"
+    fi ;;
+  bg)
+    if [ "\$2" = set ] && [ -n "\$3" ] && [ -n "\$4" ]; then
+      echo "bg set \$3 \$4" >> "\$HOME/theme.log"
+      echo "\$4" > "\$HOME/theme-wallpaper"
+      printf '{"set":true,"remembered":true}\n'
+    else
+      echo '{"error":"bad_args"}'; exit 2
+    fi ;;
   *) echo '{"error":"bad_args"}'; exit 2 ;;
 esac
 ''', mode: '755');

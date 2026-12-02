@@ -57,6 +57,13 @@ final class ThemeViewService {
     final colors = t['colors'] is Map ? t['colors'] as Map : const {};
     final preview = t['preview'];
     final hasPreview = preview is String && preview.startsWith('/') && File(preview).existsSync();
+    final walls = [
+      if (hasPreview && t['wallpapers'] is List)
+        for (final w in (t['wallpapers'] as List).take(maxWallpapers))
+          if (w is String && w.startsWith('/') && !w.contains('\n') && File(w).existsSync()) w,
+    ];
+    final pinned = t['pinned_wallpaper'];
+    final pinnedWallpaper = t['current'] == true && pinned is String && walls.contains(pinned) ? pinned : null;
     return {
       'slug': t['slug'],
       'name': t['name'] is String && (t['name'] as String).trim().isNotEmpty ? (t['name'] as String).trim() : t['slug'],
@@ -64,11 +71,8 @@ final class ThemeViewService {
       'favorite': t['favorite'] == true,
       'preview': hasPreview ? preview : null,
       // The pictures its card flips to (Theme's order; none without a preview to flip from).
-      'wallpapers': [
-        if (hasPreview && t['wallpapers'] is List)
-          for (final w in (t['wallpapers'] as List).take(maxWallpapers))
-            if (w is String && w.startsWith('/') && !w.contains('\n') && File(w).existsSync()) w,
-      ],
+      'wallpapers': walls,
+      'pinned_wallpaper': ?pinnedWallpaper,
       'mode': colors['mode'] == 'light' ? 'light' : 'dark',
       'colors': {
         for (final k in ['background', 'foreground', 'accent', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan'])
@@ -122,10 +126,28 @@ final class ThemeViewService {
     };
   }
 
-  /// `theme.apply` {slug}: Theme core's answer (what was done).
+  static String? _validWallpaper(Object? v) {
+    if (v == null) return null;
+    if (v is! String || !v.startsWith('/') || v.contains('\n') || v.contains('\x00') || v.length > 4096) {
+      throw RouteError('bad_params', 'wallpaper');
+    }
+    return v;
+  }
+
+  /// `theme.apply` {slug, wallpaper?}: Theme core's answer (what was done).
   Future<Map<String, dynamic>> apply(Map<String, dynamic> params) async {
     final slug = params['slug'];
     if (slug is! String || !slugRe.hasMatch(slug)) throw RouteError('bad_params', 'slug');
-    return _run(['apply', slug], const Duration(seconds: 120));
+    final wallpaper = _validWallpaper(params['wallpaper']);
+    return _run(['apply', slug, ?wallpaper], const Duration(seconds: 120));
+  }
+
+  /// `theme.set_wallpaper` {slug, path}: sets the desktop wallpaper for the current theme.
+  Future<Map<String, dynamic>> setWallpaper(Map<String, dynamic> params) async {
+    final slug = params['slug'];
+    if (slug is! String || !slugRe.hasMatch(slug)) throw RouteError('bad_params', 'slug');
+    final path = _validWallpaper(params['path']);
+    if (path == null) throw RouteError('bad_params', 'path');
+    return _run(['bg', 'set', slug, path], const Duration(seconds: 30));
   }
 }
