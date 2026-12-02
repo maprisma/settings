@@ -13,9 +13,10 @@ import 'input.dart' show InputService;
 import 'paths.dart' show appFolder;
 import 'shortcuts.dart' show escapeLuaString;
 
-/// The Hyprland settings the Manager's Displays, Input and Appearance (animations) pages change. They live in a file of
-/// the Manager's own, `~/.config/hypr/hypr-manager.lua`, loaded last from hypr-user.lua (a
-/// marked line), so it overrides the user's config only where a value was set here. The values
+/// The Hyprland settings the Manager's Displays, Input and Appearance (animations, cursor) pages change. They live in a
+/// file of the Manager's own, `~/.config/hypr/hypr-manager.lua`, loaded last from hypr-user.lua (a
+/// marked line) or, on Omarchy (no hypr-user.lua, a hyprland.lua), from the end of hyprland.lua, so
+/// it overrides the user's config only where a value was set here. The values
 /// are kept as JSON next to it (`maprisma-settings/hyprland.json`) and the Lua is made from them;
 /// after a write Hyprland reloads its config.
 final class HyprConfig {
@@ -25,9 +26,22 @@ final class HyprConfig {
   String get hyprDir => p.join(ctx.paths.config, 'hypr');
   String get luaFile => p.join(hyprDir, 'hypr-manager.lua');
   String get userFile => p.join(hyprDir, 'hypr-user.lua');
+  String get mainFile => p.join(hyprDir, 'hyprland.lua');
+
+  /// The file that loads hypr-manager.lua: hypr-user.lua when it is there (Maprisma's Hyprland
+  /// setup) or there is no hyprland.lua either (then it is made), else hyprland.lua (Omarchy,
+  /// whose hyprland.lua loads no hypr-user.lua). As the Shortcuts page picks its file.
+  String get hookFile {
+    bool there(String f) => FileSystemEntity.typeSync(f, followLinks: false) != FileSystemEntityType.notFound;
+    return there(userFile) || !there(mainFile) ? userFile : mainFile;
+  }
   String get stateFile => p.join(ctx.paths.config, appFolder, 'hyprland.json');
 
   static const requireLine = 'pcall(require, "hypr-manager") -- Maprisma Settings: Displays, Input devices, Animations (keep last)';
+
+  /// The line for hyprland.lua (Omarchy): its module path has no ~/.config/hypr, and a required
+  /// module would stay cached over `hyprctl reload`, so the file is run by its path.
+  String get dofileLine => 'pcall(dofile, ${escapeLuaString(luaFile)}) -- Maprisma Settings: Displays, Input devices, Animations, Cursor (keep last)';
 
   void need() {
     if (ctx.desktop != DesktopId.hyprland) throw RouteError('unavailable', tr('Only on Hyprland; this desktop has its own settings'));
@@ -43,7 +57,7 @@ final class HyprConfig {
   /// from them). A FIFO, huge or unreadable file counts as none.
   Map<String, dynamic> read() {
     Map<String, dynamic> part(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
-    final empty = {'monitors': <String, dynamic>{}, 'input': <String, dynamic>{}, 'animations': <String, dynamic>{}};
+    final empty = <String, dynamic>{'monitors': <String, dynamic>{}, 'input': <String, dynamic>{}, 'animations': <String, dynamic>{}};
     final text = FileSystemEntity.isLinkSync(stateFile) ? null : readTextCapped(File(stateFile), maxBytes: maxFileBytes);
     if (text == null) return empty;
     try {
@@ -57,11 +71,22 @@ final class HyprConfig {
         for (final e in part(v['input']).entries)
           if (InputService.options.containsKey(e.key) && _plain(e.value)) e.key: e.value,
       };
-      return {'monitors': monitors, 'input': input, 'animations': _tree(part(v['animations'])) as Map<String, dynamic>};
+      final cursor = cursorFrom(v['cursor']);
+      return {'monitors': monitors, 'input': input, 'animations': _tree(part(v['animations'])) as Map<String, dynamic>, 'cursor': ?cursor};
     } on FormatException {
       // a broken file counts as none; the next write replaces it
     }
     return empty;
+  }
+
+  /// The stored cursor (Appearance page) when it is a sane one: a theme name, a size, whether the
+  /// theme has hyprcursor shapes too; else null.
+  static Map<String, dynamic>? cursorFrom(Object? v) {
+    if (v is! Map) return null;
+    final theme = v['theme'], size = v['size'];
+    if (theme is! String || !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._+@ -]{0,99}$').hasMatch(theme)) return null;
+    if (size is! int || size < 8 || size > 256) return null;
+    return {'theme': theme, 'size': size, 'hyprcursor': v['hyprcursor'] == true};
   }
 
   /// [v] with only string keys and [_plain] values, maps nested at most 4 deep (the animations'
@@ -96,35 +121,38 @@ final class HyprConfig {
   /// or into a FIFO/folder: all three are checked, and hypr-user.lua is read, before anything is
   /// written (so a failing hook leaves the other two files as they were).
   Future<Map<String, dynamic>> write(Map<String, dynamic> state) async {
-    for (final f in [stateFile, luaFile, userFile]) {
+    final hookFile = this.hookFile;
+    for (final f in [stateFile, luaFile, hookFile]) {
       refuseSymlink(f);
       final t = FileSystemEntity.typeSync(f, followLinks: false);
       if (t != FileSystemEntityType.notFound && t != FileSystemEntityType.file) throw RouteError('refused', trf('Not a regular file or too large: {0}', [f]));
     }
-    final hook = _hookText();
+    final hook = _hookText(hookFile);
     Directory(p.dirname(stateFile)).createSync(recursive: true);
     atomicWrite(stateFile, '${const JsonEncoder.withIndent('  ').convert(state)}\n');
     Directory(hyprDir).createSync(recursive: true);
     atomicWrite(luaFile, lua(state));
-    if (hook != null) atomicWrite(userFile, hook);
+    if (hook != null) atomicWrite(hookFile, hook);
     final r = await ctx.runner.run(['hyprctl', 'reload'], timeout: const Duration(seconds: 10));
     return {'written': true, 'hooked': hook != null, 'reloaded': r.ok};
   }
 
-  /// hypr-user.lua with the marked require line added at its end (created when missing); null when
-  /// the line is there already. Throws (before anything is written) when the file can't be read.
-  String? _hookText() {
-    final f = File(userFile);
+  /// [file] (hypr-user.lua or hyprland.lua, see [hookFile]) with the marked line added at its end
+  /// (hypr-user.lua is created when missing); null when a line loading hypr-manager is there
+  /// already. Throws (before anything is written) when the file can't be read.
+  String? _hookText(String file) {
+    final f = File(file);
     String text;
     if (!f.existsSync()) {
       text = '-- Personal Hyprland settings, loaded last (from hyprland.lua)\n';
     } else {
       final t = readTextCapped(f, maxBytes: maxFileBytes);
-      if (t == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [userFile]));
+      if (t == null) throw RouteError('refused', trf('Not a regular file or too large: {0}', [file]));
       text = t;
     }
-    if (text.contains('require, "hypr-manager")')) return null;
-    return '${text.endsWith('\n') ? text : '$text\n'}\n$requireLine\n';
+    if (text.contains('require, "hypr-manager")') || text.contains('hypr-manager.lua")')) return null;
+    final line = file == userFile ? requireLine : dofileLine;
+    return '${text.endsWith('\n') ? text : '$text\n'}\n$line\n';
   }
 
   /// A Lua literal: strings through [escapeLuaString] (control characters dropped), non-finite
@@ -139,7 +167,7 @@ final class HyprConfig {
   /// The Lua for [state]: one hl.monitor per changed monitor, one hl.config with the input, then
   /// the animations (AnimationsService.lua).
   static String lua(Map<String, dynamic> state) {
-    final b = StringBuffer('-- Written by Maprisma Settings (Displays, Input devices, Animations). Changes made here by hand are\n-- replaced on the next change in Maprisma Settings; remove a value there instead.\n');
+    final b = StringBuffer('-- Written by Maprisma Settings (Displays, Input devices, Animations, Cursor). Changes made here by hand\n-- are replaced on the next change in Maprisma Settings; remove a value there instead.\n');
     final monitors = (state['monitors'] as Map?) ?? const {};
     // Monitors set to follow HDR (Maprisma Display) read the shared choice of Super+H.
     if (monitors.values.any((m) => m is Map && m['hdr'] == true)) b.write(hdrPreamble);
@@ -180,6 +208,15 @@ final class HyprConfig {
     }
     final animations = state['animations'];
     if (animations is Map<String, dynamic>) b.write(AnimationsService.lua(animations));
+    // The cursor (Appearance page) for every app started from now on; hyprctl setcursor sets it live.
+    final cursor = cursorFrom(state['cursor']);
+    if (cursor != null) {
+      final theme = escapeLuaString(cursor['theme'] as String), size = escapeLuaString('${cursor['size']}');
+      b.writeln('hl.env("XCURSOR_THEME", $theme)');
+      b.writeln('hl.env("XCURSOR_SIZE", $size)');
+      if (cursor['hyprcursor'] == true) b.writeln('hl.env("HYPRCURSOR_THEME", $theme)');
+      b.writeln('hl.env("HYPRCURSOR_SIZE", $size)');
+    }
     return b.toString();
   }
 

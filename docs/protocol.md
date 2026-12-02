@@ -795,6 +795,69 @@ animation, the Assistant options (key, speak answers, history and private mode, 
 the action log), Speech (Kokoro voice and speed) and "Use Maprisma Dictation for Omarchy's
 dictation keys" are added to this page when the service has them; none is shown before.
 
+## Appearance: fonts, text, cursor (`appearance.*`)
+
+The **Appearance** page (`--page appearance`) keeps its link to Maprisma Theme and Hyprland's
+animations (`animations.*`) and adds, on every desktop, what that desktop can set
+(`lib/src/appearance_fonts.dart`; the answer says which rows exist, a missing one is `null`).
+Nothing is stored twice: every value is read back from where the desktop keeps it, and the font
+keys are the ones Maprisma Theme writes (so the two apps never fight).
+
+| Group | Hyprland / Omarchy | GNOME and other GTK desktops | KDE Plasma | COSMIC |
+|---|---|---|---|---|
+| Fonts | `org.gnome.desktop.interface` font-name, document-font-name; monospace: Omarchy `omarchy font set` (terminals, bar, lock screen, fontconfig), else monospace-font-name + foot.ini's family; an existing `gtk-font-name=` line follows; Nerd Fonts of Omarchy's menu via `omarchy install font` (a visible terminal) | font-name, document-font-name, monospace-font-name | kdeglobals [General] `font` (menuFont, toolBarFont, [WM] activeFont follow when they had the same family) and `fixed`, kwriteconfig6 + KGlobalSettings notify | CosmicTk `interface_font`, `monospace_font` (family only) |
+| Text size | Omarchy: `omarchy display text size 9–20` (shell base size, GTK factor, terminals together); text-scaling-factor 0.5–3.0; terminal sizes | text-scaling-factor; terminal sizes | terminal sizes | terminal sizes |
+| Text rendering | gsettings font-antialiasing / font-hinting / font-rgba-order + the fontconfig file | same | kdeglobals XftAntialias / XftHintStyle / XftSubPixel + the fontconfig file | the fontconfig file |
+| CJK forms | Omarchy only: `omarchy font cjk jp\|kr\|sc\|tc\|hk\|default` | – | – | – |
+| Cursor | `hyprctl setcursor` (live), `XCURSOR_THEME/SIZE`, `HYPRCURSOR_SIZE` (+ `HYPRCURSOR_THEME` for a theme with hyprcursor shapes) as `hl.env` in hypr-manager.lua, gsettings cursor-theme / cursor-size | gsettings | kcminputrc [Mouse] cursorTheme / cursorSize + plasma-apply-cursortheme | – |
+| Text colour | the theme's (button to Maprisma Theme); Omarchy: the shell's text colour in `~/.config/omarchy/shell.toml` | the theme's | the theme's | the theme's |
+
+- **Terminal sizes:** Alacritty (`[font] size`), Ghostty (`font-size`), Kitty (`font_size`, then
+  `pkill -USR1 -x kitty`; Ghostty gets USR2), Foot (the primary font's `:size=`), for each one
+  that is installed and has its config under `~/.config`. Only that key changes; the file is
+  replaced atomically (a symlink is followed to its file, as Omarchy's own scripts do; the mode is
+  kept). Omarchy's themes never write these sizes (they live in `~/.local/state/omarchy/current/theme`,
+  which holds colours only), so the user's config is the right place. Reset: Omarchy's default
+  size from `$OMARCHY_PATH/config/…`, else the key goes (the terminal's own default).
+- **Rendering file:** `~/.config/fontconfig/conf.d/80-maprisma-settings-rendering.conf`, its first
+  comment `<!-- maprisma-settings: text rendering antialias=… hinting=… rgba=… -->` is the marker;
+  a file without it is never replaced or removed (`refused`). Omarchy's fontconfig files
+  (`fonts.conf`, `50-omarchy-input-method.conf`) are never touched.
+- **Shell text colour (Omarchy):** `text = "#rrggbb" # maprisma-settings` in `[bar]`, `[popups]`,
+  `[tooltip]`, `[notifications]`, `[launcher]`, `[menu]` of the shell's machine-level override,
+  which Omarchy layers over every theme and the shell watches live; written in place (like
+  `omarchy display text size`), other keys kept; Reset takes out only the marked lines.
+- **Hyprland hook:** hypr-manager.lua is loaded from hypr-user.lua when there is one (or neither
+  file exists), else from the end of hyprland.lua (Omarchy loads no hypr-user.lua):
+  `pcall(dofile, "<~/.config/hypr/hypr-manager.lua>") -- Maprisma Settings: …`.
+
+Routes:
+
+- `appearance.get` → `{desktop, omarchy, gtk, fonts: {interface, document, monospace (each
+  {family, size} or null), sizes, monoSize, families, monoFamilies, nerdFonts: [{id, label,
+  family, installed}]}, text: {scale, scales, omarchySize, terminals: [{id, name, size, file}]},
+  rendering: {antialias: none|grayscale|subpixel, hinting: none|slight|medium|full, rgba:
+  rgb|bgr|vrgb|vbgr, managed, blocked, file, desktop}, cjk, cursor: {theme, size, themes, sizes,
+  live, saved} | null, shellText: {color, file} | null}`. Families come from `fc-list : family`
+  (first name of each line; monospace `:spacing=mono`, on Omarchy `omarchy font list`), cached a
+  minute.
+- `appearance.set` `{key, value}` → `{ok, previous}` (`previous` is the value before, for Undo).
+  Keys: `interface.family|size`, `document.family|size`, `monospace.family|size`, `text.scale`
+  (clamped 0.5–3.0), `text.omarchy` (9–20), `terminal.<alacritty|ghostty|kitty|foot>` (6–72 pt,
+  half points), `rendering.antialias|hinting|rgba`, `cjk`, `cursor.theme` (an installed theme: a
+  folder with `cursors/` in `~/.local/share/icons`, `~/.icons`, `/usr/local/share/icons`,
+  `/usr/share/icons`), `cursor.size` (16–128), `shell.text` (`#rrggbb`). A family must be in
+  fc-list's answer (`bad_params`), font sizes are clamped to 6–72; a row the desktop doesn't have
+  is `unavailable`; a failing command is `failed` with its last stderr line.
+- `appearance.reset` `{group}`: `fonts`, `text`, `rendering`, `cjk`, `cursor`, `shellText` → `{ok, notes}`.
+- `appearance.install_font` `{id}` (`cascadia`, `meslo`, `fira`, `victor`, `bitstream`,
+  `iosevka`): starts `omarchy install font <name> <package> <family>` detached; it opens a
+  floating terminal for the package install and switches the monospace font afterwards.
+
+Every command runs with a fixed argv (no shell). Tests use fake `gsettings`, `fc-list`,
+`omarchy`, `hyprctl`, `kwriteconfig6` in a temporary HOME (`test/appearance_fonts_test.dart`,
+`flutter_app/test/fonts_card_test.dart`).
+
 ## CLI
 
 ```

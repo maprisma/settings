@@ -49,6 +49,7 @@ export 'src/discovery.dart';
 export 'src/displays.dart';
 export 'src/hypr_config.dart';
 export 'src/animations.dart';
+export 'src/appearance_fonts.dart';
 export 'src/input.dart';
 export 'src/shortcuts.dart';
 export 'src/presets_view.dart';

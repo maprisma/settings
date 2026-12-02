@@ -19,6 +19,10 @@ Future<Map<String, String>> desktopFonts(Ctx ctx) => kit.readDesktopFonts(
   gtk: _gtkFor(ctx),
 );
 
+/// Forgets the cached GTK fonts of [ctx], so `desktop.look` reads them again at once (after the
+/// Appearance page changed one).
+void forgetDesktopFonts(Ctx ctx) => _gtkCache[ctx] = null;
+
 /// Hyprland's window corner rounding (`decoration:rounding`), cached per [ctx] for 30 s.
 Future<int?> hyprRounding(Ctx ctx) => _hyprFor(ctx).read();
 

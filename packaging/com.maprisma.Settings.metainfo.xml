@@ -9,6 +9,11 @@
     <p>One window for the whole Maprisma suite: install, update and cleanly remove every Maprisma app,
     place their panel applets and tray icons on COSMIC, KDE Plasma and Hyprland, and set what all
     Maprisma apps share (window style, AI helpers and Ask AI rules, language).</p>
+    <p>Its Appearance page sets the fonts (interface, document and monospace, with a live preview;
+    Omarchy's Nerd Fonts), the text size (interface scaling, terminal font sizes, Omarchy's text
+    size), text rendering (antialiasing, hinting, subpixel order), the cursor theme and size and, on
+    Omarchy, the glyph forms for Chinese, Japanese and Korean and the shell's text colour, on
+    Hyprland, GNOME, KDE Plasma and COSMIC as far as each desktop has them.</p>
   </description>
   <launchable type="desktop-id">com.maprisma.Settings.desktop</launchable>
   <url type="homepage">https://github.com/maprisma/settings</url>

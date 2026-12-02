@@ -176,7 +176,7 @@ final class AnimationsService {
 
     final dir = Directory(hypr.hyprDir);
     if (dir.existsSync() && dir.statSync().mode & 128 == 0) return false;
-    return fileOk(hypr.luaFile) && fileOk(hypr.userFile);
+    return fileOk(hypr.luaFile) && fileOk(hypr.hookFile);
   }
 
   /// The Manager's own values (without the config's kept ones).

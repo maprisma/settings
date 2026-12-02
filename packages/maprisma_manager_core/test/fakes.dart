@@ -364,3 +364,73 @@ case "\$1" in
 esac
 ''', mode: '755');
 }
+
+/// The Appearance page's tools (appearance.*): a gsettings keeping org.gnome.desktop.interface in
+/// `$HOME/gs/<key>` (an empty file is "reset"; every set/reset logged to $HOME/gsettings.log),
+/// fc-list with a few families, and a cursor theme or two under the fake root. With [omarchy]: an
+/// `omarchy` logging every call to $HOME/omarchy.log (font list/current/set, font cjk, display
+/// text size, install font), and a hyprctl that also logs setcursor. [kde] adds kwriteconfig6 and
+/// plasma-apply-cursortheme logging to $HOME/kwrite.log / $HOME/plasma.log.
+void fakeAppearance(World w, {bool omarchy = false, bool kde = false}) {
+  Directory(p.join(w.home, 'gs')).createSync(recursive: true);
+  w.fake('gsettings', r'''
+f="$HOME/gs/$3"
+case "$1" in
+  get)
+    v=""
+    if [ -f "$f" ]; then IFS= read -r v < "$f" || true; fi
+    if [ -z "$v" ]; then
+      case "$3" in
+        font-name) v="'Cantarell 11'" ;;
+        document-font-name) v="'Cantarell 11'" ;;
+        monospace-font-name) v="'Source Code Pro 10'" ;;
+        text-scaling-factor) v="1.0" ;;
+        font-antialiasing) v="'grayscale'" ;;
+        font-hinting) v="'slight'" ;;
+        font-rgba-order) v="'rgb'" ;;
+        cursor-theme) v="'Adwaita'" ;;
+        cursor-size) v="24" ;;
+        *) exit 1 ;;
+      esac
+    fi
+    printf '%s\n' "$v" ;;
+  set) printf '%s\n' "$4" > "$f"; echo "set $3 $4" >> "$HOME/gsettings.log" ;;
+  reset) : > "$f"; echo "reset $3" >> "$HOME/gsettings.log" ;;
+  *) exit 1 ;;
+esac''');
+  w.fake('fc-list', r'''
+if [ "$1" = ":spacing=mono" ]; then
+  printf 'JetBrainsMono Nerd Font,JetBrainsMono NF\nSource Code Pro\nHack\n'
+else
+  printf 'Cantarell\nInter,Inter Display\nNoto Sans\nJetBrainsMono Nerd Font,JetBrainsMono NF\nSource Code Pro\nHack\nCaskaydiaMono Nerd Font\n'
+fi''');
+  for (final t in ['Adwaita', 'Bibata-Modern-Ice']) {
+    Directory(p.join(w.root, 'usr/share/icons', t, 'cursors')).createSync(recursive: true);
+  }
+  File(p.join(w.root, 'usr/share/icons/Bibata-Modern-Ice/manifest.hl')).writeAsStringSync('name = Bibata\n');
+  Directory(p.join(w.root, 'usr/share/icons/hicolor')).createSync(recursive: true); // no cursors/
+  if (omarchy) {
+    w.fake('omarchy', r'''
+echo "$*" >> "$HOME/omarchy.log"
+case "$1 $2" in
+  "font list") printf 'Hack\nJetBrainsMono Nerd Font\nSource Code Pro\n' ;;
+  "font current") v="JetBrainsMono Nerd Font"; if [ -f "$HOME/omarchy-font" ]; then IFS= read -r v < "$HOME/omarchy-font"; fi; echo "$v" ;;
+  "font set") printf '%s\n' "$3" > "$HOME/omarchy-font" ;;
+  "font cjk") if [ -z "$3" ]; then v=default; if [ -f "$HOME/omarchy-cjk" ]; then IFS= read -r v < "$HOME/omarchy-cjk"; fi; echo "$v"; else echo "$3" > "$HOME/omarchy-cjk"; fi ;;
+  "display text") : ;;
+  "install font") : ;;
+  *) exit 1 ;;
+esac''');
+    w.fake('hyprctl', r'''
+case "$1" in
+  setcursor) echo "setcursor $2 $3" >> "$HOME/hyprctl.log" ;;
+  reload) echo reload >> "$HOME/hyprctl.log"; echo ok ;;
+  getoption) echo '{"option": "x", "bool": false, "set": false}' ;;
+  *) exit 1 ;;
+esac''');
+  }
+  if (kde) {
+    w.fake('kwriteconfig6', r'echo "$*" >> "$HOME/kwrite.log"');
+    w.fake('plasma-apply-cursortheme', r'echo "$*" >> "$HOME/plasma.log"');
+  }
+}

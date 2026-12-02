@@ -8,6 +8,7 @@ import 'animations_card.dart';
 import 'app_facts.dart' show installed;
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
+import 'fonts_card.dart';
 import 'package:maprisma_ui/settings.dart';
 
 /// Shows a snack bar (when the page is still there).
@@ -153,8 +154,10 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
   }
 }
 
-/// The Appearance page: Maprisma Theme does the look (colours, wallpaper, fonts, icons, corners)
-/// on every desktop, so the page opens it; on Hyprland the animations are set here too.
+/// The Appearance page: Maprisma Theme does the look (colours, wallpaper, icons, corners) on every
+/// desktop, so the page opens it; fonts, text size and rendering, the cursor and (Omarchy) CJK
+/// forms and the shell's text colour are set here on every desktop that has them (FontsCard), and
+/// on Hyprland the animations too.
 class AppearancePage extends StatelessWidget {
   const AppearancePage({super.key, required this.core, required this.theme, this.onShowApps});
   final CoreCall core;
@@ -165,9 +168,29 @@ class AppearancePage extends StatelessWidget {
   /// "Install it on the Apps page".
   final VoidCallback? onShowApps;
 
+  /// Opens Maprisma Theme, or (not installed) points to the Apps page; [prefix] keeps the keys apart.
+  Widget themeButton(BuildContext context, {String prefix = 'appearance'}) {
+    final ready = theme != null && installed(theme!) && theme!['open'] == true;
+    if (!ready) return OutlinedButton(key: ValueKey('$prefix-install-theme'), onPressed: onShowApps, child: Text(tr('Install it on the Apps page')));
+    return FilledButton.tonal(
+      key: ValueKey('$prefix-open-theme'),
+      onPressed: () async {
+        try {
+          await core('apps.open', {'id': 'theme'});
+        } on ServiceError catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(failure(e))));
+          }
+        }
+      },
+      child: Text(tr('Open Maprisma Theme')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ready = theme != null && installed(theme!) && theme!['open'] == true;
     return SettingsPage(
       title: tr('Appearance'),
       children: [
@@ -176,27 +199,13 @@ class AppearancePage extends StatelessWidget {
             SettingsItem(
               leading: const Icon(Icons.palette_outlined),
               title: tr('Maprisma Theme'),
-              description: tr('Colours, light and dark, wallpaper, fonts, icons and window corners are set in Maprisma Theme, on every desktop.'),
-              trailing: ready
-                  ? FilledButton.tonal(
-                      key: const ValueKey('appearance-open-theme'),
-                      onPressed: () async {
-                        try {
-                          await core('apps.open', {'id': 'theme'});
-                        } on ServiceError catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(SnackBar(content: Text(failure(e))));
-                          }
-                        }
-                      },
-                      child: Text(tr('Open Maprisma Theme')),
-                    )
-                  : OutlinedButton(key: const ValueKey('appearance-install-theme'), onPressed: onShowApps, child: Text(tr('Install it on the Apps page'))),
+              description: tr('Colours, light and dark, wallpaper, icons and window corners are set in Maprisma Theme, on every desktop; fonts, text size and the cursor below.'),
+              trailing: themeButton(context),
             ),
           ],
         ),
+        // Every desktop: the rows it has (appearance.get says which).
+        FontsCard(core: core, themeButton: themeButton(context, prefix: 'appearance-colour')),
         // Hyprland only (the card hides itself elsewhere).
         AnimationsCard(core: core),
       ],

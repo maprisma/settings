@@ -18,6 +18,7 @@ import 'discovery.dart';
 import 'displays.dart';
 import 'icons.dart';
 import 'animations.dart';
+import 'appearance_fonts.dart';
 import 'input.dart';
 import 'shortcuts.dart';
 import 'presets_view.dart';
@@ -303,6 +304,12 @@ final class CoreService {
       'animations.get': (_) => animations.get(),
       'animations.set': (params) => animations.set(params),
       'animations.reset': (_) => animations.reset(),
+      // Fonts, text size, text rendering, CJK forms, cursor and shell text colour on the
+      // Appearance page, on every desktop (appearance_fonts.dart).
+      'appearance.get': (_) => appearance.get(),
+      'appearance.set': (params) => appearance.set(params),
+      'appearance.reset': (params) => appearance.reset(params),
+      'appearance.install_font': (params) => appearance.installFont(params),
       // The Theme page: Maprisma Theme's themes, applied through its core (theme_view.dart).
       'theme.list': (_) => themeView.list(),
       'theme.apply': (params) => themeView.apply(params),
@@ -418,6 +425,9 @@ final class CoreService {
 
   /// Hyprland's animations (animations.*); one service, so changes go one after another.
   late final AnimationsService animations = AnimationsService(ctx);
+
+  /// Fonts, text size, rendering, cursor (appearance.*); one service, so changes go one after another.
+  late final AppearanceFontsService appearance = AppearanceFontsService(ctx, jobs.startDetached);
 
   /// The Theme page (theme.*): Maprisma Theme's core does the work.
   late final ThemeViewService themeView = ThemeViewService(ctx);

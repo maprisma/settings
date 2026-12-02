@@ -502,9 +502,15 @@ void main() {
     w.writeFile(p.join(w.home, 'hypr', 'animations.json'), jsonEncode(live));
     await nav(tester, 'apps');
     await nav(tester, 'appearance');
+    // the fonts card above loads on its own; wait for it, so the page no longer moves
+    for (var i = 0; i < 20 && find.byKey(const ValueKey('fonts-pending')).evaluate().isNotEmpty; i++) {
+      await settle(tester, 1);
+    }
     expect(find.byKey(const ValueKey('anim-workspaces-percent')), findsOneWidget, reason: 'slidefade takes a distance');
     await shot(tester, 'page-appearance-animations');
+    await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('anim-windows')));
+    await tester.pump();
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('anim-windows')), matching: find.byType(Switch)));
     await settle(tester);
     expect(lua.readAsStringSync(), contains('leaf = "windowsIn", enabled = false'));
