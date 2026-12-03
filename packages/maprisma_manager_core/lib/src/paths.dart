@@ -257,6 +257,9 @@ final class Settings {
 
   /// F12 saves a screenshot: on unless switched off.
   bool get screenshotKey => values['screenshot_key'] != false;
+
+  /// Background desktop compatibility checks: on unless switched off.
+  bool get compatBackground => values['compat_background'] != false;
 }
 
 /// The values of the Corners setting.

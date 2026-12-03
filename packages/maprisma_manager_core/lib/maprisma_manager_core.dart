@@ -40,6 +40,7 @@ export 'src/bar_read.dart';
 export 'src/bluetooth.dart';
 export 'src/ron.dart';
 export 'src/catalog.dart';
+export 'src/compat.dart';
 export 'src/local_catalog.dart';
 export 'src/cli.dart';
 export 'src/context.dart';

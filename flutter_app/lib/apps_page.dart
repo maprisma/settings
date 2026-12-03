@@ -72,6 +72,9 @@ class AppsPageState extends State<AppsPage> {
   /// icons.get per app (whether its bar icon was changed): fetched in the background.
   final Map<String, Map<String, dynamic>> icons = {};
 
+  /// compat.status / compat.check result: desktop/system upgrade compatibility hints per installed app.
+  Map<String, dynamic> compat = const {};
+
   @override
   void initState() {
     super.initState();
@@ -94,7 +97,7 @@ class AppsPageState extends State<AppsPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refreshCompat = true}) async {
     try {
       final r = await widget.core('apps.list');
       if (!mounted) return;
@@ -111,6 +114,7 @@ class AppsPageState extends State<AppsPage> {
       widget.onDesktop?.call(desktop);
       unawaited(_loadIcons());
       unawaited(_loadAi());
+      if (refreshCompat) unawaited(_loadCompat());
     } on ServiceError catch (e) {
       if (mounted) {
         setState(() {
@@ -129,6 +133,26 @@ class AppsPageState extends State<AppsPage> {
       if (mounted) setState(() => ai = r);
     } on ServiceError {
       if (mounted) setState(() => ai = const {});
+    }
+  }
+
+  Future<void> _loadCompat({bool force = false}) async {
+    try {
+      final r = force
+          ? await widget.core('compat.check', {'force': true})
+          : await widget.core('compat.status');
+      if (mounted) setState(() => compat = r);
+    } on Object {
+      // Older cores or minimal test doubles may omit compat.*.
+    }
+  }
+
+  Future<void> _dismissCompatBanner() async {
+    try {
+      final r = await widget.core('compat.dismiss', {'banner': true});
+      if (mounted) setState(() => compat = r);
+    } on Object {
+      if (mounted) setState(() => compat = {...compat, 'bannerDismissed': true});
     }
   }
 
@@ -158,8 +182,9 @@ class AppsPageState extends State<AppsPage> {
       await Future.wait([
         widget.core('git.fetch', {'force': force}).catchError((_) => <String, dynamic>{}),
         widget.core('github.refresh', {'force': force}).catchError((_) => <String, dynamic>{}),
+        if (force) _loadCompat(force: true),
       ]);
-      await _load();
+      await _load(refreshCompat: !force);
       if (force && mounted) {
         final n = apps.where((a) => updateReasons(a).isNotEmpty).length;
         tell(n == 0 ? tr('Everything is up to date') : (n == 1 ? tr('1 app has an update') : trf('{0} apps have updates', [n])));
@@ -547,7 +572,8 @@ class AppsPageState extends State<AppsPage> {
     final scheme = Theme.of(context).colorScheme;
     final marks = markColors(context);
     final rows = [
-      ('update', Icon(Icons.arrow_circle_up, size: 16, color: marks.update), tr('Update available: Update in its menu or Update all')),
+      ('update', Icon(Icons.arrow_circle_up, size: 16, color: marks.update), tr('Update: a real update is available now')),
+      ('compat', Icon(Icons.report_problem_outlined, size: 16, color: marks.fresh), tr('Update needed: an unsolved desktop compatibility issue affects this app')),
       ('partial', Icon(Icons.incomplete_circle, size: 16, color: marks.fresh), tr('Partly installed: a part or a prerequisite is missing')),
       ('unknown', Icon(Icons.help_outline, size: 16, color: scheme.onSurfaceVariant), tr('Build unknown: installed before Maprisma Settings (Reinstall records it)')),
       ('repair', Icon(Icons.warning_amber_rounded, size: 16, color: scheme.error), tr('Needs repair: the last job was interrupted or failed')),
@@ -611,6 +637,46 @@ class AppsPageState extends State<AppsPage> {
     child: Tooltip(message: tooltip, child: Icon(icon, size: 16, color: color)),
   );
 
+  Widget _statusPill({
+    required Key key,
+    required String label,
+    required String tooltip,
+    required IconData icon,
+    required Color color,
+    bool compact = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(left: 8),
+    child: Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 250),
+      child: compact
+          ? Icon(icon, key: key, size: 16, color: color)
+          : Container(
+              key: key,
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(cornerSizes(context).control),
+                border: Border.all(color: color.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 13, color: color),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    ),
+  );
+
   Widget _sourceChip(String text) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
@@ -633,6 +699,29 @@ class AppsPageState extends State<AppsPage> {
     final job = widget.jobs.jobs.where((j) => j.app == a['id'] && !j.finished).firstOrNull;
     final icon = a['icon'] as Map? ?? {};
     final missing = missingParts(a);
+    final compatItems = inst ? compatFindingsFor(compat, '${a['id']}') : const <Map<String, dynamic>>[];
+    final compatBreaking = compatItems.any((f) => f['severity'] == 'breaking');
+    // Only show "Update available" when a real local/remote update can actually be installed.
+    final hasRealUpdate = reasons.isNotEmpty;
+    final compatDetails = [
+      for (final f in compatItems)
+        [
+          if ('${f['title'] ?? ''}'.isNotEmpty) '${f['title']}',
+          if ('${f['hint'] ?? ''}'.isNotEmpty && f['hint'] != f['title']) '${f['hint']}',
+        ].join(': '),
+    ].where((s) => s.isNotEmpty).join('\n');
+    final updateTooltip = [
+      if (reasons.isNotEmpty) reasons.join('\n'),
+      if (compatItems.isNotEmpty && compatDetails.isNotEmpty) trf('Fixes compatibility issue:\n{0}', [compatDetails]),
+    ].join('\n');
+    final unsolvedCompat = compatItems.isNotEmpty && !hasRealUpdate;
+    final hasKnownFix = compatItems.any((f) => f['fixedIn'] is String && (f['fixedIn'] as String).isNotEmpty);
+    final unsolvedTooltip = hasKnownFix
+        ? trf('Desktop compatibility issue (refresh updates to install the fix):\n{0}', [compatDetails])
+        : trf(
+            'Unsolved desktop compatibility issue (no update available yet):\n{0}',
+            [compatDetails.isEmpty ? tr('A desktop or system upgrade may affect this app.') : compatDetails],
+          );
     return GestureDetector(
       onSecondaryTapDown: (d) => menu(a, d.globalPosition),
       child: Builder(
@@ -660,7 +749,24 @@ class AppsPageState extends State<AppsPage> {
                   const SizedBox(width: 8),
                   Text(version, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
-                if (reasons.isNotEmpty) _mark(reasons.join('\n'), Icons.arrow_circle_up, marks.update),
+                if (hasRealUpdate)
+                  _statusPill(
+                    key: ValueKey('pill-update-${a['id']}'),
+                    label: tr('Update available'),
+                    tooltip: updateTooltip.isEmpty ? tr('Update available') : updateTooltip,
+                    icon: Icons.arrow_circle_up,
+                    color: marks.update,
+                    compact: MediaQuery.sizeOf(context).width < 560,
+                  ),
+                if (unsolvedCompat)
+                  _statusPill(
+                    key: ValueKey('pill-compat-${a['id']}'),
+                    label: tr('Update needed'),
+                    tooltip: unsolvedTooltip,
+                    icon: compatBreaking ? Icons.error_outline : Icons.report_problem_outlined,
+                    color: compatBreaking ? scheme.error : marks.fresh,
+                    compact: MediaQuery.sizeOf(context).width < 560,
+                  ),
                 if (a['state'] == 'partial')
                   _mark(
                     trf('Partly installed{0}{1}', [missing.isEmpty ? '' : trf(': no {0}', [missing.join(', ')]), prerequisitesMissing(a).isEmpty ? '' : trf(' (missing: {0})', [prerequisitesMissing(a).join(', ')])]),
@@ -768,8 +874,19 @@ class AppsPageState extends State<AppsPage> {
     final scheme = Theme.of(context).colorScheme;
     final shown = [
       for (final a in apps)
-        if (matches(a, query) && (markFilter == null || hasMark(a, markFilter!, busy: _busy(a)))) a,
+        if (matches(a, query) && (markFilter == null || hasMark(a, markFilter!, busy: _busy(a), compat: compat))) a,
     ];
+    final installedIds = {for (final a in apps) if (installed(a)) '${a['id']}'};
+    final compatFindings = [
+      for (final f in (compat['findings'] as List?) ?? const [])
+        if (f is Map<String, dynamic> &&
+            installedIds.contains('${f['app']}') &&
+            (f['severity'] == 'warning' || f['severity'] == 'breaking'))
+          f,
+    ];
+    final compatAppCount = {for (final f in compatFindings) '${f['app']}'}.length;
+    final compatHasBreaking = compatFindings.any((f) => f['severity'] == 'breaking');
+    final showCompatBanner = compatFindings.isNotEmpty && compat['bannerDismissed'] != true;
     final q = query.trim().toLowerCase();
     final shownNew = [for (final n in discovered) if (markFilter == null) if (q.isEmpty || '${n['name']}'.toLowerCase().contains(q)) n];
     final secs = sections(shown, desktop);
@@ -856,6 +973,50 @@ class AppsPageState extends State<AppsPage> {
                 },
               ),
             ),
+            if (showCompatBanner)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Material(
+                  key: const ValueKey('compat-banner'),
+                  color: (compatHasBreaking ? scheme.errorContainer : scheme.tertiaryContainer).withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(cornerSizes(context).control),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(
+                          compatHasBreaking ? Icons.error_outline : Icons.report_problem_outlined,
+                          size: 18,
+                          color: compatHasBreaking ? scheme.onErrorContainer : scheme.onTertiaryContainer,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            compatAppCount == 1
+                                ? tr('Desktop compatibility: 1 installed app may need an update.')
+                                : trf('Desktop compatibility: {0} installed apps may need an update.', [compatAppCount]),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: compatHasBreaking ? scheme.onErrorContainer : scheme.onTertiaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          key: const ValueKey('compat-banner-filter'),
+                          onPressed: () => setState(() => markFilter = markFilter == 'compat' ? null : 'compat'),
+                          child: Text(markFilter == 'compat' ? tr('Show all') : tr('Show affected')),
+                        ),
+                        IconButton(
+                          key: const ValueKey('compat-banner-dismiss'),
+                          tooltip: tr('Dismiss'),
+                          icon: const Icon(Icons.close, size: 16),
+                          onPressed: _dismissCompatBanner,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: loading
                   ? const Center(child: CircularProgressIndicator())

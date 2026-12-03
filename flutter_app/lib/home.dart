@@ -46,6 +46,7 @@ class ManagerHome extends StatefulWidget {
     this.cornersSetting = 'windows',
     this.skinSetting = 'native',
     this.screenshotKey = true,
+    this.compatBackground = true,
     this.onSettingsChanged,
     this.page,
   });
@@ -60,6 +61,7 @@ class ManagerHome extends StatefulWidget {
   final Future<void> Function()? onLanguageChanged, onSettingsChanged;
   final String languageSetting, cornersSetting, skinSetting;
   final bool screenshotKey;
+  final bool compatBackground;
   @override
   State<ManagerHome> createState() => ManagerHomeState();
 }
@@ -424,6 +426,7 @@ class ManagerHomeState extends State<ManagerHome> {
       cornersSetting: widget.cornersSetting,
       skinSetting: widget.skinSetting,
       screenshotKey: widget.screenshotKey,
+      compatBackground: widget.compatBackground,
       onLanguageChanged: () async {
         await widget.onLanguageChanged?.call();
         await Future.wait([

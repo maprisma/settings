@@ -98,11 +98,24 @@ List<String> prerequisitesMissing(App a) => {
 bool needsRepair(App a) => a['repair'] == true;
 
 /// The legend's marks, in the order the legend lists them.
-const legendMarks = ['update', 'partial', 'unknown', 'repair', 'job'];
+const legendMarks = ['update', 'compat', 'partial', 'unknown', 'repair', 'job'];
+
+/// Active warning/breaking desktop compatibility findings for [appId] from `compat.status` / `compat.check`.
+List<Map<String, dynamic>> compatFindingsFor(Map<String, dynamic> compat, String appId) {
+  final byApp = compat['byApp'];
+  if (byApp is! Map) return const [];
+  final raw = byApp[appId];
+  if (raw is! List) return const [];
+  return [
+    for (final e in raw)
+      if (e is Map && (e['severity'] == 'warning' || e['severity'] == 'breaking')) Map<String, dynamic>.from(e),
+  ];
+}
 
 /// Whether an app shows this legend mark (as its row draws it); `busy`: a job runs for it.
-bool hasMark(App a, String mark, {bool busy = false}) => switch (mark) {
+bool hasMark(App a, String mark, {bool busy = false, Map<String, dynamic> compat = const {}}) => switch (mark) {
   'update' => updateReasons(a).isNotEmpty,
+  'compat' => installed(a) && compatFindingsFor(compat, '${a['id']}').isNotEmpty,
   'partial' => a['state'] == 'partial',
   'unknown' => installed(a) && buildUnknown(a),
   'repair' => needsRepair(a),

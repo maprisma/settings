@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'compat.dart' show sanitizeCompatText;
 import 'context.dart';
 import 'core.dart';
 import 'jobs.dart' show SelfUpdateBar, finishSelfUpdate;
@@ -25,6 +26,7 @@ const usage = '''usage: maprisma-settings-core status [--json] [--desktop cosmic
        maprisma-settings-core hypr-monitor <output> <json>  (Maprisma Display: keep monitor fields in hypr-manager.lua)
        maprisma-settings-core jobs [<id>]
        maprisma-settings-core log <job>
+       maprisma-settings-core compat-check [--json] [--force] [--notify] [--wait-pacman]
        maprisma-settings-core version
        maprisma-settings-core self-update-done <job> [--failed <why>]   (the self-update helper)
        maprisma-settings-core self-update-bar              (the self-update helper: the bar icon of the new build)''';
@@ -38,7 +40,7 @@ String cliName([String? executable]) =>
 /// `maprisma-settings-core <command>`: a human table by default, JSON with --json.
 Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String? executable}) async {
   final sink = out ?? stdout;
-  var json = false, force = false, yes = false, deleteSettings = false, reset = false;
+  var json = false, force = false, yes = false, deleteSettings = false, reset = false, notify = false, waitPacman = false;
   String? desktop, panel, source, search, failed;
   int? index;
   final rest = <String>[];
@@ -54,6 +56,10 @@ Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String
       deleteSettings = true;
     } else if (a == '--reset') {
       reset = true;
+    } else if (a == '--notify') {
+      notify = true;
+    } else if (a == '--wait-pacman') {
+      waitPacman = true;
     } else if (a == '--source' && i + 1 < args.length) {
       source = args[++i];
     } else if (a == '--failed' && i + 1 < args.length) {
@@ -260,6 +266,23 @@ Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String
           'kind': 'remove',
           'options': {'delete_settings': deleteSettings, 'revision': plan['revision'], if (dependents.isNotEmpty) 'dependents_ok': true},
         });
+      case ['compat-check']:
+        final r = await core.call('compat.check', {'force': force, 'notify': notify, 'waitForPacman': waitPacman});
+        if (json) {
+          sink.writeln(const JsonEncoder.withIndent('  ').convert(r));
+        } else {
+          final findings = (r['findings'] as List?) ?? const [];
+          sink.writeln('Desktop compatibility (${r['desktop']}${r['desktopVersion'] == null ? '' : ' ${r['desktopVersion']}'}): ${findings.length} finding(s) [feed: ${r['feedStatus']}]');
+          for (final f in findings) {
+            if (f is Map) {
+              final sev = sanitizeCompatText(f['severity'], maxLength: 16).toUpperCase().padRight(8);
+              final appId = sanitizeCompatText(f['app'], maxLength: 40);
+              final title = sanitizeCompatText(f['title'], maxLength: 120);
+              final hint = sanitizeCompatText(f['hint'], maxLength: 240);
+              sink.writeln('  [$sev] $appId: $title — $hint');
+            }
+          }
+        }
       case ['jobs']:
       case ['jobs', _]:
         final r = await core.call('jobs.list', {if (rest.length == 2) 'app': rest[1]});

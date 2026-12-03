@@ -1195,6 +1195,11 @@ final List<AppEntry> builtinCatalog = [
       ),
     ],
     data: [DataPath('{config}/maprisma-settings'), DataPath('{state}/maprisma-settings')],
+    units: [
+      UnitRef('maprisma-compat-check.service', note: 'background desktop compatibility check'),
+      UnitRef('maprisma-compat-check.path', note: 'runs compatibility check after pacman upgrades'),
+      UnitRef('maprisma-compat-check.timer', note: 'daily desktop compatibility check'),
+    ],
     processes: [ProcessMatch(MatchKind.exeUnder, '{lib}/maprisma-settings', note: 'app, core, applet, tray')],
     bar: BarIcon(
       cosmicApplet: '${_c}Manager',

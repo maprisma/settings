@@ -82,8 +82,8 @@ compat_links() {
 }
 
 integrate() {
-  local autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart" icons="$data/icons/hicolor/scalable/apps" f old_tray
-  mkdir -p "$bin" "$data/applications" "$icons" "$autostart"
+  local autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart" units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" icons="$data/icons/hicolor/scalable/apps" f old_tray
+  mkdir -p "$bin" "$data/applications" "$icons" "$autostart" "$units"
   ln -sfn "$lib/maprisma-settings" "$bin/maprisma-settings"
   # the old name (the bundle's own link, so an older bundle put back by a rollback is found too)
   ln -sfn "$lib/maprisma-manager" "$bin/maprisma-manager"
@@ -122,6 +122,21 @@ integrate() {
     if [[ ${XDG_CURRENT_DESKTOP:-} =~ (KDE|Hyprland) ]] && ! grep -qx 'Hidden=true' "$autostart/com.maprisma.Settings.Tray.desktop"; then
       # 9>&-: the install/self-update lock stays with us (the long-running tray would hold it).
       start_in_session "$bin/maprisma-settings-tray" >/dev/null 2>&1 < /dev/null 9>&- || true
+    fi
+  fi
+  # Background desktop compatibility check (systemd --user path watching pacman + daily timer).
+  local compat_installed=0
+  for f in maprisma-compat-check.service maprisma-compat-check.path maprisma-compat-check.timer; do
+    [[ -f $root/packaging/$f ]] || continue
+    install -m644 "$root/packaging/$f" "$units/$f.tmp.$$"
+    mv -f "$units/$f.tmp.$$" "$units/$f"
+    compat_installed=1
+  done
+  if (( compat_installed )) && command -v systemctl >/dev/null && [[ $(systemctl --user is-system-running 2>/dev/null || true) =~ ^(running|degraded)$ ]]; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/maprisma-settings/settings.json"
+    if [[ ! -f $cfg ]] || ! grep -q '"compat_background"[[:space:]]*:[[:space:]]*false' "$cfg"; then
+      systemctl --user enable --now maprisma-compat-check.path maprisma-compat-check.timer >/dev/null 2>&1 || true
     fi
   fi
   command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$data/icons/hicolor" >/dev/null 2>&1 || true
@@ -166,6 +181,9 @@ if [[ -n $stage ]]; then
   install -m755 "$root/tools/install-local" "$root/tools/self-update" "$stage/tools/"
   install -m644 "$root/tools/procs.sh" "$stage/tools/"
   install -m644 "$root/packaging/"*.desktop "$root/packaging/"*.svg "$stage/packaging/"
+  for f in maprisma-compat-check.service maprisma-compat-check.path maprisma-compat-check.timer; do
+    [[ -f $root/packaging/$f ]] && install -m644 "$root/packaging/$f" "$stage/packaging/"
+  done
   echo "Staged Maprisma Settings in $stage"
   exit 0
 fi

@@ -12,6 +12,7 @@ import 'applications.dart';
 import 'bar.dart';
 import 'bluetooth.dart';
 import 'catalog.dart';
+import 'compat.dart';
 import 'context.dart';
 import 'desktop_look.dart';
 import 'discovery.dart';
@@ -43,7 +44,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.15.2';
+const coreVersion = '0.16.0';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -100,6 +101,7 @@ final class CoreService {
           'corners': settings.corners,
           'skin': settings.skin,
           'screenshot_key': settings.screenshotKey,
+          'compat_background': settings.compatBackground,
           'ai_updates': settings.values['ai_updates'] == true,
           // The window's size as the user left it (rule 5a), null when missing or broken.
           'window_size': windowSize(settings.values['window_size']),
@@ -127,6 +129,8 @@ final class CoreService {
           'corners' => cornerSettings.contains(value),
           'skin' => skinSettings.contains(value),
           'screenshot_key' => value is bool,
+          // Background desktop compatibility checks (systemd --user path + daily timer).
+          'compat_background' => value is bool,
           // Let AI do the updates (off by default); its helper is the shared one (ai.set_helper).
           'ai_updates' => value is bool,
           // Sound › Amplification: volumes up to 150 %.
@@ -142,6 +146,10 @@ final class CoreService {
           _ => false,
         };
         if (!ok) throw RouteError('bad_params', 'key, value');
+        if (key == 'compat_background' && value is bool) {
+          final err = await compat.setBackgroundEnabled(value);
+          if (err != null) throw RouteError('unavailable', err);
+        }
         _saveSetting(key as String, value);
         return {'key': key, 'value': value};
       },
@@ -184,6 +192,15 @@ final class CoreService {
         final status = StatusReader(_withDesktop(params));
         return {..._header(status.ctx), 'apps': await status.apps(), 'discovered': await discover(ctx)};
       },
+      // End-user desktop compatibility checks (local probes + remote compat.json advisory feed).
+      'compat.status': (_) => compat.status(),
+      'compat.check': (params) => compat.check(
+        forceFeed: params['force'] != false,
+        allowNetwork: params['offline'] != true,
+        notify: params['notify'] == true,
+        waitForPacman: params['waitForPacman'] == true,
+      ),
+      'compat.dismiss': (params) => compat.dismiss(params),
       // New Maprisma apps the catalog doesn't know: shown only; a GitHub-only one can be cloned.
       'discovered.list': (_) => discover(ctx),
       'discovered.clone': (params) {
@@ -411,6 +428,9 @@ final class CoreService {
 
   /// The job engine (install, update, reinstall, remove).
   late final JobEngine jobs;
+
+  /// Desktop compatibility monitor (compat.*).
+  late final CompatService compat = CompatService(ctx);
 
   /// Let AI do the updates (ai.*).
   late final AiUpdater ai = AiUpdater(ctx, jobs, fetch: () => _fetch(const {}));

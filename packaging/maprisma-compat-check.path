@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch pacman database for desktop and CachyOS upgrades (Maprisma Compatibility)
+ConditionPathExists=/var/lib/pacman/local
+
+[Path]
+PathChanged=/var/lib/pacman/local
+Unit=maprisma-compat-check.service
+
+[Install]
+WantedBy=default.target

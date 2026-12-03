@@ -1,0 +1,12 @@
+[Unit]
+Description=Maprisma Desktop Compatibility Check
+After=graphical-session.target
+ConditionPathIsExecutable=%h/.local/bin/maprisma-settings-core
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+TimeoutStartSec=900
+ExecStart=%h/.local/bin/maprisma-settings-core compat-check --wait-pacman --notify

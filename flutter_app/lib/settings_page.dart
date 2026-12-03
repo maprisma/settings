@@ -20,12 +20,14 @@ class ManagerSettingsPage extends StatefulWidget {
     required this.cornersSetting,
     this.skinSetting = 'native',
     required this.screenshotKey,
+    this.compatBackground = true,
     this.onLanguageChanged,
     this.onSettingsChanged,
   });
   final CoreCall core;
   final String languageSetting, cornersSetting, skinSetting;
   final bool screenshotKey;
+  final bool compatBackground;
   final Future<void> Function()? onLanguageChanged, onSettingsChanged;
   @override
   State<ManagerSettingsPage> createState() => ManagerSettingsPageState();
@@ -33,6 +35,27 @@ class ManagerSettingsPage extends StatefulWidget {
 
 class ManagerSettingsPageState extends State<ManagerSettingsPage> {
   String windowStyle = chosenWindowStyle();
+  bool checkingCompat = false;
+
+  Future<void> _checkCompatNow() async {
+    if (checkingCompat) return;
+    setState(() => checkingCompat = true);
+    try {
+      final r = await widget.core('compat.check', {'force': true});
+      final findings = [
+        for (final f in (r['findings'] as List?) ?? const [])
+          if (f is Map && (f['severity'] == 'warning' || f['severity'] == 'breaking')) f,
+      ];
+      if (!mounted) return;
+      _tell(findings.isEmpty
+          ? tr('All installed Maprisma apps look compatible with this desktop.')
+          : trf('{0} compatibility hint(s) found. Check Maprisma Apps for details.', [findings.length]));
+    } on Object {
+      if (mounted) _tell(tr('Compatibility check failed.'));
+    } finally {
+      if (mounted) setState(() => checkingCompat = false);
+    }
+  }
 
   /// Settings › App windows: written to the file all Maprisma apps read.
   Future<void> _windowStyle(String value) async {
@@ -120,6 +143,28 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
               value: windowStyle,
               choices: windowStyleChoices(tr),
               onChanged: _windowStyle,
+            ),
+          ],
+        ),
+        SettingsSection(
+          title: tr('Desktop compatibility'),
+          children: [
+            SettingsToggle(
+              key: const ValueKey('settings-compat-background'),
+              title: tr('Check compatibility in the background'),
+              description: tr('Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.'),
+              value: widget.compatBackground,
+              onChanged: (v) => _set('compat_background', v),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              title: Text(tr('Check installed Maprisma apps now')),
+              subtitle: Text(tr('Checks desktop versions, shared libraries, and published compatibility hints.')),
+              trailing: OutlinedButton(
+                key: const ValueKey('settings-compat-check-now'),
+                onPressed: checkingCompat ? null : _checkCompatNow,
+                child: Text(checkingCompat ? tr('Checking…') : tr('Check now')),
+              ),
             ),
           ],
         ),

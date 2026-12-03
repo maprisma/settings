@@ -60,6 +60,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
   late String cornersSetting = widget.settings['corners'] as String? ?? 'windows';
   late String skinSetting = normalizeSkin(widget.settings[skinKey] as String?);
   late bool screenshotKey = widget.settings['screenshot_key'] != false;
+  late bool compatBackground = widget.settings['compat_background'] != false;
   final _navigator = GlobalKey<NavigatorState>();
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late Map<String, dynamic> look = widget.look;
@@ -119,6 +120,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
       cornersSetting = settings['corners'] as String? ?? 'windows';
       skinSetting = normalizeSkin(settings[skinKey] as String?);
       screenshotKey = settings['screenshot_key'] != false;
+      compatBackground = settings['compat_background'] != false;
       if (mounted) setState(() {});
       _titlebar();
     } on Object {
@@ -267,7 +269,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: withWindowAlpha(appTheme(MediaQuery.platformBrightnessOf(context), look['colors'] as Map? ?? {}, radius, fonts: look['fonts'] as Map?, skin: skinSetting), alpha),
       home: ManagerHome(key: _home, page: widget.page, core: widget.core, jobs: jobs, systemJobs: systemJobs, onRestart: widget.onRestart, checkOnStart: widget.checkOnStart, onLanguageChanged: _loadSettings, languageSetting: languageSetting,
-          cornersSetting: cornersSetting, skinSetting: skinSetting, screenshotKey: screenshotKey, onSettingsChanged: _loadSettings),
+          cornersSetting: cornersSetting, skinSetting: skinSetting, screenshotKey: screenshotKey, compatBackground: compatBackground, onSettingsChanged: _loadSettings),
     );
   }
 }

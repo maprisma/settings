@@ -20,6 +20,15 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.0" date="2026-12-03">
+      <description>
+        <ul>
+          <li>Desktop Compatibility Monitor: background checks (systemd user path watching pacman upgrades + daily timer) combine fast local read-only probes with the advisory feed at https://maprisma.com/api/compat.json</li>
+          <li>Maprisma Apps: distinguishes "Update available" (real update ready to install) from "Update needed" (unsolved desktop compatibility issue) with hover tooltips, a dismissible banner, and a legend filter</li>
+          <li>Settings: new Desktop compatibility toggle and "Check now" button, plus CLI `maprisma-settings-core compat-check`</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.15.2" date="2026-12-02">
       <description>
         <ul>
