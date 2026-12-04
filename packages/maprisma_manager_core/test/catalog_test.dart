@@ -86,6 +86,42 @@ void main() {
     }
   });
 
+  test('Price Watch: from GitHub, every file install-local lays down, its timer and service', () {
+    final pw = findApp('pricewatch')!;
+    expect(pw.name, 'Maprisma Price Watch');
+    expect(pw.inputs.single.github, 'maprisma/price-watch');
+    expect(pw.release, isNull); // like Playground: updates build the GitHub source with tools/install-local
+    final c = pw.components.single;
+    expect(c.install, ['tools/install-local']);
+    expect(c.stopsOwnProcesses, isTrue);
+    expect([for (final t in c.trees) t.path], ['{lib}/maprisma-price-watch']);
+    const applet = 'io.github.ubruckhaus.CosmicMaprismaPriceWatch';
+    expect({for (final ip in c.paths) ip.path}, {
+      '{lib}/maprisma-price-watch/maprisma-price-watch',
+      '{lib}/maprisma-price-watch/bin/maprisma-price-watch-core',
+      '{lib}/maprisma-price-watch/lib/libapp.so',
+      '{bin}/maprisma-price-watch',
+      '{bin}/maprisma-price-watch-core',
+      '{bin}/maprisma-price-watch-tray',
+      '{bin}/maprisma-price-watch-applet',
+      '{apps}/com.maprisma.PriceWatch.desktop',
+      '{apps}/$applet.desktop',
+      '{icons}/com.maprisma.PriceWatch.svg',
+      '{data}/icons/hicolor/symbolic/apps/com.maprisma.PriceWatch-symbolic.svg',
+      for (final s in ['', '-attention', '-drops', '-paused', '-running-active']) '{icons}/$applet$s-symbolic.svg',
+      '{autostart}/$applet.Tray.desktop',
+      '{units}/maprisma-price-watch.service',
+      '{units}/maprisma-price-watch.timer',
+    });
+    // the timer is stopped first; both are the installer's (a remove disables the timer)
+    expect([for (final u in pw.units) u.name], ['maprisma-price-watch.timer', 'maprisma-price-watch.service']);
+    expect(pw.units.where((u) => u.runtime), isEmpty);
+    expect(pw.bar.cosmicApplet, applet);
+    expect(pw.bar.kdeId, 'maprisma-price-watch');
+    expect(pw.bar.kdeAutostart, '{autostart}/$applet.Tray.desktop');
+    expect(pw.version.installedJson, '{lib}/maprisma-price-watch/data/flutter_assets/version.json');
+  });
+
   test('Flutter environment per app: Theme a folder, Narrator/Video the executable', () {
     expect(findApp('theme')!.components.single.flutter, FlutterEnv.dir);
     expect(findApp('narrator')!.components.single.flutter, FlutterEnv.executable);

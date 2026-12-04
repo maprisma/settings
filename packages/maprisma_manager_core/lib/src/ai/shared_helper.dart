@@ -1,5 +1,5 @@
-/// The AI helper every Maprisma app uses (Launcher, Theme, Playground, Notifier and the Manager's
-/// AI updates): `$XDG_CONFIG_HOME/maprisma-ai/settings.json`, a JSON object whose `helper` is
+/// The AI helper every Maprisma app uses (Launcher, Theme, Playground, Notifier, Mail, Price Watch
+/// and the Manager's AI updates): `$XDG_CONFIG_HOME/maprisma-ai/settings.json`, a JSON object whose `helper` is
 /// `"auto"` or a helper id (a catalog id like `claude`, a direct local LLM like `ollama:<model>`,
 /// `llama:<model>`, `lmstudio:<model>`, or a pi local model like `pi:<provider>/<model>`). A
 /// missing or broken file or value means "auto": the first installed helper in the catalog's order

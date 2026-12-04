@@ -97,7 +97,9 @@ opt-in; the rule can switch it off on top. `git fetch` before an update is prepa
 Answers only, always on (shown on the page, no switch): Launcher suggestions, explanations and lists
 (shortcuts, hidden apps), Theme answers and previews, Notifier "Check with AI", Playground chat,
 Mail summaries, questions about a thread, reply and rewrite **previews** and search suggestions
-(`mail.answers`). "Always on" means no action switch: the data rules below still apply.
+(`mail.answers`), Price Watch's product search (`pricewatch.search`: the AI only proposes products
+and pages; prices come only from pages the app reads itself, and a watch is made only by the user).
+"Always on" means no action switch: the data rules below still apply.
 
 ### Data ids (what an app may send to the AI helper)
 

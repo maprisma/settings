@@ -84,6 +84,7 @@ const List<AskAiItem> askAiAnswers = [
   (id: 'notifier.check', app: 'notifier', label: 'Check a crash notification'),
   (id: 'playground.chat', app: 'playground', label: 'Chat'),
   (id: 'mail.answers', app: 'mail', label: 'Summaries, reply and rewrite suggestions, questions about a thread'),
+  (id: 'pricewatch.search', app: 'pricewatch', label: 'Find products and the shop pages that offer them'),
 ];
 
 final _id = RegExp(r'^[a-z][a-z0-9_.]{0,63}$');

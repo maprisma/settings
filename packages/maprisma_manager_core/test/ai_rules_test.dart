@@ -301,6 +301,7 @@ void main() {
       expect((view['actions'] as List).where((a) => a['app'] == 'mail'), isEmpty);
       expect(view['data'], isEmpty);
       expect((view['answers'] as List).where((a) => a['app'] == 'mail'), isEmpty);
+      expect((view['answers'] as List).map((a) => a['id']), contains('pricewatch.search')); // no switch, shown always
       expect(((jsonDecode(shared().readAsStringSync()) as Map)['ask_ai'] as Map)['actions'], {'mail.draft': false});
       desktop(w.paths.apps, bundle(p.join(w.dir, 'opt/mail')));
       writeAskAiRule(w.paths, level: 'answers');

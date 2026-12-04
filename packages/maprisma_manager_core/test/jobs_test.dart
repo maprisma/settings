@@ -538,6 +538,38 @@ exit 0''');
     expect({for (final s in plan2['stays'] as List) s['path']: s['why']}[helper()], contains('linked folder'));
   });
 
+  test('remove disables the app\'s own enabled units (Price Watch\'s timer), never one written at runtime', () async {
+    catalogOverride = [
+      ...builtinCatalog,
+      AppEntry(
+        id: fakeApp.id,
+        name: fakeApp.name,
+        kind: fakeApp.kind,
+        inputs: fakeApp.inputs,
+        components: fakeApp.components,
+        data: fakeApp.data,
+        processes: fakeApp.processes,
+        bar: fakeApp.bar,
+        postSteps: fakeApp.postSteps,
+        units: const [UnitRef('mm-fake.timer'), UnitRef('mm-fake.service', runtime: true), UnitRef('mm-fake-static.service')],
+      ),
+    ];
+    w.fake('systemctl', r'''echo "$*" >> "$HOME/.mm-test/systemctl.log"
+case "$*" in
+  *"is-enabled mm-fake-static.service"*) echo static ;;
+  *is-enabled*) echo enabled ;;
+  *is-active*) exit 3 ;;
+esac
+exit 0''');
+    final c = core();
+    expect((await run(c, 'install'))['state'], 'succeeded');
+    final job = await run(c, 'remove');
+    expect(job['state'], 'succeeded', reason: log(job));
+    final calls = File(p.join(ctl, 'systemctl.log')).readAsLinesSync();
+    expect(calls.where((l) => l.startsWith('--user disable')), ['--user disable mm-fake.timer']);
+    expect(log(job), contains('systemctl --user disable mm-fake.timer'));
+  });
+
   test('install records the bar state of an app never placed through the Manager', () async {
     final c = core();
     expect((await run(c, 'install'))['state'], 'succeeded');

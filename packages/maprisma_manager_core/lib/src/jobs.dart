@@ -1619,6 +1619,21 @@ final class JobEngine {
     _persist(r.job);
   }
 
+  /// A remove disables the app's own enabled units (Price Watch's timer): their files go with
+  /// the app, and an enabled one would leave its link in `<target>.wants` behind. Units written at
+  /// runtime (`runtime: true`, e.g. Narrator's reader, shared with Omarchy) stay as they are.
+  Future<void> _disableUnits(_Run r) async {
+    if (ctx.runner.which('systemctl') == null) return;
+    for (final u in r.app.units) {
+      if (u.runtime) continue;
+      final state = await ctx.runner.run(['systemctl', '--user', 'is-enabled', u.name], timeout: const Duration(seconds: 10));
+      if (!const {'enabled', 'enabled-runtime'}.contains(state.stdout.trim())) continue;
+      r.log.note(trf('systemctl --user disable {0}', [u.name]));
+      final s = await ctx.runner.run(['systemctl', '--user', 'disable', u.name], timeout: const Duration(seconds: 60));
+      if (!s.ok) r.log.note(trf('disabling {0} failed: {1}', [u.name, s.stderr.trim()]));
+    }
+  }
+
   Future<void> _postSteps(_Run r, List<String> steps) async {
     for (final step in steps) {
       final argv = switch (step) {
@@ -1927,6 +1942,7 @@ final class JobEngine {
     r.committed = true;
     r.job['committed'] = true;
     await _stopApp(r);
+    await _disableUnits(r);
     final steps = plan.recipe?.steps ?? const <RecipeStep>[];
     try {
       await runRecipe(ctx, steps, StepWhen.before, r.log.note);

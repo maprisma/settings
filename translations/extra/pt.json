@@ -508,5 +508,8 @@
   "systemctl is not available": "systemctl não está disponível",
   "systemctl exited with code {0}": "systemctl encerrou com o código {0}",
   "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Verifica apps Maprisma instalados após atualizações e obtém avisos de compatibilidade de maprisma.com.",
-  "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidade de desktop (atualize a lista para instalar a correção):\n{0}"
+  "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidade de desktop (atualize a lista para instalar a correção):\n{0}",
+  "Find products and the shop pages that offer them": "Encontrar produtos e as páginas das lojas que os vendem",
+  "systemctl --user disable {0}": "systemctl --user disable {0}",
+  "disabling {0} failed: {1}": "Falha ao desativar {0}: {1}"
 }

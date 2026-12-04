@@ -392,7 +392,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Latest release",
     "Launched: {0}": "Launched: {0}",
     "Launched: {0} · Could not restore: {1}": "Launched: {0} · Could not restore: {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.",
     "Layout preset · Workspace {0}": "Layout preset · Workspace {0}",
     "Left": "Left",
     "Left of the others": "Left of the others",
@@ -2063,7 +2063,10 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl is not available",
     "systemctl exited with code {0}": "systemctl exited with code {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Desktop compatibility issue (refresh updates to install the fix):\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Desktop compatibility issue (refresh updates to install the fix):\n{0}",
+    "Find products and the shop pages that offer them": "Find products and the shop pages that offer them",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "disabling {0} failed: {1}"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -2457,7 +2460,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Neuestes Release",
     "Launched: {0}": "Gestartet: {0}",
     "Launched: {0} · Could not restore: {1}": "Gestartet: {0} · Nicht wiederhergestellt: {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Mit KI prüfen), Mail und die KI-Updates von Maprisma Settings verwenden ihn. Automatisch nimmt den ersten installierten Helfer, der die Aufgabe kann.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Mit KI prüfen), Mail, Price Watch und die KI-Updates von Maprisma Settings verwenden ihn. Automatisch nimmt den ersten installierten Helfer, der die Aufgabe kann.",
     "Layout preset · Workspace {0}": "Layout-Preset · Arbeitsfläche {0}",
     "Left": "Links",
     "Left of the others": "Links neben den anderen",
@@ -4128,7 +4131,10 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl ist nicht verfügbar",
     "systemctl exited with code {0}": "systemctl wurde mit Code {0} beendet",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Prüft installierte Maprisma-Apps nach Desktop- oder System-Upgrades und lädt Kompatibilitätshinweise von maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Desktop-Kompatibilitätsproblem (Updates aktualisieren, um den Fix zu installieren):\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Desktop-Kompatibilitätsproblem (Updates aktualisieren, um den Fix zu installieren):\n{0}",
+    "Find products and the shop pages that offer them": "Produkte und die Shopseiten finden, die sie anbieten",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "Deaktivieren von {0} fehlgeschlagen: {1}"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -4522,7 +4528,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Dernière version",
     "Launched: {0}": "Lancé : {0}",
     "Launched: {0} · Could not restore: {1}": "Lancé : {0} · Non restauré : {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Vérifier avec l'IA), Mail et les mises à jour par l’IA de Maprisma Settings l’utilisent. Automatique prend le premier assistant installé capable de le faire.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Vérifier avec l'IA), Mail, Price Watch et les mises à jour par l’IA de Maprisma Settings l’utilisent. Automatique prend le premier assistant installé capable de le faire.",
     "Layout preset · Workspace {0}": "Préréglage de disposition · Espace de travail {0}",
     "Left": "Gauche",
     "Left of the others": "À gauche des autres",
@@ -6193,7 +6199,10 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl n'est pas disponible",
     "systemctl exited with code {0}": "systemctl s'est terminé avec le code {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Vérifie les apps Maprisma installées après une mise à niveau et récupère les avis de compatibilité sur maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problème de compatibilité du bureau (actualisez les mises à jour pour installer le correctif) :\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problème de compatibilité du bureau (actualisez les mises à jour pour installer le correctif) :\n{0}",
+    "Find products and the shop pages that offer them": "Trouver des produits et les pages des boutiques qui les proposent",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "Désactivation de {0} échouée : {1}"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -6587,7 +6596,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Última versión",
     "Launched: {0}": "Iniciado: {0}",
     "Launched: {0} · Could not restore: {1}": "Iniciado: {0} · No restaurado: {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Revisar con IA), Mail y las actualizaciones con IA de Maprisma Settings lo usan. Automático elige el primer asistente instalado que pueda hacerlo.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Revisar con IA), Mail, Price Watch y las actualizaciones con IA de Maprisma Settings lo usan. Automático elige el primer asistente instalado que pueda hacerlo.",
     "Layout preset · Workspace {0}": "Preajuste de diseño · Espacio de trabajo {0}",
     "Left": "Izquierda",
     "Left of the others": "A la izquierda de las demás",
@@ -8258,7 +8267,10 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl no está disponible",
     "systemctl exited with code {0}": "systemctl terminó con el código {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Comprueba las apps Maprisma instaladas tras actualizaciones y obtiene avisos de compatibilidad desde maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidad de escritorio (actualiza la lista para instalar la corrección):\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidad de escritorio (actualiza la lista para instalar la corrección):\n{0}",
+    "Find products and the shop pages that offer them": "Encontrar productos y las páginas de tiendas que los ofrecen",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "Falló desactivar {0}: {1}"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -8652,7 +8664,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Ultima versione",
     "Launched: {0}": "Avviato: {0}",
     "Launched: {0} · Could not restore: {1}": "Avviato: {0} · Non ripristinato: {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Verifica con l'IA), Mail e gli aggiornamenti con l’IA di Maprisma Settings lo usano. Automatico sceglie il primo assistente installato in grado di farlo.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Verifica con l'IA), Mail, Price Watch e gli aggiornamenti con l’IA di Maprisma Settings lo usano. Automatico sceglie il primo assistente installato in grado di farlo.",
     "Layout preset · Workspace {0}": "Preset layout · Spazio di lavoro {0}",
     "Left": "Sinistra",
     "Left of the others": "A sinistra degli altri",
@@ -10323,7 +10335,10 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl non è disponibile",
     "systemctl exited with code {0}": "systemctl è uscito con codice {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Controlla le app Maprisma installate dopo aggiornamenti e scarica gli avvisi di compatibilità da maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema di compatibilità desktop (aggiorna l'elenco per installare la correzione):\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema di compatibilità desktop (aggiorna l'elenco per installare la correzione):\n{0}",
+    "Find products and the shop pages that offer them": "Trova prodotti e le pagine dei negozi che li offrono",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "Disattivazione di {0} non riuscita: {1}"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -10717,7 +10732,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Versão mais recente",
     "Launched: {0}": "Aberto: {0}",
     "Launched: {0} · Could not restore: {1}": "Aberto: {0} · Não restaurado: {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "O Launcher, o Theme, o Playground, o Notifier (Verificar com IA), o Mail e as atualizações por IA do Maprisma Settings usam-no. O Automático escolhe o primeiro assistente instalado capaz de o fazer.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "O Launcher, o Theme, o Playground, o Notifier (Verificar com IA), o Mail, o Price Watch e as atualizações por IA do Maprisma Settings usam-no. O Automático escolhe o primeiro assistente instalado capaz de o fazer.",
     "Layout preset · Workspace {0}": "Predefinição de layout · Espaço de trabalho {0}",
     "Left": "Esquerda",
     "Left of the others": "À esquerda das outras",
@@ -12388,7 +12403,10 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl não está disponível",
     "systemctl exited with code {0}": "systemctl encerrou com o código {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Verifica apps Maprisma instalados após atualizações e obtém avisos de compatibilidade de maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidade de desktop (atualize a lista para instalar a correção):\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidade de desktop (atualize a lista para instalar a correção):\n{0}",
+    "Find products and the shop pages that offer them": "Encontrar produtos e as páginas das lojas que os vendem",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "Falha ao desativar {0}: {1}"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -12782,7 +12800,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Nieuwste release",
     "Launched: {0}": "Gestart: {0}",
     "Launched: {0} · Could not restore: {1}": "Gestart: {0} · Niet hersteld: {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Controleren met AI), Mail en de AI-updates van Maprisma Settings gebruiken hem. Automatisch kiest de eerste geïnstalleerde helper die het kan.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Launcher, Theme, Playground, Notifier (Controleren met AI), Mail, Price Watch en de AI-updates van Maprisma Settings gebruiken hem. Automatisch kiest de eerste geïnstalleerde helper die het kan.",
     "Layout preset · Workspace {0}": "Indelingspreset · Werkblad {0}",
     "Left": "Links",
     "Left of the others": "Links van de andere",
@@ -14453,7 +14471,10 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl is niet beschikbaar",
     "systemctl exited with code {0}": "systemctl eindigde met code {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Controleert geïnstalleerde Maprisma-apps na upgrades en haalt compatibiliteitsmeldingen op van maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Bureaubladcompatibiliteitsprobleem (vernieuw updates om de fix te installeren):\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Bureaubladcompatibiliteitsprobleem (vernieuw updates om de fix te installeren):\n{0}",
+    "Find products and the shop pages that offer them": "Producten vinden en de winkelpagina's die ze aanbieden",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "Uitschakelen van {0} mislukt: {1}"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -14847,7 +14868,7 @@ const catalogs = <String, Map<String, String>>{
     "Latest release": "Najnowsze wydanie",
     "Launched: {0}": "Uruchomiono: {0}",
     "Launched: {0} · Could not restore: {1}": "Uruchomiono: {0} · Nie przywrócono: {1}",
-    "Launcher, Theme, Playground, Notifier (Check with AI), Mail and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Używają go Launcher, Theme, Playground, Notifier (Sprawdź z AI), Mail i aktualizacje przez AI w Maprisma Settings. Automatycznie wybiera pierwszego zainstalowanego asystenta, który to potrafi.",
+    "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.": "Używają go Launcher, Theme, Playground, Notifier (Sprawdź z AI), Mail, Price Watch i aktualizacje przez AI w Maprisma Settings. Automatycznie wybiera pierwszego zainstalowanego asystenta, który to potrafi.",
     "Layout preset · Workspace {0}": "Preset układu · Obszar roboczy {0}",
     "Left": "Lewa",
     "Left of the others": "Na lewo od pozostałych",
@@ -16518,6 +16539,9 @@ const catalogs = <String, Map<String, String>>{
     "systemctl is not available": "systemctl nie jest dostępny",
     "systemctl exited with code {0}": "systemctl zakończył się kodem {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Sprawdza zainstalowane aplikacje Maprisma po aktualizacjach i pobiera komunikaty zgodności z maprisma.com.",
-    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problem zgodności pulpitu (odśwież aktualizacje, aby zainstalować poprawkę):\n{0}"
+    "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problem zgodności pulpitu (odśwież aktualizacje, aby zainstalować poprawkę):\n{0}",
+    "Find products and the shop pages that offer them": "Znajduj produkty i strony sklepów, które je oferują",
+    "systemctl --user disable {0}": "systemctl --user disable {0}",
+    "disabling {0} failed: {1}": "Wyłączenie {0} nie powiodło się: {1}"
   }
 };

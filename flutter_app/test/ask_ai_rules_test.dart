@@ -55,6 +55,11 @@ Map<String, dynamic> _view({
   ],
   'answers': [
     {'id': 'playground.chat', 'app': 'playground', 'label': 'Chat'},
+    {
+      'id': 'pricewatch.search',
+      'app': 'pricewatch',
+      'label': 'Find products and the shop pages that offer them',
+    },
   ],
 };
 
@@ -117,6 +122,11 @@ void main() {
       expect(find.text('Uninstall apps'), findsOneWidget);
       expect(find.text('AUR'), findsOneWidget);
       expect(find.text('Chat'), findsOneWidget);
+      expect(
+        find.text('Find products and the shop pages that offer them'),
+        findsOneWidget,
+      );
+      expect(find.text('Maprisma Price Watch'), findsOneWidget);
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('ask-ai-actions-launcher.remove')),

@@ -28,6 +28,7 @@ class AskAiRulesState extends State<AskAiRules> {
     'notifier': 'Maprisma Notifier',
     'playground': 'Maprisma Playground',
     'mail': 'Maprisma Mail',
+    'pricewatch': 'Maprisma Price Watch',
   };
 
   @override

@@ -215,7 +215,7 @@ exit 1''');
         'maprisma-theme': null,
         'maprisma-playground': 'maprisma/playground',
         'maprisma-mail': 'maprisma/mail',
-        'maprisma-price-watch': null,
+        'maprisma-price-watch': 'maprisma/price-watch',
         'maprisma-chords': null,
         'maprisma-radio': 'maprisma/radio',
         'maprisma-display': null,

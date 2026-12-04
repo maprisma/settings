@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.1" date="2026-12-04">
+      <description>
+        <ul>
+          <li>Maprisma Apps: Maprisma Price Watch installs and updates from GitHub (maprisma/price-watch), with all its icons and its background-check timer; removing it stops and disables the timer</li>
+          <li>AI: Price Watch's product search is listed among the answers that are always on</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-03">
       <description>
         <ul>

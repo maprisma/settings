@@ -510,7 +510,7 @@ final List<AppEntry> builtinCatalog = [
     appIcon: 'com.maprisma.PriceWatch',
     name: 'Maprisma Price Watch',
     kind: 'flutter + rust',
-    inputs: [Input('maprisma-price-watch', note: 'local only until it is published as maprisma/price-watch')],
+    inputs: [Input('maprisma-price-watch', github: 'maprisma/price-watch')],
     components: [
       Component(
         id: 'main',
@@ -533,7 +533,12 @@ final List<AppEntry> builtinCatalog = [
           InstalledPath('{apps}/com.maprisma.PriceWatch.desktop', PathKind.file),
           InstalledPath('{apps}/${_c}PriceWatch.desktop', PathKind.file),
           InstalledPath('{icons}/com.maprisma.PriceWatch.svg', PathKind.file),
+          InstalledPath('{data}/icons/hicolor/symbolic/apps/com.maprisma.PriceWatch-symbolic.svg', PathKind.file),
           InstalledPath('{icons}/${_c}PriceWatch-symbolic.svg', PathKind.file),
+          InstalledPath('{icons}/${_c}PriceWatch-attention-symbolic.svg', PathKind.file, note: 'the bar icon when a check needs attention'),
+          InstalledPath('{icons}/${_c}PriceWatch-drops-symbolic.svg', PathKind.file, note: 'the bar icon when prices dropped'),
+          InstalledPath('{icons}/${_c}PriceWatch-paused-symbolic.svg', PathKind.file, note: 'the bar icon while checks are paused'),
+          InstalledPath('{icons}/${_c}PriceWatch-running-active-symbolic.svg', PathKind.file, note: 'the bar icon while a check runs'),
           InstalledPath('{autostart}/${_c}PriceWatch.Tray.desktop', PathKind.file, note: 'the tray on KDE and Hyprland'),
           InstalledPath('{units}/maprisma-price-watch.service', PathKind.file),
           InstalledPath('{units}/maprisma-price-watch.timer', PathKind.file, note: 'enabled only when background checks are on'),
@@ -543,6 +548,12 @@ final List<AppEntry> builtinCatalog = [
     data: [
       DataPath('{config}/maprisma-price-watch', note: 'settings'),
       DataPath('{state}/maprisma-price-watch', note: 'watches, price history, shops, vendor lists (watch.db)'),
+    ],
+    // Written by install-local; the timer is enabled from the app (Settings › Background checks).
+    // A remove stops both and disables the timer before its file goes.
+    units: [
+      UnitRef('maprisma-price-watch.timer', note: 'background checks, enabled from the app'),
+      UnitRef('maprisma-price-watch.service', note: 'one run of the due checks, started by the timer'),
     ],
     processes: [
       ProcessMatch(MatchKind.exeUnder, '{lib}/maprisma-price-watch', note: 'window and core'),

@@ -163,6 +163,24 @@ General:
 - **Processes:** everything whose exe is under `~/.local/lib/maprisma-playground`; agents it asks
   end with the app.
 - **Git:** origin maprisma/playground.
+
+## pricewatch: maprisma-price-watch (`tools/install-local`, added 2026-12-04)
+
+- **Build:** flutter, `dart compile exe` (the core), cargo in `bar/` (applet, tray).
+- **Files:**
+  - `~/.local/lib/maprisma-price-watch/` (atomic swap), with the app and `bin/maprisma-price-watch-core`;
+    links `bin/maprisma-price-watch{,-core}`; `bin/maprisma-price-watch-{tray,applet}` are copies
+  - `apps/com.maprisma.PriceWatch.desktop`, `apps/CPriceWatch.desktop`
+  - `icons/com.maprisma.PriceWatch.svg`, `share/icons/hicolor/symbolic/apps/com.maprisma.PriceWatch-symbolic.svg`,
+    `icons/CPriceWatch{,-attention,-drops,-paused,-running-active}-symbolic.svg`
+  - `autostart/CPriceWatch.Tray.desktop` (the tray, KDE and Hyprland)
+  - `~/.config/systemd/user/maprisma-price-watch.{service,timer}` (the timer is enabled only from the
+    app's Settings › Background checks; a remove stops both and disables the timer)
+- **Data:** `~/.config/maprisma-price-watch/` (settings), `~/.local/state/maprisma-price-watch/` (watch.db).
+- **Bar:** COSMIC `CPriceWatch`; KDE tray id `maprisma-price-watch`.
+- **Processes:** everything whose exe is under `~/.local/lib/maprisma-price-watch`, the tray and the applet.
+- **Git:** origin maprisma/price-watch (public). Its releases (v0.1.1+) carry an AppImage and a tarball;
+  Settings doesn't use them: updates build the GitHub source with `tools/install-local`, like Playground.
 ## tiling: maprisma-kwin-scripts (KDE)
 
 - **Files:**
