@@ -77,6 +77,29 @@ void main() {
     await expectLater(core.call('bar.remove', {'entry': 'clock'}), throwsA(isA<RouteError>()));
   });
 
+  test('placing a stopped tray on Hyprland starts it immediately', () async {
+    bar({'version': 1, 'left': ['launcher', 'workspaces'], 'center': ['clock'], 'right': ['tray', 'power'], 'hidden': ['tray:maprisma-wlan-monitor']});
+    w.install('wlan');
+    w.writeFile(autostart('wlan'), '[Desktop Entry]\nHidden=true\nExec=x\n');
+    final exe = w.paths.expand(findApp('wlan')!.bar.kdeTrayExe!);
+    final core = hypr();
+    final started = <String>[];
+    final b = Bar(core.ctx)
+      ..startTray = ((e, args) async {
+        started.add(e);
+        return true;
+      });
+    var r = await b.place({'app': 'wlan', 'area': 'center'});
+    expect(r['trayStarted'], isTrue);
+    expect(started, [exe]);
+    // already running: not started a second time
+    w.process(701, exe: exe);
+    started.clear();
+    r = await b.move({'app': 'wlan', 'area': 'right', 'index': 0});
+    expect(r.containsKey('trayStarted'), isFalse);
+    expect(started, isEmpty);
+  });
+
   test('trays in the bar\'s tray group stay in the group when something else moves', () async {
     bar({'version': 1, 'left': ['launcher'], 'center': ['clock'], 'right': ['tray', 'power']});
     w.install('llm');

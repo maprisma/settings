@@ -461,6 +461,16 @@ final class Bar {
         final result = <String, dynamic>{'id': id, 'app': ?a?.id, 'placed': placed, 'written': written, 'area': ?at?.area.name, 'index': ?at?.index, 'hidden': hidden};
         if (autostart != null) {
           result['autostart'] = File(autostart).existsSync() ? (setDesktopHidden(paths, autostart, !placed) ? 'changed' : 'unchanged') : 'missing';
+          // The change shows now, not only after the next login: a tray put in starts right away
+          // (one taken out stays hidden via bar.json's hidden list).
+          if (placed && a != null && a.bar.kdeTrayExe != null && startTray != null) {
+            final exe = paths.expand(a.bar.kdeTrayExe!);
+            final targets = {exe, ?_resolved(exe)};
+            final trays = [for (final pr in procs) if (pr.exe != null && targets.any((t) => p.equals(pr.exe!, t))) pr];
+            if (trays.isEmpty) {
+              result['trayStarted'] = await startTray!(exe, a.bar.kdeTrayArgs);
+            }
+          }
         }
         if (a != null && remember) {
           _remember(a, placed: placed, at: placed && at != null ? (area: at.area, index: at.index) : null);
