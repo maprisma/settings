@@ -403,7 +403,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Local",
     "Local Whisper": "Local Whisper",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.",
     "Local apps": "Local apps",
     "Lock the screen after": "Lock the screen after",
     "Loose": "Loose",
@@ -918,7 +917,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Where it exists",
     "Which of your folders Ask AI may look into.": "Which of your folders Ask AI may look into.",
     "Which region's character shapes CJK text uses where the text does not say": "Which region's character shapes CJK text uses where the text does not say",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.",
     "Whisper language code": "Whisper language code",
     "Wi-Fi": "Wi-Fi",
     "Window": "Window",
@@ -2069,7 +2067,9 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "Refresh AI helpers",
     "Your question goes to {0}.": "Your question goes to {0}.",
     "Ask to approve new AI helpers for mail": "Ask to approve new AI helpers for mail",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings."
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -2474,7 +2474,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Lokal",
     "Local Whisper": "Lokales Whisper",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "Lokales Whisper hält sein Modell für schnelle Antworten geladen und entlädt es nach dieser Leerlaufzeit.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Lokales Whisper läuft auf diesem PC; Online schickt den Ton an OpenAI oder Groq; Voxtype, Superwhisper und Omarchy tippen den Text selbst.",
     "Local apps": "Lokale Apps",
     "Lock the screen after": "Bildschirm sperren nach",
     "Loose": "Locker",
@@ -2989,7 +2988,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Wo es liegt",
     "Which of your folders Ask AI may look into.": "In welche deiner Ordner Ask AI schauen darf.",
     "Which region's character shapes CJK text uses where the text does not say": "Welche regionalen Zeichenformen CJK-Text nutzt, wo der Text es nicht angibt",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "Während es zuhört, bleibt das Mikrofon offen. Nur kurze Sprachabschnitte werden in Text umgewandelt, auf diesem PC; nichts wird gespeichert oder online gesendet.",
     "Whisper language code": "Whisper-Sprachcode",
     "Wi-Fi": "WLAN",
     "Window": "Fenster",
@@ -4140,7 +4138,9 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "KI-Helfer aktualisieren",
     "Your question goes to {0}.": "Deine Frage geht an {0}.",
     "Ask to approve new AI helpers for mail": "Vor dem ersten Senden an einen neuen KI-Helfer um Freigabe bitten",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Gilt für jedes Ask AI in Maprisma Mail, auch für Antworten. Mail sendet Mails nur an einen Helfer, den du für sein Ziel freigegeben hast (den Helfer und die Adresse eines Modellservers); jeder Helfer kann sie an andere Dienste weitergeben. Aus: Mail fragt nie und nutzt nur bereits freigegebene Helfer. Die Kontoeinstellungen von Mail können das nur weiter einschränken."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Gilt für jedes Ask AI in Maprisma Mail, auch für Antworten. Mail sendet Mails nur an einen Helfer, den du für sein Ziel freigegeben hast (den Helfer und die Adresse eines Modellservers); jeder Helfer kann sie an andere Dienste weitergeben. Aus: Mail fragt nie und nutzt nur bereits freigegebene Helfer. Die Kontoeinstellungen von Mail können das nur weiter einschränken.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper wandelt Sprache mit dem installierten Modell in Text um; Online schickt den Ton an OpenAI oder Groq; Voxtype, Superwhisper und Omarchy tippen den Text selbst.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Während es zuhört, bleibt das Mikrofon offen. Nur kurze Sprachabschnitte werden mit dem installierten Whisper-Modell in Text umgewandelt; Maprisma Settings lädt deine Aufnahmen weder hoch noch speichert es sie."
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -4545,7 +4545,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Local",
     "Local Whisper": "Whisper local",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "Whisper local garde son modèle chargé pour répondre vite et le décharge après ce temps d’inactivité.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper local tourne sur ce PC ; En ligne envoie le son à OpenAI ou Groq ; Voxtype, Superwhisper et Omarchy tapent le texte eux-mêmes.",
     "Local apps": "Applications locales",
     "Lock the screen after": "Verrouiller l'écran après",
     "Loose": "Souple",
@@ -5060,7 +5059,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Où elle se trouve",
     "Which of your folders Ask AI may look into.": "Les dossiers que Ask AI peut consulter.",
     "Which region's character shapes CJK text uses where the text does not say": "Les formes régionales utilisées par le texte CJK quand le texte ne le précise pas",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "Pendant l'écoute, le microphone reste ouvert. Seuls de courts passages de parole sont transcrits, sur ce PC ; rien n'est enregistré ni envoyé en ligne.",
     "Whisper language code": "Code de langue Whisper",
     "Wi-Fi": "Wi-Fi",
     "Window": "Fenêtre",
@@ -6211,7 +6209,9 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "Actualiser les assistants IA",
     "Your question goes to {0}.": "Votre question est envoyée à {0}.",
     "Ask to approve new AI helpers for mail": "Demander l'autorisation pour un nouvel assistant IA pour les e-mails",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "S'applique à chaque Ask AI de Maprisma Mail, réponses comprises. Mail n'envoie les e-mails qu'à un assistant que vous avez autorisé pour sa destination (l'assistant, et l'adresse d'un serveur de modèles) ; tout assistant peut les transmettre à d'autres services. Désactivé : Mail ne demande jamais et n'utilise que les assistants déjà autorisés. Les réglages de compte de Mail ne peuvent que restreindre davantage."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "S'applique à chaque Ask AI de Maprisma Mail, réponses comprises. Mail n'envoie les e-mails qu'à un assistant que vous avez autorisé pour sa destination (l'assistant, et l'adresse d'un serveur de modèles) ; tout assistant peut les transmettre à d'autres services. Désactivé : Mail ne demande jamais et n'utilise que les assistants déjà autorisés. Les réglages de compte de Mail ne peuvent que restreindre davantage.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper transcrit la parole en texte à l’aide du modèle installé ; En ligne envoie le son à OpenAI ou Groq ; Voxtype, Superwhisper et Omarchy tapent le texte eux-mêmes.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Pendant l’écoute, le microphone reste ouvert. Seuls de courts passages de parole sont transcrits à l’aide du modèle Whisper installé ; Maprisma Settings ne téléverse ni ne conserve vos enregistrements."
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -6616,7 +6616,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Local",
     "Local Whisper": "Whisper local",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "Whisper local mantiene su modelo cargado para responder rápido y lo descarga tras este tiempo de inactividad.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper local se ejecuta en este PC; En línea envía el audio a OpenAI o Groq; Voxtype, Superwhisper y Omarchy escriben el texto ellos mismos.",
     "Local apps": "Apps locales",
     "Lock the screen after": "Bloquear la pantalla tras",
     "Loose": "Flexible",
@@ -7131,7 +7130,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Dónde está",
     "Which of your folders Ask AI may look into.": "Qué carpetas tuyas puede consultar Ask AI.",
     "Which region's character shapes CJK text uses where the text does not say": "Qué formas regionales usa el texto CJK cuando el texto no lo indica",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "Mientras escucha, el micrófono queda abierto. Solo fragmentos cortos de voz se convierten en texto, en este PC; nada se guarda ni se envía en línea.",
     "Whisper language code": "Código de idioma de Whisper",
     "Wi-Fi": "Wi-Fi",
     "Window": "Ventana",
@@ -8282,7 +8280,9 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "Actualizar asistentes de IA",
     "Your question goes to {0}.": "Tu pregunta va a {0}.",
     "Ask to approve new AI helpers for mail": "Pedir aprobación para un nuevo asistente de IA para el correo",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Se aplica a cada Ask AI de Maprisma Mail, también a las respuestas. Mail solo envía correo a un asistente que hayas aprobado para su destino (el asistente y la dirección de un servidor de modelos); cualquier asistente puede pasarlo a otros servicios. Desactivado: Mail nunca pregunta y solo usa asistentes ya aprobados. Los ajustes de cuenta de Mail solo pueden restringirlo más."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Se aplica a cada Ask AI de Maprisma Mail, también a las respuestas. Mail solo envía correo a un asistente que hayas aprobado para su destino (el asistente y la dirección de un servidor de modelos); cualquier asistente puede pasarlo a otros servicios. Desactivado: Mail nunca pregunta y solo usa asistentes ya aprobados. Los ajustes de cuenta de Mail solo pueden restringirlo más.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper convierte la voz en texto usando el modelo instalado; En línea envía el audio a OpenAI o Groq; Voxtype, Superwhisper y Omarchy escriben el texto ellos mismos.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Mientras escucha, el micrófono queda abierto. Solo fragmentos cortos de voz se convierten en texto usando el modelo Whisper instalado; Maprisma Settings no sube ni guarda tus grabaciones."
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -8687,7 +8687,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Locale",
     "Local Whisper": "Whisper locale",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "Whisper locale tiene il modello caricato per risposte rapide e lo scarica dopo questo tempo di inattività.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper locale gira su questo PC; Online invia l’audio a OpenAI o Groq; Voxtype, Superwhisper e Omarchy scrivono il testo da sé.",
     "Local apps": "App locali",
     "Lock the screen after": "Blocca lo schermo dopo",
     "Loose": "Morbida",
@@ -9202,7 +9201,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Dove si trova",
     "Which of your folders Ask AI may look into.": "Quali delle tue cartelle Ask AI può consultare.",
     "Which region's character shapes CJK text uses where the text does not say": "Quali forme regionali usa il testo CJK quando il testo non lo indica",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "Mentre ascolta, il microfono resta aperto. Solo brevi tratti di voce vengono trascritti, su questo PC; nulla viene salvato o inviato online.",
     "Whisper language code": "Codice lingua di Whisper",
     "Wi-Fi": "Wi-Fi",
     "Window": "Finestra",
@@ -10353,7 +10351,9 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "Aggiorna assistenti IA",
     "Your question goes to {0}.": "La tua domanda va a {0}.",
     "Ask to approve new AI helpers for mail": "Chiedi approvazione per un nuovo assistente IA per la posta",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Vale per ogni Ask AI in Maprisma Mail, anche per le risposte. Mail invia la posta solo a un assistente che hai approvato per la sua destinazione (l'assistente e l'indirizzo di un server di modelli); qualsiasi assistente può passarla ad altri servizi. Disattivato: Mail non chiede mai e usa solo assistenti già approvati. Le impostazioni degli account di Mail possono solo limitarlo ulteriormente."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Vale per ogni Ask AI in Maprisma Mail, anche per le risposte. Mail invia la posta solo a un assistente che hai approvato per la sua destinazione (l'assistente e l'indirizzo di un server di modelli); qualsiasi assistente può passarla ad altri servizi. Disattivato: Mail non chiede mai e usa solo assistenti già approvati. Le impostazioni degli account di Mail possono solo limitarlo ulteriormente.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper trasforma la voce in testo usando il modello installato; Online invia l’audio a OpenAI o Groq; Voxtype, Superwhisper e Omarchy scrivono il testo da sé.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Mentre ascolta, il microfono resta aperto. Solo brevi tratti di voce vengono trascritti usando il modello Whisper installato; Maprisma Settings non carica né salva le tue registrazioni."
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -10758,7 +10758,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Local",
     "Local Whisper": "Whisper local",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "O Whisper local mantém o modelo carregado para respostas rápidas e descarrega-o após este tempo de inatividade.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "O Whisper local corre neste PC; Online envia o áudio para a OpenAI ou a Groq; Voxtype, Superwhisper e Omarchy escrevem o texto eles próprios.",
     "Local apps": "Apps locais",
     "Lock the screen after": "Bloquear a tela após",
     "Loose": "Flexível",
@@ -11273,7 +11272,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Onde se encontra",
     "Which of your folders Ask AI may look into.": "Quais das suas pastas o Ask AI pode consultar.",
     "Which region's character shapes CJK text uses where the text does not say": "Que formas regionais o texto CJK usa quando o texto não o indica",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "Enquanto ouve, o microfone fica aberto. Só pequenos trechos de fala são convertidos em texto, neste PC; nada é guardado nem enviado online.",
     "Whisper language code": "Código de idioma do Whisper",
     "Wi-Fi": "Wi-Fi",
     "Window": "Janela",
@@ -12424,7 +12422,9 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "Atualizar assistentes de IA",
     "Your question goes to {0}.": "Sua pergunta vai para {0}.",
     "Ask to approve new AI helpers for mail": "Pedir aprovação para um novo assistente de IA para e-mail",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Aplica-se a cada Ask AI do Maprisma Mail, também às respostas. O Mail só envia e-mail a um assistente que você aprovou para o seu destino (o assistente e o endereço de um servidor de modelos); qualquer assistente pode passá-lo a outros serviços. Desligado: o Mail nunca pergunta e usa só assistentes já aprovados. As definições de conta do Mail só podem restringir isto ainda mais."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Aplica-se a cada Ask AI do Maprisma Mail, também às respostas. O Mail só envia e-mail a um assistente que você aprovou para o seu destino (o assistente e o endereço de um servidor de modelos); qualquer assistente pode passá-lo a outros serviços. Desligado: o Mail nunca pergunta e usa só assistentes já aprovados. As definições de conta do Mail só podem restringir isto ainda mais.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "O Whisper converte a fala em texto usando o modelo instalado; Online envia o áudio para a OpenAI ou a Groq; Voxtype, Superwhisper e Omarchy escrevem o texto eles próprios.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Enquanto ouve, o microfone fica aberto. Só pequenos trechos de fala são convertidos em texto usando o modelo Whisper instalado; o Maprisma Settings não envia nem guarda as suas gravações."
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -12829,7 +12829,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Lokaal",
     "Local Whisper": "Lokale Whisper",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "Lokale Whisper houdt zijn model geladen voor snelle antwoorden en ontlaadt het na deze inactieve tijd.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Lokale Whisper draait op deze pc; Online stuurt de audio naar OpenAI of Groq; Voxtype, Superwhisper en Omarchy typen de tekst zelf.",
     "Local apps": "Lokale apps",
     "Lock the screen after": "Scherm vergrendelen na",
     "Loose": "Ruim",
@@ -13344,7 +13343,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Waar deze staat",
     "Which of your folders Ask AI may look into.": "Welke van je mappen Ask AI mag bekijken.",
     "Which region's character shapes CJK text uses where the text does not say": "Welke regionale tekenvormen CJK-tekst gebruikt als de tekst het niet aangeeft",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "Terwijl het luistert, blijft de microfoon open. Alleen korte stukjes spraak worden omgezet in tekst, op deze pc; niets wordt bewaard of online verstuurd.",
     "Whisper language code": "Whisper-taalcode",
     "Wi-Fi": "Wifi",
     "Window": "Venster",
@@ -14495,7 +14493,9 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "AI-helpers vernieuwen",
     "Your question goes to {0}.": "Je vraag gaat naar {0}.",
     "Ask to approve new AI helpers for mail": "Om goedkeuring vragen voor een nieuwe AI-helper voor mail",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Geldt voor elke Ask AI in Maprisma Mail, ook voor antwoorden. Mail stuurt mail alleen naar een helper die je voor zijn bestemming hebt goedgekeurd (de helper en het adres van een modelserver); elke helper kan haar doorgeven aan andere diensten. Uit: Mail vraagt nooit en gebruikt alleen al goedgekeurde helpers. De accountinstellingen van Mail kunnen dit alleen verder beperken."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Geldt voor elke Ask AI in Maprisma Mail, ook voor antwoorden. Mail stuurt mail alleen naar een helper die je voor zijn bestemming hebt goedgekeurd (de helper en het adres van een modelserver); elke helper kan haar doorgeven aan andere diensten. Uit: Mail vraagt nooit en gebruikt alleen al goedgekeurde helpers. De accountinstellingen van Mail kunnen dit alleen verder beperken.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper zet spraak om in tekst met het geïnstalleerde model; Online stuurt de audio naar OpenAI of Groq; Voxtype, Superwhisper en Omarchy typen de tekst zelf.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Terwijl het luistert, blijft de microfoon open. Alleen korte stukjes spraak worden omgezet in tekst met het geïnstalleerde Whisper-model; Maprisma Settings uploadt of bewaart je opnamen niet."
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -14900,7 +14900,6 @@ const catalogs = <String, Map<String, String>>{
     "Local": "Lokalna",
     "Local Whisper": "Lokalny Whisper",
     "Local Whisper keeps its model loaded for fast answers and unloads it after this idle time.": "Lokalny Whisper trzyma model w pamięci dla szybkich odpowiedzi i zwalnia go po tym czasie bezczynności.",
-    "Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Lokalny Whisper działa na tym komputerze; Online wysyła dźwięk do OpenAI lub Groq; Voxtype, Superwhisper i Omarchy same wpisują tekst.",
     "Local apps": "Aplikacje lokalne",
     "Lock the screen after": "Zablokuj ekran po",
     "Loose": "Luźna",
@@ -15415,7 +15414,6 @@ const catalogs = <String, Map<String, String>>{
     "Where it exists": "Gdzie się znajduje",
     "Which of your folders Ask AI may look into.": "Które z Twoich folderów Ask AI może przeglądać.",
     "Which region's character shapes CJK text uses where the text does not say": "Jakich regionalnych kształtów znaków używa tekst CJK, gdy tekst tego nie określa",
-    "While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.": "Podczas nasłuchiwania mikrofon pozostaje otwarty. Tylko krótkie fragmenty mowy są zamieniane na tekst, na tym komputerze; nic nie jest zapisywane ani wysyłane do sieci.",
     "Whisper language code": "Kod języka Whisper",
     "Wi-Fi": "Wi-Fi",
     "Window": "Okno",
@@ -16566,6 +16564,8 @@ const catalogs = <String, Map<String, String>>{
     "Refresh AI helpers": "Odśwież pomocników AI",
     "Your question goes to {0}.": "Twoje pytanie trafia do {0}.",
     "Ask to approve new AI helpers for mail": "Proś o zgodę na nowego pomocnika AI dla poczty",
-    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Dotyczy każdego Ask AI w Maprisma Mail, także odpowiedzi. Mail wysyła pocztę tylko do pomocnika, którego zatwierdziłeś dla jego celu (pomocnik i adres serwera modeli); każdy pomocnik może ją przekazać innym usługom. Wyłączone: Mail nigdy nie pyta i używa tylko już zatwierdzonych pomocników. Ustawienia kont w Mail mogą to tylko dalej ograniczać."
+    "Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server's address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail's own account settings can only restrict this further.": "Dotyczy każdego Ask AI w Maprisma Mail, także odpowiedzi. Mail wysyła pocztę tylko do pomocnika, którego zatwierdziłeś dla jego celu (pomocnik i adres serwera modeli); każdy pomocnik może ją przekazać innym usługom. Wyłączone: Mail nigdy nie pyta i używa tylko już zatwierdzonych pomocników. Ustawienia kont w Mail mogą to tylko dalej ograniczać.",
+    "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper zamienia mowę na tekst przy użyciu zainstalowanego modelu; Online wysyła dźwięk do OpenAI lub Groq; Voxtype, Superwhisper i Omarchy same wpisują tekst.",
+    "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Podczas nasłuchiwania mikrofon pozostaje otwarty. Tylko krótkie fragmenty mowy są zamieniane na tekst przy użyciu zainstalowanego modelu Whisper; Maprisma Settings nie wysyła ani nie zapisuje Twoich nagrań."
   }
 };

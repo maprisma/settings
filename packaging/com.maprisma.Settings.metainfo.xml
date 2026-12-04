@@ -20,6 +20,15 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.3" date="2026-12-04">
+      <description>
+        <ul>
+          <li>AI CLI: `ai-update` prints the destination and forwarding warning only when AI updates are enabled and the helper is ready, and pins that exact helper id for `ai.start` so it cannot switch helpers between printing and sending</li>
+          <li>Dictation: Whisper engine and wake-phrase descriptions now describe the installed model neutrally, stating that Maprisma Settings does not upload or store your recordings</li>
+          <li>Docs: updated `ai.helpers` protocol schema (`server?`, `address?`) and internal model-server comments</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.2" date="2026-12-04">
       <description>
         <ul>

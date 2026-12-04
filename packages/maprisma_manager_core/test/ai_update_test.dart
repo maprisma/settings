@@ -275,4 +275,91 @@ void main() {
       expect(flags, contains(f));
     }
   });
+
+  group('CLI ai-update', () {
+    test('does not print destination when AI updates are off or helper is not ready', () async {
+      // AI updates off
+      final outOff = _Capture();
+      expect(await runCli(['ai-update'], service: core, out: outOff), 1);
+      expect(outOff.text, isNot(contains('Asking ')));
+
+      // AI updates on, requested helper not installed / not signed in
+      await core.call('settings.set', {'key': 'ai_updates', 'value': true});
+      final outNotReady = _Capture();
+      expect(await runCli(['ai-update', 'codex'], service: core, out: outNotReady), 1);
+      expect(outNotReady.text, isNot(contains('Asking ')));
+    });
+
+    test('pins the resolved ready helper id so ai.start cannot switch helpers after printing', () async {
+      await core.call('settings.set', {'key': 'ai_updates', 'value': true});
+      // Both Claude Code and Codex are installed and signed in; Automatic picks Claude Code first.
+      w.fake('codex', 'exit 0');
+      w.fake('bwrap', 'exit 0');
+      w.writeFile(p.join(w.home, '.codex/auth.json'), '{}');
+
+      final askedHelpers = <String>[];
+      core.ai.ask = (helper, prompt) async {
+        askedHelpers.add(helper);
+        return jsonEncode({'say': 'All up to date', 'actions': [], 'done': true});
+      };
+
+      final startParams = <Map<String, dynamic>>[];
+      final origStart = core.routes['ai.start']!;
+      core.routes['ai.start'] = (params) async {
+        startParams.add(Map<String, dynamic>.from(params));
+        // Simulate shared settings changing to codex between ai.helpers and ai.start.
+        await core.call('ai.set_helper', {'helper': 'codex'});
+        return origStart(params);
+      };
+
+      final out = _Capture();
+      expect(await runCli(['ai-update'], service: core, out: out), 0);
+      expect(
+        out.text,
+        contains(
+          'Asking Claude Code. Claude Code may pass your question on to other services (for example a cloud model); Maprisma cannot check this.',
+        ),
+      );
+      expect(startParams, [
+        {'helper': 'claude'},
+      ]);
+      expect(askedHelpers, ['claude']);
+    });
+
+    test('refuses instead of switching if the pinned helper becomes unavailable before ai.start', () async {
+      await core.call('settings.set', {'key': 'ai_updates', 'value': true});
+      w.fake('codex', 'exit 0');
+      w.fake('bwrap', 'exit 0');
+      w.writeFile(p.join(w.home, '.codex/auth.json'), '{}');
+
+      var asked = false;
+      core.ai.ask = (helper, prompt) async {
+        asked = true;
+        return jsonEncode({'say': 'Should not run', 'actions': [], 'done': true});
+      };
+
+      final origStart = core.routes['ai.start']!;
+      core.routes['ai.start'] = (params) async {
+        // Claude loses sign-in after ai.helpers printed it, while codex is still ready.
+        File(p.join(w.home, '.claude/.credentials.json')).deleteSync();
+        return origStart(params);
+      };
+
+      final out = _Capture();
+      expect(await runCli(['ai-update'], service: core, out: out), 1);
+      expect(out.text, contains('Asking Claude Code.'));
+      expect(asked, isFalse);
+    });
+  });
+}
+
+final class _Capture implements IOSink {
+  final _b = StringBuffer();
+  String get text => _b.toString();
+  @override
+  void writeln([Object? object = '']) => _b.writeln(object);
+  @override
+  void write(Object? object) => _b.write(object);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

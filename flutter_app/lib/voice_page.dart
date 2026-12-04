@@ -391,7 +391,7 @@ class VoicePageState extends State<VoicePage> with RoutePage {
         SettingsChoice<String>(
           key: const ValueKey('voice-engine'),
           title: tr('Engine'),
-          description: tr('Local Whisper runs on this PC; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.'),
+          description: tr('Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.'),
           value: engineSetting,
           choices: engineChoices(s),
           disabled: enginesOff(s),
@@ -709,7 +709,7 @@ class VoicePageState extends State<VoicePage> with RoutePage {
 
     return SettingsSection(
       title: tr('Wake phrase'),
-      note: tr('While it listens, the microphone stays open. Only short stretches of speech are turned into text, on this PC; nothing is stored or sent online.'),
+      note: tr('While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.'),
       children: [
         SettingsToggle(
           key: const ValueKey('voice-wake-enabled'),

@@ -396,7 +396,10 @@ void main() {
     final fake = await open(tester, _get(status: _wakeStatus(enabled: false), settings: {'wake_language': 'de'}));
     expect(find.text('Wake phrase'), findsOneWidget);
     expect(find.textContaining('the microphone stays open'), findsWidgets);
-    expect(find.textContaining('nothing is stored or sent online'), findsOneWidget);
+    expect(find.textContaining('using the installed Whisper model; Maprisma Settings does not upload or store your recordings'), findsOneWidget);
+    expect(find.textContaining('Whisper turns speech into text using the installed model'), findsOneWidget);
+    expect(find.textContaining('on this PC'), findsNothing);
+    expect(find.textContaining('nothing is stored or sent online'), findsNothing);
     expect(find.text('Off: the microphone is not listening for the phrase.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byKey(const ValueKey('voice-wake-phrase'))).controller!.text, 'Hey Linux');
     expect(find.descendant(of: find.byKey(const ValueKey('voice-wake-language')), matching: find.text('Deutsch')), findsOneWidget);

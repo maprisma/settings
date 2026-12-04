@@ -681,15 +681,19 @@ String sourcesTable(Map<String, dynamic> r) {
 
 /// `ai-update`: starts the AI's run and prints what it says and does until it ends.
 Future<int> _runAi(CoreService core, IOSink sink, String? helper, bool json) async {
+  var resolvedId = helper;
   if (!json) {
     // where the question goes, before anything is sent: the helper (a model server's address)
-    // and that it may pass the question on
+    // and that it may pass the question on; pin that exact id so ai.start cannot switch helpers
     final list = await core.call('ai.helpers');
     final id = helper ?? list['chosen'];
     final h = ((list['helpers'] as List?) ?? const []).cast<Map>().where((x) => x['id'] == id).firstOrNull;
-    if (h != null) sink.writeln('Asking ${helperDestination(h)}. ${helperForwardingWarning(h)}');
+    if (list['enabled'] == true && h != null && h['signed_in'] == true) {
+      resolvedId = h['id'] as String;
+      sink.writeln('Asking ${helperDestination(h)}. ${helperForwardingWarning(h)}');
+    }
   }
-  var run = (await core.call('ai.start', {'helper': ?helper}))['run'] as Map<String, dynamic>;
+  var run = (await core.call('ai.start', {'helper': ?resolvedId}))['run'] as Map<String, dynamic>;
   if (!json) sink.writeln('AI update with ${run['helperName']}');
   var shown = 0;
   String? phase;

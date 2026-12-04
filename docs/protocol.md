@@ -700,7 +700,7 @@ answers, 6 steps per answer, 20 steps per run; the same step at most twice. Stop
 a running `pub get` group and a job that can still be cancelled. Each run is saved as
 `$XDG_STATE_HOME/maprisma-settings/ai/<id>.json`.
 
-- `ai.helpers` → `{helpers: [{id, name, installed, signed_in, local, login, note, verified}], helper, auto, chosen, missing, file, enabled, busy, web_search, web_search_supported, web_search_reason}`:
+- `ai.helpers` → `{helpers: [{id, name, installed, signed_in, server?, address?, login, note, verified}], helper, auto, chosen, missing, file, enabled, busy, web_search, web_search_supported, web_search_reason}`:
   `helpers` in Automatic's order, `helper` the shared choice (`"auto"` or an id), `auto` the
   first ready helper in that order, `chosen` the one an AI update uses (the shared choice while it
   is ready, `auto` with `"auto"`, else null), `missing` the chosen helper when it isn't ready (null

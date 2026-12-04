@@ -255,7 +255,7 @@ Helper? helperFor(String id) {
 
 typedef LocalModel = ({String provider, String model, String host, int port});
 
-/// A direct loopback model server probed via HTTP (llama-server, LM Studio: local; Ollama: not).
+/// A direct loopback model server probed via HTTP (first-tier model servers llama-server and LM Studio, plus Ollama).
 typedef DirectLocalServer = ({
   String idPrefix,
   String label,
@@ -269,7 +269,7 @@ const localProbeTimeout = Duration(milliseconds: 600);
 const maxLocalModels = 40;
 const maxLocalProbeBytes = 1024 * 1024;
 
-/// In Automatic's order: the local servers (llama-server, LM Studio) first, Ollama last.
+/// In Automatic's order: first-tier model servers (llama-server, LM Studio) first, Ollama last.
 const directLocalServers = <DirectLocalServer>[
   (
     idPrefix: 'llama',
@@ -459,8 +459,9 @@ String localKey(LocalModel m) => '${m.host}|${m.port}|${m.model}';
 
 /// Probes loopback-only (`127.0.0.1`), UID-verified model servers (llama-server, LM Studio,
 /// Ollama) in parallel with a short timeout and bounded response, deduplicated and capped. The cap
-/// ([limit]) holds per tier: at most [limit] local models (llama-server / LM Studio, listed first)
-/// and at most [limit] Ollama models, so a long Ollama list never crowds out a local server.
+/// ([limit]) holds per tier: at most [limit] models from first-tier model servers (llama-server /
+/// LM Studio, listed first) and at most [limit] Ollama models, so a long Ollama list never crowds
+/// out first-tier model servers.
 Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
   List<DirectLocalServer> servers = directLocalServers,
   bool? Function(int port)? trustPort,
@@ -488,7 +489,7 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
   final seenPortModel = <String>{};
   final out = <Map<String, dynamic>>[];
   final perTier = <bool, int>{false: 0, true: 0}; // isOllama -> models taken
-  // local servers first whatever order [servers] came in, then Ollama
+  // first-tier model servers first whatever order [servers] came in, then Ollama
   final ordered = [
     for (final r in responses)
       if (!r.$1.isOllama) r,
@@ -585,7 +586,7 @@ Future<List<Map<String, dynamic>>> helperStates(
     });
   }
   final seenLocalIds = <String>{};
-  // direct model servers: already capped per tier (local servers, Ollama)
+  // direct model servers: already capped per tier (first-tier model servers, Ollama)
   for (final entry in directLocal) {
     if (seenLocalIds.add(entry['id'] as String)) out.add(entry);
   }
