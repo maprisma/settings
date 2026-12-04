@@ -25,6 +25,7 @@
         <ul>
           <li>Presets: turning App Preset autostart on sends the saved apps you were shown; Maprisma Theme approves exactly those and refuses when they changed meanwhile (the page reloads and says so)</li>
           <li>Presets: autostart shows as on only when Maprisma Theme reports a matching approved copy (an older Theme without that report: its autostart flag)</li>
+          <li>Ask AI: maprisma-kit v0.3.4 (was v0.2.0): every catalog AI helper gets the question only on stdin, never in its arguments; Antigravity CLI (agy) gets it as one stream-json message and its answer is the final result event (its own error or a missing result is a helper error)</li>
         </ul>
       </description>
     </release>

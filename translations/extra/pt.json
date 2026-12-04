@@ -69,7 +69,6 @@
   "Automatic ({0})": "Automático ({0})",
   " (untested)": " (não testado)",
   "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or connect pi or Hermes to a local model.": "Nenhum assistente pronto: instale um agente de programação (Claude Code, Codex, Gemini CLI, pi, Hermes …) e inicie sessão, ou ligue pi ou Hermes a um modelo local.",
-  "the question is too long for this helper": "a pergunta é demasiado longa para este assistente",
   "Web search": "Pesquisa na web",
   "Let the AI helper search the web": "Deixar o assistente de IA pesquisar na web",
   "When an app can't find something, for example an app to install, the helper may search the web and read pages, nothing else. The app checks the results before it offers anything. Used by Maprisma Launcher's Ask AI; more apps later. Off until you turn it on.": "Quando uma app não encontra algo, por exemplo uma app para instalar, o assistente pode pesquisar na web e ler páginas, mais nada. A app verifica os resultados antes de oferecer qualquer coisa. Usado por «Perguntar à IA» do Maprisma Launcher; mais apps depois. Desligado até o ligar.",

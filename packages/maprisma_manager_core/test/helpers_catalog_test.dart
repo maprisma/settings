@@ -12,11 +12,11 @@ import 'support.dart';
 
 String catalogText(int version, List<Object?> helpers) => jsonEncode({'version': version, 'helpers': helpers});
 
-Map<String, Object?> entry(String id, {List<Object?>? argv, bool stdin = false, bool verified = false, Object? ask = const {}}) => {
+Map<String, Object?> entry(String id, {List<Object?>? argv, bool stdin = true, bool verified = false, Object? ask = const {}}) => {
   'id': id,
   'name': id.toUpperCase(),
   'command': id,
-  'ask': ask == null ? null : {'argv': argv ?? [id, '-p', '{prompt}'], 'stdin': stdin},
+  'ask': ask == null ? null : {'argv': argv ?? [id, '-p'], 'stdin': stdin},
   'task': {'argv': [id, '{prompt}']},
   'verified': verified,
 };
@@ -50,14 +50,16 @@ void main() {
     expect(c.helpers.firstWhere((h) => h.id == 'claude').verified, isTrue);
   });
 
-  test('catalog parse: broken entries and repeated ids are left out; not a catalog is null', () {
-    final c = parseHelpersCatalog(catalogText(3, [
+  test('catalog parse: broken entries, prompts in argv, entries without stdin and repeated ids are left out; not a catalog is null', () {
+    final c = parseHelpersCatalog(catalogText(4, [
       entry('good', verified: true),
       entry('noask', ask: null),
       {'id': 'nocmd', 'ask': {'argv': ['x', '{prompt}']}},
       entry('../evil'),
       {'id': 'path', 'command': '/bin/sh', 'ask': {'argv': ['/bin/sh', '{prompt}']}},
-      entry('noprompt', argv: ['noprompt', '-p']),
+      entry('nostdin', argv: ['nostdin', '-p'], stdin: false),
+      entry('inargv', argv: ['inargv', '-p', '{prompt}']),
+      entry('inargvonly', argv: ['inargvonly', '--p={prompt}'], stdin: false),
       entry('first', argv: ['{prompt}']),
       entry('other', argv: ['sh', '-c', '{prompt}']),
       entry('nums', argv: ['nums', 3, '{prompt}']),
@@ -66,9 +68,9 @@ void main() {
       entry('piped', argv: ['piped', '-'], stdin: true),
       {'id': 'good', 'command': 'again', 'ask': {'argv': ['again', '{prompt}']}},
       'garbage',
-      {'id': 'noname', 'command': 'noname', 'ask': {'argv': ['noname', '--p={prompt}']}},
+      {'id': 'noname', 'command': 'noname', 'ask': {'argv': ['noname', '-p'], 'stdin': true}},
     ]))!;
-    expect(c.version, 3);
+    expect(c.version, 4);
     expect([for (final h in c.helpers) h.id], ['good', 'piped', 'noname']);
     expect(c.helpers[0].verified, isTrue);
     expect(c.helpers[1].stdin, isTrue);
@@ -126,19 +128,21 @@ void main() {
     expect(await findHelperCommand('gemini', w.home, env), p.join(w.fakeBin, 'gemini'));
   });
 
-  test('argv: the prompt as ONE element, never an option, NULs dropped; stdin entries drop it', () {
-    final c = parseHelpersCatalog(catalogText(1, [
-      entry('a', argv: ['a', '-p', '{prompt}', '--x', 'y']),
-      entry('b', argv: ['b', '--prompt={prompt}', '--q']),
-      entry('s', argv: ['s', '-p', '{prompt}', '-'], stdin: true),
+  test('argv: never the prompt (it goes on stdin); a helper that does not read stdin is refused', () {
+    final c = parseHelpersCatalog(catalogText(4, [
+      entry('a', argv: ['a', '-p', '--x', 'y']),
+      entry('s', argv: ['s', '-p', '-']),
     ]))!.helpers;
     const odd = 'two words; \$(rm -rf ~) `x` "q" \'s\'\nnew line * ?';
-    expect(catalogAskArgv(c[0], '/bin/a', odd), ['/bin/a', '-p', odd, '--x', 'y']);
-    expect(catalogAskArgv(c[0], '/bin/a', '--help me'), ['/bin/a', '-p', ' --help me', '--x', 'y']);
-    expect(catalogAskArgv(c[0], '/bin/a', 'a\x00b'), ['/bin/a', '-p', 'ab', '--x', 'y']);
-    expect(catalogAskArgv(c[0], '/bin/a', '{prompt}'), ['/bin/a', '-p', '{prompt}', '--x', 'y']);
-    expect(catalogAskArgv(c[1], '/bin/b', '-x {prompt}'), ['/bin/b', '--prompt=-x {prompt}', '--q']);
-    expect(catalogAskArgv(c[2], '/bin/s', 'hi'), ['/bin/s', '-p', '-']);
+    expect(catalogAskArgv(c[0], '/bin/a'), ['/bin/a', '-p', '--x', 'y']);
+    expect(catalogAskArgv(c[0], '/bin/a', odd), ['/bin/a', '-p', '--x', 'y'], reason: 'the prompt is ignored');
+    expect(catalogAskArgv(c[1], '/bin/s', 'hi'), ['/bin/s', '-p', '-']);
+    expect(utf8.decode(catalogAskStdin('a\x00b', helper: c[0])), 'ab', reason: 'NULs dropped, plain text');
+    // hand-built entries that bypassed the parser
+    const notStdin = (id: 'n', name: 'n', command: 'n', argv: ['n', '-p'], stdin: false, verified: false);
+    const inArgv = (id: 'i', name: 'i', command: 'i', argv: ['i', '-p', '{prompt}'], stdin: true, verified: false);
+    expect(() => catalogAskArgv(notStdin, '/bin/n', 'hi'), throwsArgumentError);
+    expect(() => catalogAskArgv(inArgv, '/bin/i', 'hi'), throwsArgumentError);
   });
 
   test('the helpers: catalog order; Claude Code, Codex, pi and Hermes keep their own argv and handling', () {
@@ -229,7 +233,7 @@ void main() {
   group('running', () {
     final tools = which('setsid', Platform.environment) != null && which('prlimit', Platform.environment) != null;
 
-    test('a catalog agent gets the prompt as its argument, empty stdin, and its stdout is the answer', () async {
+    test('a catalog agent gets the prompt only on stdin, never as an argument, and its stdout is the answer', () async {
       if (!tools) {
         markTestSkipped('util-linux missing');
         return;
@@ -244,26 +248,67 @@ echo "the answer"
       final runner = AskRunner(home: w.home, environment: {'PATH': '${w.fakeBin}:/usr/bin:/bin', 'CURSOR_API_KEY': 'k', 'OPENAI_API_KEY': 'other'});
       const prompt = "-rf it's \"odd\"\n\$HOME `x`";
       expect(await runner.run('cursor-agent', prompt), 'the answer\n');
-      expect(File('${w.home}/args').readAsStringSync(), '[-p][--mode][ask][--sandbox][enabled][--output-format][text][ $prompt]');
-      expect(File('${w.home}/stdin').readAsStringSync(), '');
+      expect(File('${w.home}/args').readAsStringSync(), '[-p][--mode][ask][--sandbox][enabled][--output-format][text]');
+      expect(File('${w.home}/stdin').readAsStringSync(), prompt);
       expect(File('${w.home}/where').readAsStringSync().trim(), isNot(w.home));
       final env = File('${w.home}/env').readAsStringSync();
       expect(env, contains('CURSOR_API_KEY=k'));
       expect(env, isNot(contains('OPENAI_API_KEY')));
     });
 
-    test('a stdin entry gets it on stdin; a prompt too long for one argument is refused', () async {
+    test('a stdin entry gets even a long prompt on stdin; an entry with the prompt in argv is never run', () async {
       if (!tools) {
         markTestSkipped('util-linux missing');
         return;
       }
-      w.writeFile(systemHelpersCatalog, catalogText(shippedHelpersCatalog.version, [entry('piped', argv: ['piped', '-'], stdin: true), entry('argy')]));
+      w.writeFile(
+        systemHelpersCatalog,
+        catalogText(shippedHelpersCatalog.version, [
+          entry('piped', argv: ['piped', '-']),
+          entry('argy', argv: ['argy', '-p', '{prompt}']),
+        ]),
+      );
       w.fake('piped', 'cat');
       w.fake('argy', 'echo should not run > "\$HOME/ran"');
       final runner = AskRunner(home: w.home, environment: {'PATH': '${w.fakeBin}:/usr/bin:/bin'});
       expect(await runner.run('piped', 'hello'), 'hello');
-      await expectLater(runner.run('argy', 'x' * (argvPromptMax + 1)), throwsA(isA<AskError>().having((e) => e.message, 'message', contains('too long'))));
+      final long = 'x' * (argvPromptMax + 1);
+      expect(await runner.run('piped', long), long);
+      await expectLater(runner.run('argy', 'hi'), throwsA(isA<AskError>()));
       expect(File('${w.home}/ran').existsSync(), isFalse);
+    });
+
+    test('an agy-format helper gets one NDJSON message on stdin and its result event is the answer', () async {
+      if (!tools) {
+        markTestSkipped('util-linux missing');
+        return;
+      }
+      final streamArgv = ['agyish', '--input-format', 'stream-json', '--output-format', 'stream-json'];
+      w.writeFile(systemHelpersCatalog, catalogText(shippedHelpersCatalog.version, [entry('agyish', argv: streamArgv)]));
+      // prints what the test put in ~/reply
+      w.fake('agyish', r'''
+for a in "$@"; do printf '[%s]' "$a"; done > "$HOME/args"
+cat > "$HOME/stdin"
+cat "$HOME/reply"
+''');
+      final runner = AskRunner(home: w.home, environment: {'PATH': '${w.fakeBin}:/usr/bin:/bin'});
+      final ok = jsonEncode({'event': 'result', 'result': {'status': 'SUCCESS', 'response': 'Nord, but warmer'}});
+      File('${w.home}/reply').writeAsStringSync('{"event":"start"}\n$ok\n');
+      const prompt = 'a theme like SECRET-QUESTION-42';
+      expect(await runner.run('agyish', prompt), 'Nord, but warmer');
+      expect(File('${w.home}/args').readAsStringSync(), '[--input-format][stream-json][--output-format][stream-json]');
+      final stdin = File('${w.home}/stdin').readAsStringSync();
+      expect(stdin.endsWith('\n'), isTrue);
+      expect(stdin.trim().split('\n'), hasLength(1));
+      final message = jsonDecode(stdin) as Map;
+      expect(message['event'], 'user');
+      expect(message['message']['content'][0]['text'], prompt);
+      // agy's own error, and output without a result event, are helper failures
+      final failed = jsonEncode({'event': 'result', 'result': {'status': 'ERROR', 'error': 'quota exceeded'}});
+      File('${w.home}/reply').writeAsStringSync('$failed\n');
+      await expectLater(runner.run('agyish', prompt), throwsA(isA<AskError>().having((e) => e.message, 'message', allOf(contains('AGYISH'), contains('quota exceeded')))));
+      File('${w.home}/reply').writeAsStringSync('plain text, no events');
+      await expectLater(runner.run('agyish', prompt), throwsA(isA<AskError>().having((e) => e.message, 'message', allOf(contains('AGYISH'), contains('no result')))));
     });
 
     test('Claude Code still gets its prompt on stdin with its own flags', () async {
