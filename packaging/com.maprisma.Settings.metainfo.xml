@@ -20,6 +20,16 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.2" date="2026-12-04">
+      <description>
+        <ul>
+          <li>AI: Ollama no longer counts as local: it can forward a question to a cloud model, so it is not tagged "on this PC", is not in the Local LLMs section and gets an honest note; pi and Hermes with a loopback model are AI agents and never local either</li>
+          <li>AI: one order for every list and for Automatic, the same as the other Maprisma apps: llama.cpp or LM Studio, then Ollama, AI agents last</li>
+          <li>AI: a helper chosen for all Maprisma apps that is not ready is shown as not available instead of being replaced by Automatic; Let AI do the updates says so instead of asking another helper</li>
+          <li>AI: an Ask never starts a model service (ollama.service, llama-server.service); a server that is down is reported as not running, and a model server gets one request per question</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.1" date="2026-12-04">
       <description>
         <ul>

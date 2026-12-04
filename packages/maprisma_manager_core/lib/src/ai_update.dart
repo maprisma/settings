@@ -161,10 +161,11 @@ final class AiUpdater {
     trustPort: runner.trustPort,
   );
 
-  /// The helpers; `helper` is the choice shared by all Maprisma apps (ai/shared_helper.dart:
-  /// "auto" or an id), `chosen` the one used: the shared choice when it is ready, else (automatic,
-  /// or one that is unknown or no longer installed) the first ready one in the catalog's order
-  /// (`auto`); `fallback`: a chosen helper isn't ready, so the automatic one is used.
+  /// The helpers (in Automatic's order: llama-server / LM Studio, Ollama, AI agents last);
+  /// `helper` is the choice shared by all Maprisma apps (ai/shared_helper.dart: "auto" or an id),
+  /// `chosen` the one used: the shared choice while it is ready, the first ready one with "auto"
+  /// (`auto`), null when none is; `missing`: the chosen helper when it isn't ready (it is never
+  /// replaced by another one: nothing is asked until it is ready or another one is chosen).
   Future<Map<String, dynamic>> helpers() async {
     final settings = Settings.load(ctx.paths);
     final list = await helperList();
@@ -175,9 +176,9 @@ final class AiUpdater {
     return {
       'helpers': list,
       'helper': shared,
-      'auto': ready.firstOrNull,
+      'auto': resolveHelper(sharedAuto, ready),
       'chosen': chosen,
-      'fallback': shared != sharedAuto && !ready.contains(shared),
+      'missing': shared != sharedAuto && !ready.contains(shared) ? shared : null,
       'web_search': readSharedWebSearch(ctx.paths),
       'web_search_supported': canSearch,
       'web_search_reason': canSearch
@@ -237,6 +238,9 @@ final class AiUpdater {
     final ready = [for (final x in h['helpers'] as List) if ((x as Map)['signed_in'] == true) x];
     final id = (wanted as String?) ?? h['chosen'] as String?;
     final helper = ready.where((x) => x['id'] == id).firstOrNull;
+    // a chosen helper that isn't ready is an error, never replaced by another one
+    final missing = wanted ?? h['missing'];
+    if (helper == null && missing is String) throw RouteError('unavailable', trf('{0} is not available: start it or choose another helper on the AI page', [missing]));
     if (helper == null) throw RouteError('unavailable', tr('no AI helper is installed and signed in'));
     _cancel = false;
     final now = ctx.clock().toUtc();

@@ -289,7 +289,7 @@ class AiDialogState extends State<AiDialog> {
                   if (ready.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(tr('No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).'), style: TextStyle(color: scheme.error)),
+                      child: Text(tr('No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start llama-server, LM Studio or Ollama.'), style: TextStyle(color: scheme.error)),
                     ),
                   if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: scheme.error))),
                   if (r != null) ...[

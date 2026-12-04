@@ -27,24 +27,31 @@ class AiPageState extends State<AiPage> with RoutePage {
   @override
   String get getRoute => 'ai.helpers';
 
-  /// The helpers that can answer here (installed and signed in), in the catalog's order.
+  /// The helpers that can answer here (installed and signed in), in Automatic's order as the core
+  /// lists them (llama-server / LM Studio, then Ollama, AI agents last).
   static List<Map> ready(Map d) => [for (final h in (d['helpers'] as List?) ?? const []) if ((h as Map)['signed_in'] == true) h];
 
-  /// The ready local LLM models (Ollama, llama.cpp, LM Studio, pi / Hermes local models).
+  /// The ready local models (llama.cpp, LM Studio): `local` only for them. Ollama (it can forward
+  /// a question to a cloud model) and AI agents (pi and Hermes with a loopback model too) never.
   static List<Map> localReady(Map d) => [for (final h in ready(d)) if (h['local'] == true) h];
 
-  /// The choices: Automatic (naming the one it picks), then every ready helper.
+  /// The choices: Automatic (naming the one it picks), then every ready helper, and a chosen
+  /// helper that isn't ready as "… (not available)" (it is not replaced by another one).
   static List<(String, String)> choices(Map d) {
     final list = ready(d);
+    final missing = d['missing'];
     return [
       ('auto', list.isEmpty ? tr('Automatic') : trf('Automatic ({0})', [AiDialogState.helperName(list.first)])),
       for (final h in list) ('${h['id']}', AiDialogState.helperName(h)),
+      if (missing is String && !list.any((h) => h['id'] == missing)) (missing, trf('{0} (not available)', [missing])),
     ];
   }
 
-  /// The shared choice when it is listed, else Automatic (a chosen helper that isn't ready).
+  /// The shared choice: a ready helper, a chosen one that isn't ready (shown as not available),
+  /// else Automatic.
   static String shown(Map d) {
     final helper = d['helper'];
+    if (helper is String && helper == d['missing']) return helper;
     return ready(d).any((h) => h['id'] == helper) ? helper as String : 'auto';
   }
 
@@ -86,8 +93,8 @@ class AiPageState extends State<AiPage> with RoutePage {
     final String? note;
     if (list.isEmpty) {
       note = tr('No AI helper is installed and signed in');
-    } else if (d['fallback'] == true) {
-      note = trf('{0} is not installed or not ready here, so Automatic is used.', [helper]);
+    } else if (d['missing'] is String) {
+      note = trf('{0} is not ready: the apps don\'t use another helper in its place. Start it or choose another one.', [d['missing']]);
     } else {
       note = d['file'] is String ? trf('Saved in {0}', [_short(d['file'] as String)]) : null;
     }
@@ -102,7 +109,7 @@ class AiPageState extends State<AiPage> with RoutePage {
             _HelperChoiceRow(
               key: const ValueKey('ai-page-helper'),
               title: tr('AI helper for all Maprisma apps'),
-              description: tr('Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first installed helper that can do the job.'),
+              description: tr('Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first ready helper that can do the job: llama.cpp or LM Studio, then Ollama, then an AI agent.'),
               value: shown(d),
               choices: choices(d),
               onChanged: working || list.isEmpty ? null : (v) => _set('helper', v),
@@ -121,7 +128,7 @@ class AiPageState extends State<AiPage> with RoutePage {
                 key: const ValueKey('ai-local-none'),
                 leading: Icon(Icons.memory_outlined, color: scheme.onSurfaceVariant),
                 title: tr('No local LLM server running'),
-                description: tr('Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.'),
+                description: tr('llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC. Ollama (:11434) is listed with the other helpers: it can forward a question to a cloud model, so it does not count as local.'),
               )
             else
               Padding(

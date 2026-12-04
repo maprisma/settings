@@ -465,9 +465,7 @@
   "Local LLMs": "LLM locales",
   "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Sin tokens, nada sale de este PC. Haz clic en un modelo para usarlo en todas las aplicaciones de Maprisma.",
   "No local LLM server running": "No hay ningún servidor LLM local en ejecución",
-  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) y LM Studio (:1234) se detectan automáticamente cuando se ejecutan en este PC.",
   "Refresh local LLMs": "Actualizar LLM locales",
-  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Ningún ayudante listo: instala un agente de programación (Claude Code, Codex, Gemini CLI, pi, Hermes …) e inicia sesión, o inicia un servidor LLM local (Ollama, llama-server, LM Studio).",
   "invalid reply from local LLM": "respuesta no válida del LLM local",
   "local LLM returned HTTP {0}": "el LLM local devolvió HTTP {0}",
   "empty reply from local LLM": "respuesta vacía del LLM local",
@@ -509,5 +507,14 @@
   "systemctl exited with code {0}": "systemctl terminó con el código {0}",
   "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Comprueba las apps Maprisma instaladas tras actualizaciones y obtiene avisos de compatibilidad desde maprisma.com.",
   "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidad de escritorio (actualiza la lista para instalar la corrección):\n{0}",
-  "Find products and the shop pages that offer them": "Encontrar productos y las páginas de tiendas que los ofrecen"
+  "Find products and the shop pages that offer them": "Encontrar productos y las páginas de tiendas que los ofrecen",
+  "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first ready helper that can do the job: llama.cpp or LM Studio, then Ollama, then an AI agent.": "Launcher, Theme, Playground, Notifier (Revisar con IA), Mail, Price Watch y las actualizaciones con IA de Maprisma Settings lo usan. Automático elige el primer asistente listo que pueda hacerlo: llama.cpp o LM Studio, luego Ollama, luego un agente de IA.",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start llama-server, LM Studio or Ollama.": "Ningún ayudante listo: instala un agente de programación (Claude Code, Codex, Gemini CLI, pi, Hermes …) e inicia sesión, o inicia llama-server, LM Studio u Ollama.",
+  "llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC. Ollama (:11434) is listed with the other helpers: it can forward a question to a cloud model, so it does not count as local.": "llama-server (:8080) y LM Studio (:1234) se detectan automáticamente cuando se ejecutan en este PC. Ollama (:11434) aparece con los demás asistentes: puede reenviar una pregunta a un modelo en la nube, así que no cuenta como local.",
+  "Ollama can forward a question to a cloud model, so Maprisma does not promise that it stays on this PC.": "Ollama puede reenviar una pregunta a un modelo en la nube, así que Maprisma no promete que se quede en este PC.",
+  "pi with its provider {0}: an AI agent, so it does not count as local.": "pi con su proveedor {0}: un agente de IA, así que no cuenta como local.",
+  "{0} is not running": "{0} no está activo",
+  "{0} (not available)": "{0} (no disponible)",
+  "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} no está listo: las apps no usan otro asistente en su lugar. Inícialo o elige otro.",
+  "{0} is not available: start it or choose another helper on the AI page": "{0} no está disponible: inícialo o elige otro asistente en la página de IA"
 }

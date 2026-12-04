@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:maprisma_core_kit/ai.dart';
 import 'package:maprisma_manager_core/src/ai/ask_ai.dart';
 import 'package:maprisma_manager_core/src/ai/posix.dart' show which;
+import 'package:maprisma_manager_core/src/context.dart' show RouteError;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -188,16 +189,25 @@ void main() {
     expect(states['grok']!['installed'], isFalse);
   });
 
-  test('ai.helpers: a saved helper that is unknown or no longer installed falls back to the first ready', () async {
+  test('ai.helpers: a saved helper that is unknown or no longer installed is missing, never replaced', () async {
     w.writeFile(p.join(w.home, '.local/bin/copilot'), '#!/bin/sh\n', mode: '755');
     w.fake('cursor-agent', 'exit 0');
     final core = w.core();
     for (final saved in ['nobody', 'grok', 'cursor-agent', 'copilot', 'auto']) {
       await core.call('ai.set_helper', {'helper': saved});
       final h = await core.call('ai.helpers');
-      expect(h['chosen'], saved == 'copilot' ? 'copilot' : 'cursor-agent', reason: saved);
-      expect(h['fallback'], saved == 'nobody' || saved == 'grok', reason: saved);
+      final notReady = saved == 'nobody' || saved == 'grok';
+      expect(h['chosen'], notReady ? isNull : (saved == 'copilot' ? 'copilot' : 'cursor-agent'), reason: saved);
+      expect(h['missing'], notReady ? saved : isNull, reason: saved);
+      expect(h['auto'], 'cursor-agent', reason: saved);
     }
+    // Let AI do the updates says so and asks no other helper
+    await core.call('settings.set', {'key': 'ai_updates', 'value': true});
+    await core.call('ai.set_helper', {'helper': 'grok'});
+    await expectLater(
+      core.call('ai.start', {}),
+      throwsA(isA<RouteError>().having((e) => e.code, 'code', 'unavailable').having((e) => e.message, 'message', contains('grok is not available'))),
+    );
   });
 
   test('Codex as a mise shim (not on PATH): the jail runs the real program mise names', () async {

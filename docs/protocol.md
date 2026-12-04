@@ -657,14 +657,23 @@ The **AI** page (sidebar, `--page ai`): **Helper** — the AI helper every Mapri
 AI helper" below) — and **Let AI do the updates** (`ai_updates` in the Manager's settings, off by
 default; it can only be switched on while a helper is ready). The helpers
 are Maprisma Theme's Ask AI helpers (`lib/src/ai/ask_ai.dart`, copied): Claude Code, Codex, pi,
-Hermes and pi's local models, each shown when installed and signed in, and every other agent of
+Hermes and pi's loopback models, each shown when installed and signed in, and every other agent of
 Maprisma's helpers catalog (`lib/src/ai/helpers_catalog.dart`: `data/helpers.json`, or Maprisma's
 `/usr/lib/maprisma/data/helpers.json` when it is at least as new) with an `ask` whose program is
 installed (PATH, `~/.local/bin`, `~/.npm-global/bin`, else `mise which` for a command mise has a
 shim for), in the catalog's order. Such an agent runs by the catalog's `ask` argv (the prompt as
 one argument, its stdout the answer, the same folder, limits and time); its sign-in can't be told
 (it counts as ready), and one with `verified: false` is labelled "(untested)" (`verified` in
-`ai.helpers`). A saved helper that is unknown or no longer ready falls back to the first ready one.
+`ai.helpers`). Direct model servers on loopback are listed too: llama-server (`llama:<model>`),
+LM Studio (`lmstudio:<model>`) and Ollama (`ollama:<model>`). Only llama-server and LM Studio are
+`local` ("on this PC", the *Local LLMs* section): Ollama can forward a question to a cloud model
+and its `/api/chat` takes a bare model name, so it is never local; AI agents (pi and Hermes with a
+loopback model too) never are either. Every list is in Automatic's order: llama-server / LM
+Studio, then Ollama, AI agents last (the catalog's order within a tier; the same as
+maprisma-kit's `resolveSharedHelper` in the other apps). A saved helper that is not ready is not
+replaced: `chosen` is null and `missing` names it. A model server gets one request per question
+(any failure, also a 503, is an error); an Ask never starts a model service (`ollama.service`,
+`llama-server.service`): a server that is down is "… is not running".
 After a newer Maprisma catalog: copy it to `packages/maprisma_manager_core/data/` and run
 `tools/gen-helpers`. The toolbar's ✦ button
 opens the AI dialog (Helper: [name ▾], Start/Stop, what the AI said and did).
@@ -685,10 +694,11 @@ answers, 6 steps per answer, 20 steps per run; the same step at most twice. Stop
 a running `pub get` group and a job that can still be cancelled. Each run is saved as
 `$XDG_STATE_HOME/maprisma-settings/ai/<id>.json`.
 
-- `ai.helpers` → `{helpers: [{id, name, installed, signed_in, local, login, note, verified}], helper, auto, chosen, fallback, file, enabled, busy, web_search, web_search_supported, web_search_reason}`:
-  `helper` the shared choice (`"auto"` or an id), `auto` the first ready helper, `chosen` the one
-  an AI update uses (the shared choice when it is ready, else `auto`), `fallback` true when a chosen
-  helper isn't ready (so `auto` is used), `file` the shared file; `web_search` the shared
+- `ai.helpers` → `{helpers: [{id, name, installed, signed_in, local, login, note, verified}], helper, auto, chosen, missing, file, enabled, busy, web_search, web_search_supported, web_search_reason}`:
+  `helpers` in Automatic's order, `helper` the shared choice (`"auto"` or an id), `auto` the
+  first ready helper in that order, `chosen` the one an AI update uses (the shared choice while it
+  is ready, `auto` with `"auto"`, else null), `missing` the chosen helper when it isn't ready (null
+  otherwise; it is never replaced by another one), `file` the shared file; `web_search` the shared
   `web_search` key, `web_search_supported` whether `chosen` can search the web (it has a web-only
   mode; only Claude Code for now), `web_search_reason` why not (null when it can)
 - `ai.set_helper` `{helper}` → as `ai.helpers`; `helper` is `"auto"` or an id matching
@@ -697,7 +707,8 @@ a running `pub get` group and a job that can still be cancelled. Each run is sav
 - `ai.set_web_search` `{on}` → as `ai.helpers`; `on` a boolean (else `bad_params`; a write error:
   `write_failed`). Writes the shared `web_search` key (the AI page's *Let the AI helper search the
   web* switch)
-- `ai.start` `{helper?}` → `{run}`; refused with `off`, `busy` or `unavailable` (no helper ready)
+- `ai.start` `{helper?}` → `{run}`; refused with `off`, `busy` or `unavailable` (no helper ready,
+  or the chosen one isn't: "… is not available")
 - `ai.get` → `{run}` (null before the first): `{id, helper, helperName, state: running|succeeded|failed|cancelled, phase: checking|asking|working|done, round, steps: [{kind: say|note|action, …}], message?}`
 - `ai.cancel` → `{run}`
 
@@ -706,11 +717,13 @@ CLI: `ai-helpers`, `ai-update [<helper>]`.
 ### The shared AI helper (`maprisma-ai/settings.json`)
 
 `${XDG_CONFIG_HOME:-$HOME/.config}/maprisma-ai/settings.json`, a JSON object; `"helper"` is
-`"auto"` or a helper id as above (catalog ids such as `claude`, `codex`, `agy`; local models
+`"auto"` or a helper id as above (catalog ids such as `claude`, `codex`, `agy`; model servers
+`llama:<model>`, `lmstudio:<model>`, `ollama:<model>`; pi's loopback models
 `pi:<provider>/<model>`). A missing or broken file, or a missing or invalid value, means `"auto"`:
-the first installed helper in the catalog's order that can do what the app needs (a one-shot
-`ask` here and in Launcher/Theme/Playground, an interactive `task` for Notifier's crash check). A
-chosen helper that isn't installed or can't do it falls back to auto. Every Maprisma app reads it
+the first ready helper in Automatic's order (llama-server / LM Studio, then Ollama, AI agents
+last) that can do what the app needs (a one-shot `ask` here and in Launcher/Theme/Playground, an
+interactive `task` for Notifier's crash check). A chosen helper that isn't ready is not replaced
+by another one: the app says it is not available. Every Maprisma app reads it
 when it needs a helper and any app's own helper drop-down writes it. Writes keep unknown keys and
 go through a temporary file in the same folder and a rename; the folder is 0700, the file 0600
 (`lib/src/ai/shared_helper.dart`). Migration: while the file doesn't exist, the Manager seeds it

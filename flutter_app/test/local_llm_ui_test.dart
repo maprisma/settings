@@ -11,14 +11,15 @@ Map<String, dynamic> _helpersPayload({
   required List<Map<String, dynamic>> helpers,
   String helper = 'auto',
 }) {
-  final ready = [for (final h in helpers) if (h['signed_in'] == true) h['id'] as String];
-  final chosen = ready.contains(helper) ? helper : ready.firstOrNull;
+  final ordered = automaticHelperOrder(helpers);
+  final ready = [for (final h in ordered) if (h['signed_in'] == true) h['id'] as String];
+  final chosen = resolveHelper(helper, ready);
   return {
-    'helpers': helpers,
+    'helpers': ordered,
     'helper': helper,
     'auto': ready.firstOrNull,
     'chosen': chosen,
-    'fallback': helper != 'auto' && !ready.contains(helper),
+    'missing': helper != 'auto' && !ready.contains(helper) ? helper : null,
     'file': '/home/u/.config/maprisma-ai/settings.json',
     'enabled': true,
     'busy': false,
@@ -27,12 +28,13 @@ Map<String, dynamic> _helpersPayload({
   };
 }
 
+// as the core lists them since 0.16.2: only llama.cpp and LM Studio are local
 List<Map<String, dynamic>> _mixedHelpers() => [
   {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
-  {'id': 'ollama:qwen3:8b', 'name': 'Ollama · qwen3:8b', 'installed': true, 'signed_in': true, 'local': true, 'verified': true},
+  {'id': 'ollama:qwen3:8b', 'name': 'Ollama · qwen3:8b', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
   {'id': 'llama:gemma-4', 'name': 'llama.cpp · gemma-4', 'installed': true, 'signed_in': true, 'local': true, 'verified': true},
   {'id': 'lmstudio:phi-4', 'name': 'LM Studio · phi-4', 'installed': true, 'signed_in': true, 'local': true, 'verified': true},
-  {'id': 'pi:local/mistral', 'name': 'pi · mistral', 'installed': true, 'signed_in': true, 'local': true, 'verified': true},
+  {'id': 'pi:local/mistral', 'name': 'pi · mistral', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
 ];
 
 void main() {
@@ -63,32 +65,38 @@ void main() {
     await tester.pumpWidget(ManagerApp(core: core, look: const {'colors': _dark}, checkOnStart: false, relook: null, page: 'ai'));
     await tester.pumpAndSettle();
 
-    // Local LLMs section lists all 4 local models
+    // Local LLMs section lists only llama.cpp and LM Studio (Ollama and pi are never local)
     expect(find.byKey(const ValueKey('ai-local-llms')), findsOneWidget);
     expect(find.text('Local LLMs'), findsOneWidget);
-    expect(find.byKey(const ValueKey('ai-local-ollama:qwen3:8b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-local-ollama:qwen3:8b')), findsNothing);
     expect(find.byKey(const ValueKey('ai-local-llama:gemma-4')), findsOneWidget);
     expect(find.byKey(const ValueKey('ai-local-lmstudio:phi-4')), findsOneWidget);
-    expect(find.byKey(const ValueKey('ai-local-pi:local/mistral')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-local-pi:local/mistral')), findsNothing);
+    // Automatic names the first one in the local-first order
+    expect(find.text('Automatic (llama.cpp · gemma-4 · on this PC)'), findsOneWidget);
 
-    // Dropdown lists Automatic, Claude Code, and every local LLM tagged "· on this PC"
+    // Dropdown: "· on this PC" only for llama.cpp / LM Studio, Ollama and pi without it
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('ai-page-helper')), matching: find.byType(DropdownButton<String>)));
     await tester.pumpAndSettle();
-    expect(find.text('Ollama · qwen3:8b · on this PC'), findsWidgets);
+    expect(find.text('Ollama · qwen3:8b · on this PC'), findsNothing);
+    expect(find.text('Ollama · qwen3:8b'), findsWidgets);
     expect(find.text('llama.cpp · gemma-4 · on this PC'), findsWidgets);
     expect(find.text('LM Studio · phi-4 · on this PC'), findsWidgets);
-    expect(find.text('pi · mistral · on this PC'), findsWidgets);
+    expect(find.text('pi · mistral · on this PC'), findsNothing);
+    expect(find.text('pi · mistral'), findsWidgets);
+    expect(AiPageState.choices(_helpersPayload(helpers: _mixedHelpers())).map((c) => c.$1).toList(),
+        ['auto', 'llama:gemma-4', 'lmstudio:phi-4', 'ollama:qwen3:8b', 'claude', 'pi:local/mistral']);
 
     // Selecting LM Studio from the dropdown saves lmstudio:phi-4
     await tester.tap(find.text('LM Studio · phi-4 · on this PC').last);
     await tester.pumpAndSettle();
     expect(calls.where((c) => c.$1 == 'ai.set_helper').last.$2, {'helper': 'lmstudio:phi-4'});
 
-    // Clicking the Ollama chip in the Local LLMs section saves ollama:qwen3:8b
-    await tester.tap(find.byKey(const ValueKey('ai-local-ollama:qwen3:8b')));
+    // Clicking the llama.cpp chip in the Local LLMs section saves llama:gemma-4
+    await tester.tap(find.byKey(const ValueKey('ai-local-llama:gemma-4')));
     await tester.pumpAndSettle();
-    expect(calls.where((c) => c.$1 == 'ai.set_helper').last.$2, {'helper': 'ollama:qwen3:8b'});
-    expect(AiPageState.localReady(_helpersPayload(helpers: _mixedHelpers())), hasLength(4));
+    expect(calls.where((c) => c.$1 == 'ai.set_helper').last.$2, {'helper': 'llama:gemma-4'});
+    expect(AiPageState.localReady(_helpersPayload(helpers: _mixedHelpers())), hasLength(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -113,7 +121,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('ai-local-none')), findsOneWidget);
     expect(find.text('No local LLM server running'), findsOneWidget);
-    expect(find.textContaining('Ollama (:11434)'), findsOneWidget);
+    expect(find.textContaining('Ollama (:11434) is listed with the other helpers: it can forward a question to a cloud model'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -159,7 +167,8 @@ void main() {
     // Open Helper: picker and select llama.cpp local model
     await tester.tap(find.byKey(const ValueKey('ai-helper')));
     await tester.pumpAndSettle();
-    expect(find.text('Ollama · qwen3:8b · on this PC'), findsOneWidget);
+    expect(find.text('Ollama · qwen3:8b · on this PC'), findsNothing);
+    expect(find.text('Ollama · qwen3:8b'), findsOneWidget);
     expect(find.text('llama.cpp · gemma-4 · on this PC'), findsOneWidget);
     expect(find.text('LM Studio · phi-4 · on this PC'), findsOneWidget);
 

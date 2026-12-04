@@ -13,11 +13,20 @@
 ///   private folder checked against 64 MiB and its answer read up to 256 KiB.
 /// - Sign-in is judged only by whether a credentials file exists or an API key
 ///   variable is set; their content is never read.
-/// - Local models (pi's loopback providers, Hermes's local default): run with
-///   `--offline`; their port is used only when every listening socket on it
-///   belongs to this user or a system service (asked from the kernel over
-///   netlink sock_diag, as `ss` does); their user unit is started when they do
-///   not answer; a model an Ask loaded is unloaded again on request.
+/// - Loopback models of pi and Hermes (pi's loopback providers, Hermes's local
+///   default): pi runs with `--offline`; their port is used only when every
+///   listening socket on it belongs to this user or a system service (asked
+///   from the kernel over netlink sock_diag, as `ss` does); a server that does
+///   not answer is an error ("… is not running"), nothing is started (no
+///   ollama.service, no llama-server.service); a model an Ask loaded is
+///   unloaded again on request. pi and Hermes stay AI agents: never "local".
+/// - "Local" (`local: true`, "on this PC", "nothing leaves the computer") is
+///   only llama-server and LM Studio, which this app asks itself over
+///   loopback. Ollama is never local: its daemon can forward a question to a
+///   cloud model and `/api/chat` takes a bare model name, so no check before
+///   the send can hold for the send itself. One order everywhere
+///   ([automaticHelperOrder]): llama-server / LM Studio, then Ollama, AI agents
+///   last.
 /// - Every other agent of Maprisma's helpers catalog (helpers_catalog.dart) that
 ///   is installed: run by the catalog's `ask` argv (one answer on stdout, no
 ///   tools or read-only), the same private folder and limits; its sign-in is
@@ -288,7 +297,42 @@ const directLocalServers = <DirectLocalServer>[
 ];
 
 const localHosts = {'127.0.0.1', 'localhost', '::1'};
-const localUnits = {8080: 'llama-server.service', 11434: 'ollama.service'};
+
+/// The model server on a loopback port, for "… is not running".
+const _serverNames = {8080: 'llama-server', 11434: 'Ollama', 1234: 'LM Studio'};
+
+// --- local, Ollama, agents: one order -----------------------------------------------------
+
+/// A helper id that counts as local: `llama:` (llama-server) or `lmstudio:` (LM Studio), which
+/// Maprisma Settings asks itself over loopback and which run every model on this PC.
+bool isLocalHelperId(String id) => id.startsWith('llama:') || id.startsWith('lmstudio:');
+
+/// An `ollama:` helper id: a model server of its own tier, never local (it can forward a question
+/// to a cloud model, and its chat request names the model only).
+bool isOllamaHelperId(String id) => id.startsWith('ollama:');
+
+/// A helper's place in Automatic's order, by the id alone: 0 llama-server / LM Studio, 1 Ollama,
+/// 2 an AI agent (Claude Code, Codex, pi and its `pi:<provider>/<model>` entries, Hermes, …).
+int helperTier(String id) => isLocalHelperId(id) ? 0 : (isOllamaHelperId(id) ? 1 : 2);
+
+/// [ids] in Automatic's order ([helperTier]), stable within a tier (the catalog's order).
+List<String> orderHelperIds(Iterable<String> ids) => [
+  for (var tier = 0; tier < 3; tier++)
+    for (final id in ids)
+      if (helperTier(id) == tier) id,
+];
+
+/// Helper states (maps with a String `id`) in Automatic's order, like [orderHelperIds]. The
+/// helper list, the AI page's Automatic label, the AI dialog and the helper an Ask uses all go
+/// through this order (the same as maprisma-kit's `resolveSharedHelper` for the other apps).
+List<Map<String, dynamic>> automaticHelperOrder(Iterable<Map<String, dynamic>> states) => [
+  for (var tier = 0; tier < 3; tier++)
+    for (final s in states)
+      if (s['id'] case final String id when helperTier(id) == tier) s,
+];
+
+/// The note of every usable Ollama model: never "on this PC", never "nothing leaves".
+String get ollamaNote => tr("Ollama can forward a question to a cloud model, so Maprisma does not promise that it stays on this PC.");
 final _name = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$');
 final _notChat = RegExp(
   r'tts|whisper|embed|rerank|tokenizer|mmproj|clip|vae|diffusion|flux|sdxl|stable-?diffusion|speech|asr|vision-encoder',
@@ -445,9 +489,10 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
         'name': '${s.label} · $id',
         'installed': true,
         'signed_in': true,
-        'local': true,
+        // Ollama is listed and usable, but never local (it can forward to a cloud model)
+        'local': !s.isOllama,
         'login': '',
-        'note': trf("On this PC ({0}): no tokens, nothing leaves the computer.", [s.label]),
+        'note': s.isOllama ? ollamaNote : trf("On this PC ({0}): no tokens, nothing leaves the computer.", [s.label]),
         'verified': true,
       });
     }
@@ -458,8 +503,10 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
 /// Every supported agent: installed? signed in? (no tokens spent). Codex is
 /// installed only when bubblewrap is there to jail it. A catalog helper counts
 /// as signed in when installed (only an Ask can tell); `verified` false marks
-/// an untested catalog entry. Also probes loopback UID-verified local LLM servers
-/// (Ollama, llama-server, LM Studio) alongside `pi` local models.
+/// an untested catalog entry. Also probes loopback UID-verified model servers
+/// (llama-server, LM Studio, Ollama) alongside `pi`'s loopback models. Listed in
+/// Automatic's order ([automaticHelperOrder]); only llama-server and LM Studio
+/// are `local`.
 Future<List<Map<String, dynamic>>> helperStates(
   String home,
   Map<String, String> environment, {
@@ -494,20 +541,22 @@ Future<List<Map<String, dynamic>>> helperStates(
         h.env.any((e) => (environment[e] ?? '').isNotEmpty) ||
         h.files.any((f) => FileSystemEntity.typeSync(p.join(home, f), followLinks: false) != FileSystemEntityType.notFound);
     var name = h.name;
-    var local = false;
+    // a loopback default model lets pi / Hermes answer without a sign-in; they stay agents
+    var loopbackDefault = false;
     if (h.id == 'pi' && pi?.model != null) {
       name = 'pi · ${pi!.model}';
-      local = piLocalDefault;
+      loopbackDefault = piLocalDefault;
     } else if (h.id == 'hermes' && hermes?.model != null) {
       name = 'Hermes · ${hermes!.model}';
-      local = hermes.local != null;
+      loopbackDefault = hermes.local != null;
     }
     out.add({
       'id': h.id,
       'name': name,
       'installed': installed,
-      'signed_in': installed && (signedIn || local),
-      'local': local,
+      'signed_in': installed && (signedIn || loopbackDefault),
+      // an AI agent is never local, whatever model it uses
+      'local': false,
       'login': h.login,
       'note': h.jail != null && !jail && found[h.argv.first] != null ? 'Needs bubblewrap (bwrap) to run jailed.' : h.note,
       'verified': h.verified,
@@ -532,14 +581,15 @@ Future<List<Map<String, dynamic>>> helperStates(
       'name': 'pi · ${m.model}',
       'installed': true,
       'signed_in': true,
-      'local': true,
+      // pi is an AI agent: never local, whatever provider it uses
+      'local': false,
       'login': '',
-      'note': trf("On this PC ({0}): no tokens, nothing leaves the computer.", [m.provider]),
+      'note': trf("pi with its provider {0}: an AI agent, so it does not count as local.", [m.provider]),
       'verified': true,
     });
     localCount++;
   }
-  return out;
+  return automaticHelperOrder(out);
 }
 
 /// The local model a helper runs on, or null (an online agent, or unknown).
@@ -960,7 +1010,7 @@ Future<int> folderSize(String folder, {int maxEntries = 2000}) async {
 }
 
 /// One Ask at a time: the agent in a private folder, bounded in time,
-/// output and disk; local models' servers started and their loads tracked.
+/// output and disk; loopback models' loads tracked (their servers are never started).
 final class AskRunner {
   AskRunner({
     required this.home,
@@ -1036,8 +1086,10 @@ final class AskRunner {
     }
   }
 
-  /// Sends a single chat-completion request directly to a trusted loopback local LLM
+  /// Sends a single chat-completion request directly to a trusted loopback model server
   /// (Ollama `/api/chat`, or OpenAI-compatible `/v1/chat/completions` for llama-server / LM Studio).
+  /// Exactly one request per question: any failure (also a 503 "still loading") is an
+  /// [AskError], never a second or weaker send; a server that is down is "… is not running".
   Future<String> _runDirectLocalLlm(DirectLocalServer server, String model, String prompt, Duration timeout) async {
     const host = '127.0.0.1';
     final port = server.port;
@@ -1046,7 +1098,7 @@ final class AskRunner {
       throw AskError(trf("port {0} is not your model server: not used", [port]));
     }
     if (trusted != true) {
-      throw AskError(trf("the local model server ({0}) is not running", [server.label]));
+      throw AskError(trf("{0} is not running", [server.label]));
     }
     final payload = server.isOllama
         ? {
@@ -1173,33 +1225,15 @@ final class AskRunner {
     return job.then((_) => done, onError: (_) => done);
   }
 
-  /// The model's server answers and is the user's (or a system service's),
-  /// or its user unit is started and waited for (up to a minute).
-  Future<void> ensureLocalServer(LocalModel m, {Duration wait = const Duration(seconds: 60)}) async {
+  /// The model's server answers and is the user's (or a system service's); otherwise an
+  /// [AskError] ("… is not running"). Nothing is started for an Ask (no ollama.service, no
+  /// llama-server.service): starting a model service is the user's decision.
+  Future<void> ensureLocalServer(LocalModel m) async {
     if (await _portOpen(m.host, m.port)) {
       if (portIsTrusted(m.port) != true) throw AskError(trf("port {0} is not your model server: not used", [m.port]));
       return;
     }
-    final unit = localUnits[m.port];
-    final systemctl = which('systemctl', environment);
-    if (unit == null || systemctl == null) throw AskError(trf("the local model server ({0}) is not running", [m.provider]));
-    final (code, _) = await runBounded(
-      [systemctl, '--user', 'start', '--no-block', unit],
-      timeout: const Duration(seconds: 10),
-      environment: environment,
-      includeParentEnvironment: false,
-    );
-    if (code == null) throw AskError(trf("could not start {0}", [unit]));
-    final end = DateTime.now().add(wait);
-    while (DateTime.now().isBefore(end)) {
-      if (_cancelled) throw AskError('cancelled');
-      if (await _portOpen(m.host, m.port)) {
-        if (portIsTrusted(m.port) != true) throw AskError(trf("port {0} is not your model server: not used", [m.port]));
-        return;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-    }
-    throw AskError(trf("{0} did not answer", [unit]));
+    throw AskError(trf("{0} is not running", [_serverNames[m.port] ?? m.provider]));
   }
 
   Future<String> _runHelper(Helper helper, List<String> extra, String prompt, Duration timeout, {bool web = false}) async {

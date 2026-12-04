@@ -85,7 +85,7 @@ void main() {
     expect(h['helper'], 'auto');
     expect(h['auto'], 'claude');
     expect(h['chosen'], 'claude');
-    expect(h['fallback'], false);
+    expect(h['missing'], isNull);
     expect(h['file'], p.join(w.home, '.config/maprisma-ai/settings.json'));
     expect((h['helpers'] as List).firstWhere((x) => x['id'] == 'claude')['signed_in'], true);
     h = await core.call('ai.set_helper', {'helper': 'claude'});

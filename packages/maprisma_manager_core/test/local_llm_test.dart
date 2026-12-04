@@ -96,7 +96,10 @@ void main() {
       'LM Studio · lmstudio-community/Qwen3-8B-GGUF',
     ]);
     for (final m in found) {
-      expect(m['local'], isTrue);
+      // 0.16.2: Ollama is listed and usable, but never local (it can forward to a cloud model)
+      final ollama = (m['id'] as String).startsWith('ollama:');
+      expect(m['local'], !ollama, reason: '${m['id']}');
+      expect(m['note'], ollama ? ollamaNote : contains('nothing leaves the computer'), reason: '${m['id']}');
       expect(m['signed_in'], isTrue);
       expect(m['installed'], isTrue);
       expect(m['verified'], isTrue);
@@ -111,6 +114,18 @@ void main() {
     );
     final ids = [for (final h in states) h['id']];
     expect(ids, containsAll(['claude', 'ollama:qwen3:8b', 'llama:gemma-4-26B-A4B-it-UD-Q4_K_M', 'lmstudio:lmstudio-community/Qwen3-8B-GGUF']));
+    // Automatic's order: llama-server / LM Studio, then Ollama, AI agents last
+    expect(ids.take(4), [
+      'llama:gemma-4-26B-A4B-it-UD-Q4_K_M',
+      'lmstudio:lmstudio-community/Qwen3-8B-GGUF',
+      'ollama:qwen3:8b',
+      'ollama:gemma3:12b',
+    ]);
+    expect(ids.indexOf('claude'), greaterThan(ids.indexOf('ollama:gemma3:12b')));
+    expect([for (final h in states) if (h['local'] == true) h['id']], [
+      'llama:gemma-4-26B-A4B-it-UD-Q4_K_M',
+      'lmstudio:lmstudio-community/Qwen3-8B-GGUF',
+    ]);
   });
 
   test('caps discovered local models at 40 total', () async {
@@ -313,7 +328,7 @@ void main() {
     final h = await updater.helpers();
     expect(h['helper'], 'ollama:qwen3:8b');
     expect(h['chosen'], 'ollama:qwen3:8b');
-    expect(h['fallback'], isFalse);
+    expect(h['missing'], isNull);
     expect(h['web_search_supported'], isFalse);
 
     // Enable AI updates and execute a full run through AskRunner -> mocked Ollama /api/chat
@@ -330,5 +345,67 @@ void main() {
     expect(run['helper'], 'ollama:qwen3:8b');
     expect(run['helperName'], 'Ollama · qwen3:8b');
     expect((run['steps'] as List).single['text'], 'All apps look up to date.');
+  });
+
+  test('a model-server question is sent once: a 503 is an error, never a retry', () async {
+    var chats = 0;
+    final ollama = await _startServer((req) async {
+      await utf8.decoder.bind(req).join();
+      chats++;
+      req.response.statusCode = 503;
+      req.response.write('loading');
+      await req.response.close();
+    });
+    addTearDown(() => ollama.close(force: true));
+    final servers = <DirectLocalServer>[
+      (idPrefix: 'ollama', label: 'Ollama', port: ollama.port, listPath: '/api/tags', chatPath: '/api/chat', isOllama: true),
+    ];
+    final runner = AskRunner(home: w.home, environment: {'PATH': w.fakeBin}, localServers: servers, trustPort: (_) => true);
+    await expectLater(
+      runner.run('ollama:qwen3:8b', 'hi'),
+      throwsA(isA<AskError>().having((e) => e.message, 'message', contains('503'))),
+    );
+    expect(chats, 1);
+  });
+
+  test('a model server that is down: "… is not running", nothing is started (no systemctl)', () async {
+    final log = p.join(w.home, 'systemctl-calls');
+    w.fake('systemctl', 'echo "\$*" >> "$log"');
+    final runner = AskRunner(home: w.home, environment: {'PATH': w.fakeBin}, trustPort: (_) => null);
+    await expectLater(
+      runner.run('ollama:qwen3:8b', 'hi'),
+      throwsA(isA<AskError>().having((e) => e.message, 'message', 'Ollama is not running')),
+    );
+    await expectLater(
+      runner.run('llama:gemma-4', 'hi'),
+      throwsA(isA<AskError>().having((e) => e.message, 'message', 'llama.cpp is not running')),
+    );
+    // pi's loopback model on a closed port: an error, ollama.service is not started
+    final closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = closed.port;
+    await closed.close();
+    await expectLater(
+      runner.ensureLocalServer((provider: 'ollama', model: 'qwen3:8b', host: '127.0.0.1', port: port)),
+      throwsA(isA<AskError>().having((e) => e.message, 'message', 'ollama is not running')),
+    );
+    expect(File(log).existsSync(), isFalse, reason: 'no unit was started');
+  });
+
+  test('pi with a loopback model is an AI agent: never local, listed after the model servers', () async {
+    w.fake('pi', 'exit 0');
+    w.writeFile(p.join(w.home, '.pi/agent/models.json'), jsonEncode({
+      'providers': {
+        'ollama': {'baseUrl': 'http://127.0.0.1:11434/v1', 'models': [{'id': 'qwen3:8b'}, {'id': 'gemma3:12b'}]},
+      },
+    }));
+    w.writeFile(p.join(w.home, '.pi/agent/settings.json'), jsonEncode({'defaultProvider': 'ollama', 'defaultModel': 'qwen3:8b'}));
+    final states = await helperStates(w.home, {'PATH': w.fakeBin}, localServers: const [], trustPort: (_) => null);
+    final pi = states.firstWhere((h) => h['id'] == 'pi');
+    expect(pi['local'], isFalse);
+    expect(pi['signed_in'], isTrue, reason: 'a loopback default model still lets pi answer');
+    final piModel = states.firstWhere((h) => h['id'] == 'pi:ollama/gemma3:12b');
+    expect(piModel['local'], isFalse);
+    expect(piModel['note'], isNot(contains('nothing leaves')));
+    expect(states.where((h) => h['local'] == true), isEmpty);
   });
 }

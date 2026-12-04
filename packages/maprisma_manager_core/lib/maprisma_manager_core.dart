@@ -24,11 +24,17 @@ export 'src/ai/ask_ai.dart'
         codexOff,
         directLocalServers,
         discoverDirectLocalModels,
+        automaticHelperOrder,
         helperStates,
+        helperTier,
         helpers,
+        isLocalHelperId,
+        isOllamaHelperId,
         jailArgv,
         localProbeTimeout,
         maxLocalModels,
+        ollamaNote,
+        orderHelperIds,
         parseDirectLocalHelper,
         portIsTrusted;
 export 'src/ai/shared_helper.dart';

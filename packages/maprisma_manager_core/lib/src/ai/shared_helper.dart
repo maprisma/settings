@@ -1,10 +1,11 @@
 /// The AI helper every Maprisma app uses (Launcher, Theme, Playground, Notifier, Mail, Price Watch
 /// and the Manager's AI updates): `$XDG_CONFIG_HOME/maprisma-ai/settings.json`, a JSON object whose `helper` is
-/// `"auto"` or a helper id (a catalog id like `claude`, a direct local LLM like `ollama:<model>`,
-/// `llama:<model>`, `lmstudio:<model>`, or a pi local model like `pi:<provider>/<model>`). A
-/// missing or broken file or value means "auto": the first installed helper in the catalog's order
-/// that can do what the app needs. A chosen helper that isn't installed (or can't do it) falls
-/// back to auto.
+/// `"auto"` or a helper id (a catalog id like `claude`, a direct model server like
+/// `llama:<model>`, `lmstudio:<model>` or `ollama:<model>`, or a pi loopback model like
+/// `pi:<provider>/<model>`). A missing or broken file or value means "auto": the first ready
+/// helper in Automatic's order ([automaticHelperOrder]: llama-server / LM Studio, then Ollama, AI
+/// agents last) that can do what the app needs. A chosen helper that isn't ready is not replaced
+/// by another one: the app says it is not available ([resolveHelper]).
 ///
 /// Writes keep every other key, go through a temporary file in the same folder and a rename;
 /// the folder is 0700, the file 0600. When the file doesn't exist yet, the Manager seeds it once
@@ -152,6 +153,11 @@ String sharedHelper(Paths paths) {
   return readSharedHelper(paths);
 }
 
-/// The helper to use from [ready] ids (in the catalog's order): the [choice] when it is ready,
-/// else the first ready one; null when none is.
-String? resolveHelper(String choice, List<String> ready) => ready.contains(choice) ? choice : ready.firstOrNull;
+/// The helper to use from the [ready] ids: a chosen helper (not `"auto"`) only while it is ready,
+/// else null (never another helper in its place, as maprisma-kit's `resolveSharedHelper`);
+/// `"auto"` (or empty) the first ready one in Automatic's order ([orderHelperIds]: llama-server /
+/// LM Studio, then Ollama, AI agents last), whatever order [ready] came in; null when none is.
+String? resolveHelper(String choice, List<String> ready) {
+  if (choice.isNotEmpty && choice != sharedAuto) return ready.contains(choice) ? choice : null;
+  return orderHelperIds(ready).firstOrNull;
+}

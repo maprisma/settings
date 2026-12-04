@@ -465,9 +465,7 @@
   "Local LLMs": "LLM locaux",
   "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Aucun jeton, rien ne quitte ce PC. Cliquez sur un modèle pour l'utiliser dans toutes les applications Maprisma.",
   "No local LLM server running": "Aucun serveur LLM local en cours d'exécution",
-  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) et LM Studio (:1234) sont détectés automatiquement lorsqu'ils tournent sur ce PC.",
   "Refresh local LLMs": "Actualiser les LLM locaux",
-  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Aucun assistant prêt : installez un agent de code (Claude Code, Codex, Gemini CLI, pi, Hermes …) et connectez-vous, ou démarrez un serveur LLM local (Ollama, llama-server, LM Studio).",
   "invalid reply from local LLM": "réponse invalide du LLM local",
   "local LLM returned HTTP {0}": "le LLM local a renvoyé HTTP {0}",
   "empty reply from local LLM": "réponse vide du LLM local",
@@ -509,5 +507,14 @@
   "systemctl exited with code {0}": "systemctl s'est terminé avec le code {0}",
   "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Vérifie les apps Maprisma installées après une mise à niveau et récupère les avis de compatibilité sur maprisma.com.",
   "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problème de compatibilité du bureau (actualisez les mises à jour pour installer le correctif) :\n{0}",
-  "Find products and the shop pages that offer them": "Trouver des produits et les pages des boutiques qui les proposent"
+  "Find products and the shop pages that offer them": "Trouver des produits et les pages des boutiques qui les proposent",
+  "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first ready helper that can do the job: llama.cpp or LM Studio, then Ollama, then an AI agent.": "Launcher, Theme, Playground, Notifier (Vérifier avec l'IA), Mail, Price Watch et les mises à jour par l’IA de Maprisma Settings l’utilisent. Automatique prend le premier assistant prêt capable de le faire : llama.cpp ou LM Studio, puis Ollama, puis un agent IA.",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start llama-server, LM Studio or Ollama.": "Aucun assistant prêt : installez un agent de code (Claude Code, Codex, Gemini CLI, pi, Hermes …) et connectez-vous, ou démarrez llama-server, LM Studio ou Ollama.",
+  "llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC. Ollama (:11434) is listed with the other helpers: it can forward a question to a cloud model, so it does not count as local.": "llama-server (:8080) et LM Studio (:1234) sont détectés automatiquement lorsqu’ils tournent sur ce PC. Ollama (:11434) figure avec les autres assistants : il peut transmettre une question à un modèle cloud, il ne compte donc pas comme local.",
+  "Ollama can forward a question to a cloud model, so Maprisma does not promise that it stays on this PC.": "Ollama peut transmettre une question à un modèle cloud, donc Maprisma ne promet pas qu’elle reste sur ce PC.",
+  "pi with its provider {0}: an AI agent, so it does not count as local.": "pi avec son fournisseur {0} : un agent IA, il ne compte donc pas comme local.",
+  "{0} is not running": "{0} ne fonctionne pas",
+  "{0} (not available)": "{0} (non disponible)",
+  "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} n’est pas prêt : les applications n’utilisent pas un autre assistant à sa place. Démarrez-le ou choisissez-en un autre.",
+  "{0} is not available: start it or choose another helper on the AI page": "{0} n’est pas disponible : démarrez-le ou choisissez un autre assistant sur la page IA"
 }

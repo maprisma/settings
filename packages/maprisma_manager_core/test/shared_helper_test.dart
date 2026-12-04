@@ -212,10 +212,26 @@ void main() {
     });
   });
 
-  test('fallback to auto: a chosen helper that isn\'t ready', () {
+  test('a chosen helper that isn\'t ready is never replaced; Automatic is local first', () {
     expect(resolveHelper('auto', ['claude', 'codex']), 'claude');
+    expect(resolveHelper('', ['claude', 'codex']), 'claude');
     expect(resolveHelper('codex', ['claude', 'codex']), 'codex');
-    expect(resolveHelper('grok', ['claude', 'codex']), 'claude');
+    // 0.16.2: no fallback to another helper (as maprisma-kit's resolveSharedHelper)
+    expect(resolveHelper('grok', ['claude', 'codex']), isNull);
+    expect(resolveHelper('llama:gone', ['claude', 'ollama:qwen3']), isNull);
     expect(resolveHelper('codex', const []), isNull);
+    // Automatic: llama-server / LM Studio, then Ollama, AI agents last, whatever order comes in
+    expect(resolveHelper('auto', ['claude', 'ollama:qwen3', 'lmstudio:phi-4', 'llama:gemma']), 'lmstudio:phi-4');
+    expect(resolveHelper('auto', ['claude', 'pi:ollama/qwen3', 'ollama:qwen3']), 'ollama:qwen3');
+    expect(resolveHelper('auto', ['codex', 'claude']), 'codex');
+    expect(orderHelperIds(['claude', 'ollama:a', 'pi:ollama/b', 'llama:c', 'hermes', 'lmstudio:d']),
+        ['llama:c', 'lmstudio:d', 'ollama:a', 'claude', 'pi:ollama/b', 'hermes']);
+    // only llama-server and LM Studio are local; Ollama and agents (pi too) never
+    expect(isLocalHelperId('llama:c'), isTrue);
+    expect(isLocalHelperId('lmstudio:d'), isTrue);
+    for (final id in ['ollama:a', 'pi:ollama/b', 'pi', 'hermes', 'claude']) {
+      expect(isLocalHelperId(id), isFalse, reason: id);
+    }
+    expect([helperTier('llama:c'), helperTier('ollama:a'), helperTier('claude'), helperTier('pi:x/y')], [0, 1, 2, 2]);
   });
 }

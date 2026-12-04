@@ -1,5 +1,5 @@
 // The AI page against fake core answers: the helper every Maprisma app uses (Automatic and the
-// ready helpers, "(untested)" marks, a chosen helper that isn't ready falls back to Automatic)
+// ready helpers, "(untested)" marks, a chosen helper that isn't ready is shown as not available)
 // and Let AI do the updates. `--page ai` opens it.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,22 +12,23 @@ import 'page_shots.dart';
 
 const _dark = {'background': '#1a2234', 'foreground': '#cdd6ee', 'accent': '#4dd6c8', 'muted': '#a0a9c0'};
 
-Map<String, dynamic> _helpers({String helper = 'auto', bool fallback = false, bool none = false, bool web = false}) => {
+Map<String, dynamic> _helpers({String helper = 'auto', bool missing = false, bool none = false, bool web = false}) => {
   'helpers': [
     {'id': 'claude', 'name': 'Claude Code', 'installed': !none, 'signed_in': !none, 'local': false, 'verified': true},
     {'id': 'codex', 'name': 'Codex', 'installed': false, 'signed_in': false, 'local': false, 'verified': true},
     {'id': 'gemini', 'name': 'Gemini CLI', 'installed': !none, 'signed_in': !none, 'local': false, 'verified': false},
-    {'id': 'pi:ollama/qwen3', 'name': 'pi · qwen3', 'installed': !none, 'signed_in': !none, 'local': true, 'verified': true},
+    // pi with a loopback model: an AI agent, never local (0.16.2)
+    {'id': 'pi:ollama/qwen3', 'name': 'pi · qwen3', 'installed': !none, 'signed_in': !none, 'local': false, 'verified': true},
   ],
   'helper': helper,
   'auto': none ? null : 'claude',
-  'chosen': none ? null : (fallback ? 'claude' : (helper == 'auto' ? 'claude' : helper)),
-  'fallback': fallback,
+  'chosen': none || missing ? null : (helper == 'auto' ? 'claude' : helper),
+  'missing': missing ? helper : null,
   'file': '/home/u/.config/maprisma-ai/settings.json',
   'enabled': false,
   'busy': false,
   'web_search': web,
-  'web_search_supported': !none && (helper == 'auto' || helper == 'claude' || fallback),
+  'web_search_supported': !none && !missing && (helper == 'auto' || helper == 'claude'),
 };
 
 void main() {
@@ -68,13 +69,14 @@ void main() {
       ('auto', 'Automatic (Claude Code)'),
       ('claude', 'Claude Code'),
       ('gemini', 'Gemini CLI (untested)'),
-      ('pi:ollama/qwen3', 'pi · qwen3 · on this PC'),
+      ('pi:ollama/qwen3', 'pi · qwen3'),
     ]);
     expect(AiPageState.choices(_helpers(none: true)), [('auto', 'Automatic')]);
     expect(AiPageState.shown(_helpers(helper: 'gemini')), 'gemini');
-    // not ready (codex) or unknown: Automatic is shown
-    expect(AiPageState.shown(_helpers(helper: 'codex', fallback: true)), 'auto');
-    expect(AiPageState.shown(_helpers(helper: 'nobody', fallback: true)), 'auto');
+    // not ready (codex) or unknown: shown as not available, never replaced by Automatic
+    expect(AiPageState.shown(_helpers(helper: 'codex', missing: true)), 'codex');
+    expect(AiPageState.shown(_helpers(helper: 'nobody', missing: true)), 'nobody');
+    expect(AiPageState.choices(_helpers(helper: 'codex', missing: true)).last, ('codex', 'codex (not available)'));
   });
 
   testWidgets('the helper choice writes the shared setting; it explains who uses it', (tester) async {
@@ -93,10 +95,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a chosen helper that is not ready: Automatic is shown and the page says so', (tester) async {
-    await open(tester, _helpers(helper: 'codex', fallback: true));
-    expect(find.text('Automatic (Claude Code)'), findsOneWidget);
-    expect(find.text('codex is not installed or not ready here, so Automatic is used.'), findsOneWidget);
+  testWidgets('a chosen helper that is not ready: shown as not available, the page says no other one is used', (tester) async {
+    await open(tester, _helpers(helper: 'codex', missing: true));
+    expect(find.text('codex (not available)'), findsOneWidget);
+    expect(find.text('codex is not ready: the apps don\'t use another helper in its place. Start it or choose another one.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -112,6 +114,9 @@ void main() {
 
   testWidgets('Let AI do the updates is saved from here', (tester) async {
     final calls = await open(tester, _helpers());
+    // the longer Local LLMs note (Ollama is not local) moves it down the page
+    await tester.ensureVisible(find.byKey(const ValueKey('ai-updates')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ai-updates')));
     await tester.pumpAndSettle();
     expect(calls.where((c) => c.$1 == 'settings.set').single.$2, {'key': 'ai_updates', 'value': true});

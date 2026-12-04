@@ -465,9 +465,7 @@
   "Local LLMs": "Lokale LLM's",
   "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Geen tokens, niets verlaat deze pc. Klik op een model om het in alle Maprisma-apps te gebruiken.",
   "No local LLM server running": "Geen lokale LLM-server actief",
-  "Ollama (:11434), llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC.": "Ollama (:11434), llama-server (:8080) en LM Studio (:1234) worden automatisch gedetecteerd wanneer ze op deze pc draaien.",
   "Refresh local LLMs": "Lokale LLM's vernieuwen",
-  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start a local LLM server (Ollama, llama-server, LM Studio).": "Geen assistent klaar: installeer een codeeragent (Claude Code, Codex, Gemini CLI, pi, Hermes …) en meld je aan, of start een lokale LLM-server (Ollama, llama-server, LM Studio).",
   "invalid reply from local LLM": "ongeldig antwoord van lokale LLM",
   "local LLM returned HTTP {0}": "lokale LLM gaf HTTP {0} terug",
   "empty reply from local LLM": "leeg antwoord van lokale LLM",
@@ -509,5 +507,14 @@
   "systemctl exited with code {0}": "systemctl eindigde met code {0}",
   "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Controleert geïnstalleerde Maprisma-apps na upgrades en haalt compatibiliteitsmeldingen op van maprisma.com.",
   "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Bureaubladcompatibiliteitsprobleem (vernieuw updates om de fix te installeren):\n{0}",
-  "Find products and the shop pages that offer them": "Producten vinden en de winkelpagina's die ze aanbieden"
+  "Find products and the shop pages that offer them": "Producten vinden en de winkelpagina's die ze aanbieden",
+  "Launcher, Theme, Playground, Notifier (Check with AI), Mail, Price Watch and the AI updates of Maprisma Settings use it. Automatic picks the first ready helper that can do the job: llama.cpp or LM Studio, then Ollama, then an AI agent.": "Launcher, Theme, Playground, Notifier (Controleren met AI), Mail, Price Watch en de AI-updates van Maprisma Settings gebruiken hem. Automatisch kiest de eerste gereedstaande helper die het kan: llama.cpp of LM Studio, dan Ollama, dan een AI-agent.",
+  "No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start llama-server, LM Studio or Ollama.": "Geen assistent klaar: installeer een codeeragent (Claude Code, Codex, Gemini CLI, pi, Hermes …) en meld je aan, of start llama-server, LM Studio of Ollama.",
+  "llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC. Ollama (:11434) is listed with the other helpers: it can forward a question to a cloud model, so it does not count as local.": "llama-server (:8080) en LM Studio (:1234) worden automatisch gevonden als ze op deze pc draaien. Ollama (:11434) staat bij de andere helpers: het kan een vraag doorsturen naar een cloudmodel en telt daarom niet als lokaal.",
+  "Ollama can forward a question to a cloud model, so Maprisma does not promise that it stays on this PC.": "Ollama kan een vraag doorsturen naar een cloudmodel, dus Maprisma belooft niet dat die op deze pc blijft.",
+  "pi with its provider {0}: an AI agent, so it does not count as local.": "pi met zijn provider {0}: een AI-agent, telt daarom niet als lokaal.",
+  "{0} is not running": "{0} draait niet",
+  "{0} (not available)": "{0} (niet beschikbaar)",
+  "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} is niet gereed: de apps gebruiken geen andere helper in zijn plaats. Start hem of kies een andere.",
+  "{0} is not available: start it or choose another helper on the AI page": "{0} is niet beschikbaar: start hem of kies een andere helper op de AI-pagina"
 }

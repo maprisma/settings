@@ -152,7 +152,7 @@ Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String
         if (json) {
           sink.writeln(const JsonEncoder.withIndent('  ').convert(r));
         } else {
-          sink.writeln('AI updates: ${r['enabled'] == true ? 'on' : 'off'}   helper (all Maprisma apps): ${r['helper']}${r['fallback'] == true ? ' (not ready: automatic)' : ''}   chosen: ${r['chosen'] ?? 'none ready'}');
+          sink.writeln('AI updates: ${r['enabled'] == true ? 'on' : 'off'}   helper (all Maprisma apps): ${r['helper']}${r['missing'] != null ? ' (not ready: nothing is asked)' : ''}   chosen: ${r['chosen'] ?? 'none ready'}');
           for (final h in (r['helpers'] as List).cast<Map<String, dynamic>>()) {
             var state = h['signed_in'] == true ? 'ready' : h['installed'] == true ? 'not signed in (${h['login']})' : 'not installed';
             if (h['verified'] == false) state = '$state (untested)';
