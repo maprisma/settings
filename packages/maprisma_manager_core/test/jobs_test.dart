@@ -81,6 +81,11 @@ chmod 755 "$data/mm-fake/scripts/helper.sh"
 printf '[Desktop Entry]\nName=Fake\nExec=x\n' > "$data/applications/io.test.Fake.desktop"
 if [ -e "$ctl/fail-commit" ]; then echo "copy failed" >&2; exit 4; fi
 printf '[Desktop Entry]\nName=Fake tray\nExec=%s\nOnlyShowIn=KDE;\n' "$bin/mm-fake-daemon" > "$auto/io.test.Fake.Tray.desktop"
+if [ -e "$ctl/unit-file" ]; then
+  units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  mkdir -p "$units"
+  printf '[Timer]\nOnCalendar=minutely\n[Install]\nWantedBy=timers.target\n' > "$units/mm-fake.timer"
+fi
 echo "installed"
 ''';
 
@@ -538,36 +543,75 @@ exit 0''');
     expect({for (final s in plan2['stays'] as List) s['path']: s['why']}[helper()], contains('linked folder'));
   });
 
-  test('remove disables the app\'s own enabled units (Price Watch\'s timer), never one written at runtime', () async {
-    catalogOverride = [
-      ...builtinCatalog,
-      AppEntry(
-        id: fakeApp.id,
-        name: fakeApp.name,
-        kind: fakeApp.kind,
-        inputs: fakeApp.inputs,
-        components: fakeApp.components,
-        data: fakeApp.data,
-        processes: fakeApp.processes,
-        bar: fakeApp.bar,
-        postSteps: fakeApp.postSteps,
-        units: const [UnitRef('mm-fake.timer'), UnitRef('mm-fake.service', runtime: true), UnitRef('mm-fake-static.service')],
-      ),
-    ];
-    w.fake('systemctl', r'''echo "$*" >> "$HOME/.mm-test/systemctl.log"
-case "$*" in
-  *"is-enabled mm-fake-static.service"*) echo static ;;
-  *is-enabled*) echo enabled ;;
-  *is-active*) exit 3 ;;
-esac
-exit 0''');
-    final c = core();
-    expect((await run(c, 'install'))['state'], 'succeeded');
-    final job = await run(c, 'remove');
-    expect(job['state'], 'succeeded', reason: log(job));
-    final calls = File(p.join(ctl, 'systemctl.log')).readAsLinesSync();
-    expect(calls.where((l) => l.startsWith('--user disable')), ['--user disable mm-fake.timer']);
-    expect(log(job), contains('systemctl --user disable mm-fake.timer'));
+  group('remove: the enable links of a deleted unit file', () {
+    late String units, unit, wants;
+    setUp(() {
+      catalogOverride = [
+        ...builtinCatalog,
+        AppEntry(
+          id: fakeApp.id,
+          name: fakeApp.name,
+          kind: fakeApp.kind,
+          inputs: fakeApp.inputs,
+          components: [
+            Component(
+              id: 'main',
+              name: 'Fake App',
+              repo: 'fake-app',
+              install: const ['./install.sh'],
+              flutter: FlutterEnv.executable,
+              optionalParts: const {'icon'},
+              prerequisites: const [Prerequisite('sh')],
+              paths: [...fakeApp.components.single.paths, const InstalledPath('{units}/mm-fake.timer', PathKind.file)],
+            ),
+          ],
+          data: fakeApp.data,
+          processes: fakeApp.processes,
+          bar: fakeApp.bar,
+          postSteps: fakeApp.postSteps,
+          units: const [UnitRef('mm-fake.timer'), UnitRef('mm-other.timer')],
+        ),
+      ];
+      File(p.join(ctl, 'unit-file')).createSync();
+      units = w.paths.units;
+      unit = p.join(units, 'mm-fake.timer');
+      wants = p.join(units, 'timers.target.wants');
+    });
+
+    test('a link to the deleted file goes, others stay; nothing is disabled through systemctl', () async {
+      final c = core();
+      expect((await run(c, 'install'))['state'], 'succeeded');
+      Directory(wants).createSync(recursive: true);
+      Link(p.join(wants, 'mm-fake.timer')).createSync(unit);
+      // another unit of the app's, not one of its files; the same name elsewhere
+      w.writeFile(p.join(units, 'mm-other.timer'), '[Timer]\n');
+      Link(p.join(wants, 'mm-other.timer')).createSync(p.join(units, 'mm-other.timer'));
+      Directory(p.join(units, 'default.target.wants')).createSync();
+      Link(p.join(units, 'default.target.wants/mm-fake.timer')).createSync('/usr/lib/systemd/user/mm-fake.timer');
+
+      final job = await run(c, 'remove');
+      expect(job['state'], 'succeeded', reason: log(job));
+      expect(File(unit).existsSync(), isFalse);
+      expect(FileSystemEntity.typeSync(p.join(wants, 'mm-fake.timer'), followLinks: false), FileSystemEntityType.notFound);
+      expect(Link(p.join(wants, 'mm-other.timer')).existsSync(), isTrue);
+      expect(Link(p.join(units, 'default.target.wants/mm-fake.timer')).existsSync(), isTrue);
+      final calls = File(p.join(ctl, 'systemctl.log')).readAsLinesSync();
+      expect(calls, contains('--user daemon-reload'));
+      expect(calls.where((l) => l.contains('disable')), isEmpty);
+    });
+
+    test('a changed unit file stays, and so does its link', () async {
+      final c = core();
+      expect((await run(c, 'install'))['state'], 'succeeded');
+      Directory(wants).createSync(recursive: true);
+      Link(p.join(wants, 'mm-fake.timer')).createSync(unit);
+      w.writeFile(unit, '[Timer]\nOnCalendar=hourly\n');
+      final job = await run(c, 'remove');
+      expect(job['state'], 'succeeded', reason: log(job));
+      expect(File(unit).existsSync(), isTrue);
+      expect(Link(p.join(wants, 'mm-fake.timer')).existsSync(), isTrue);
+      expect(File(p.join(ctl, 'systemctl.log')).readAsLinesSync(), isNot(contains('--user daemon-reload')));
+    });
   });
 
   test('install records the bar state of an app never placed through the Manager', () async {

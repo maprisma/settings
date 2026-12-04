@@ -162,4 +162,48 @@ void main() {
     expect(loadLocalCatalog(w.paths, onWarning: warnings.add), isEmpty);
     expect(warnings.single, contains('exceeds'));
   });
+
+  test('unit names: one plain name, its file in {units}; a glob, an option or a path is refused', () {
+    Map<String, dynamic> entry(String id, Object unit) => {
+          'id': id,
+          'name': 'Maprisma $id',
+          'preset': 'custom',
+          'repo': 'maprisma-$id',
+          'paths': [{'path': '{bin}/maprisma-$id', 'kind': 'executable'}],
+          'units': [unit],
+        };
+    w.writeFile(
+      w.paths.localAppsFile,
+      jsonEncode({
+        'apps': [
+          entry('ok', {'name': 'maprisma-ok.timer', 'file': '{units}/maprisma-ok.timer'}),
+          entry('glob', '*.timer'),
+          entry('option', '--now'),
+          entry('path', '../x.service'),
+          entry('elsewhere', {'name': 'maprisma-x.service', 'file': '{config}/maprisma-x.service'}),
+        ],
+      }),
+    );
+    final warnings = <String>[];
+    final loaded = loadLocalCatalog(w.paths, onWarning: warnings.add);
+    expect(loaded.map((e) => e.id), ['ok']);
+    expect(warnings, hasLength(4));
+    for (final u in ['*.timer', '--now', '../x.service']) {
+      expect(validUnitName.hasMatch(u), isFalse, reason: u);
+    }
+  });
+
+  test('local-apps.json: a link or a FIFO is ignored, never followed or waited on', () async {
+    final real = '${w.dir}/elsewhere.json';
+    File(real).writeAsStringSync(jsonEncode({'apps': []}));
+    Link(w.paths.localAppsFile).createSync(real, recursive: true);
+    final warnings = <String>[];
+    expect(loadLocalCatalog(w.paths, onWarning: warnings.add), isEmpty);
+    expect(warnings.single, contains('not a regular file'));
+    Link(w.paths.localAppsFile).deleteSync();
+    expect((await Process.run('mkfifo', [w.paths.localAppsFile])).exitCode, 0);
+    warnings.clear();
+    expect(loadLocalCatalog(w.paths, onWarning: warnings.add), isEmpty);
+    expect(warnings.single, contains('not a regular file'));
+  });
 }

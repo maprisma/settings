@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'catalog.dart';
+import 'dir_list.dart' show readTextCapped;
 import 'paths.dart';
 
 const _maxLocalAppsBytes = 256 * 1024;
@@ -23,14 +24,22 @@ final _validAppId = RegExp(r'^[A-Za-z0-9._-]+$');
 /// entry) are skipped.
 List<AppEntry> loadLocalCatalog(Paths paths, {void Function(String message)? onWarning}) {
   final file = File(paths.localAppsFile);
-  if (!file.existsSync()) return const [];
+  final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+  if (type == FileSystemEntityType.notFound) return const [];
   String raw;
   try {
+    // A regular file only (no link, FIFO or device), read capped and non-blocking.
+    if (type != FileSystemEntityType.file) {
+      onWarning?.call('local-apps.json is not a regular file and was ignored');
+      return const [];
+    }
     if (file.lengthSync() > _maxLocalAppsBytes) {
       onWarning?.call('local-apps.json exceeds $_maxLocalAppsBytes bytes and was ignored');
       return const [];
     }
-    raw = file.readAsStringSync();
+    final text = readTextCapped(file, maxBytes: _maxLocalAppsBytes, followLinks: false);
+    if (text == null) throw const FileSystemException('not a readable UTF-8 regular file');
+    raw = text;
   } on FileSystemException catch (e) {
     onWarning?.call('local-apps.json could not be read: ${e.message}');
     return const [];
@@ -441,7 +450,7 @@ List<RuntimePath> _parseRuntimePaths(Object? raw) {
 List<UnitRef> _parseUnits(Object? raw) {
   if (raw == null) return const [];
   if (raw is! List) throw const FormatException('"units" must be a list');
-  return [
+  final units = [
     for (final e in raw)
       if (e is String)
         UnitRef(e)
@@ -455,6 +464,12 @@ List<UnitRef> _parseUnits(Object? raw) {
       else
         throw const FormatException('unit entry must be a string or object'),
   ];
+  for (final u in units) {
+    // passed to systemctl: one plain unit name (no glob, option or path), its file in {units}
+    if (!validUnitName.hasMatch(u.name)) throw FormatException('invalid unit name "${u.name}"');
+    if (u.file != null && u.file != '{units}/${u.name}') throw FormatException('unit "${u.name}": "file" must be {units}/${u.name}');
+  }
+  return units;
 }
 
 List<ProcessMatch> _parseProcesses(Object? raw) {

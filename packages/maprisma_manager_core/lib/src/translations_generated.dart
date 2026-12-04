@@ -2064,9 +2064,7 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl exited with code {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Desktop compatibility issue (refresh updates to install the fix):\n{0}",
-    "Find products and the shop pages that offer them": "Find products and the shop pages that offer them",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "disabling {0} failed: {1}"
+    "Find products and the shop pages that offer them": "Find products and the shop pages that offer them"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4132,9 +4130,7 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl wurde mit Code {0} beendet",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Prüft installierte Maprisma-Apps nach Desktop- oder System-Upgrades und lädt Kompatibilitätshinweise von maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Desktop-Kompatibilitätsproblem (Updates aktualisieren, um den Fix zu installieren):\n{0}",
-    "Find products and the shop pages that offer them": "Produkte und die Shopseiten finden, die sie anbieten",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "Deaktivieren von {0} fehlgeschlagen: {1}"
+    "Find products and the shop pages that offer them": "Produkte und die Shopseiten finden, die sie anbieten"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6200,9 +6196,7 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl s'est terminé avec le code {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Vérifie les apps Maprisma installées après une mise à niveau et récupère les avis de compatibilité sur maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problème de compatibilité du bureau (actualisez les mises à jour pour installer le correctif) :\n{0}",
-    "Find products and the shop pages that offer them": "Trouver des produits et les pages des boutiques qui les proposent",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "Désactivation de {0} échouée : {1}"
+    "Find products and the shop pages that offer them": "Trouver des produits et les pages des boutiques qui les proposent"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8268,9 +8262,7 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl terminó con el código {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Comprueba las apps Maprisma instaladas tras actualizaciones y obtiene avisos de compatibilidad desde maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidad de escritorio (actualiza la lista para instalar la corrección):\n{0}",
-    "Find products and the shop pages that offer them": "Encontrar productos y las páginas de tiendas que los ofrecen",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "Falló desactivar {0}: {1}"
+    "Find products and the shop pages that offer them": "Encontrar productos y las páginas de tiendas que los ofrecen"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10336,9 +10328,7 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl è uscito con codice {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Controlla le app Maprisma installate dopo aggiornamenti e scarica gli avvisi di compatibilità da maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema di compatibilità desktop (aggiorna l'elenco per installare la correzione):\n{0}",
-    "Find products and the shop pages that offer them": "Trova prodotti e le pagine dei negozi che li offrono",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "Disattivazione di {0} non riuscita: {1}"
+    "Find products and the shop pages that offer them": "Trova prodotti e le pagine dei negozi che li offrono"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -12404,9 +12394,7 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl encerrou com o código {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Verifica apps Maprisma instalados após atualizações e obtém avisos de compatibilidade de maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema de compatibilidade de desktop (atualize a lista para instalar a correção):\n{0}",
-    "Find products and the shop pages that offer them": "Encontrar produtos e as páginas das lojas que os vendem",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "Falha ao desativar {0}: {1}"
+    "Find products and the shop pages that offer them": "Encontrar produtos e as páginas das lojas que os vendem"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -14472,9 +14460,7 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl eindigde met code {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Controleert geïnstalleerde Maprisma-apps na upgrades en haalt compatibiliteitsmeldingen op van maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Bureaubladcompatibiliteitsprobleem (vernieuw updates om de fix te installeren):\n{0}",
-    "Find products and the shop pages that offer them": "Producten vinden en de winkelpagina's die ze aanbieden",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "Uitschakelen van {0} mislukt: {1}"
+    "Find products and the shop pages that offer them": "Producten vinden en de winkelpagina's die ze aanbieden"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -16540,8 +16526,6 @@ const catalogs = <String, Map<String, String>>{
     "systemctl exited with code {0}": "systemctl zakończył się kodem {0}",
     "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Sprawdza zainstalowane aplikacje Maprisma po aktualizacjach i pobiera komunikaty zgodności z maprisma.com.",
     "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problem zgodności pulpitu (odśwież aktualizacje, aby zainstalować poprawkę):\n{0}",
-    "Find products and the shop pages that offer them": "Znajduj produkty i strony sklepów, które je oferują",
-    "systemctl --user disable {0}": "systemctl --user disable {0}",
-    "disabling {0} failed: {1}": "Wyłączenie {0} nie powiodło się: {1}"
+    "Find products and the shop pages that offer them": "Znajduj produkty i strony sklepów, które je oferują"
   }
 };

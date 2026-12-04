@@ -364,7 +364,7 @@ Future<RemovePlan> _pacmanPlan(Ctx ctx, AppEntry app, {required bool deleteSetti
     if (states.any((s) => s != InstallState.absent)) dependents.add({'id': other.id, 'name': other.name});
   }
   final steps = [
-    for (final u in app.units)
+    for (final u in safeUnits(app))
       {'id': 'unit', 'title': trf('Stop and disable {0}', [u.name]), 'commands': ['systemctl --user stop ${u.name}', 'systemctl --user disable ${u.name}'], 'when': 'before'},
     {'id': 'package', 'title': tr('Remove the package (a password dialog asks)'), 'commands': ['pkexec /usr/bin/pacman -R --noconfirm $pkg'], 'when': 'before', 'required': true},
   ];

@@ -113,9 +113,14 @@ void main() {
       '{units}/maprisma-price-watch.service',
       '{units}/maprisma-price-watch.timer',
     });
-    // the timer is stopped first; both are the installer's (a remove disables the timer)
+    // the timer is stopped first; both are the installer's (a remove drops the timer's enable link)
     expect([for (final u in pw.units) u.name], ['maprisma-price-watch.timer', 'maprisma-price-watch.service']);
     expect(pw.units.where((u) => u.runtime), isEmpty);
+    for (final a in catalog) {
+      for (final u in a.units) {
+        expect(validUnitName.hasMatch(u.name), isTrue, reason: '${a.id}: ${u.name}');
+      }
+    }
     expect(pw.bar.cosmicApplet, applet);
     expect(pw.bar.kdeId, 'maprisma-price-watch');
     expect(pw.bar.kdeAutostart, '{autostart}/$applet.Tray.desktop');

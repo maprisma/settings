@@ -550,7 +550,7 @@ final List<AppEntry> builtinCatalog = [
       DataPath('{state}/maprisma-price-watch', note: 'watches, price history, shops, vendor lists (watch.db)'),
     ],
     // Written by install-local; the timer is enabled from the app (Settings › Background checks).
-    // A remove stops both and disables the timer before its file goes.
+    // A remove stops both; once the timer file is gone its enable link goes too (jobs.dart).
     units: [
       UnitRef('maprisma-price-watch.timer', note: 'background checks, enabled from the app'),
       UnitRef('maprisma-price-watch.service', note: 'one run of the due checks, started by the timer'),

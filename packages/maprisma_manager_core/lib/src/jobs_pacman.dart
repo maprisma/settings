@@ -428,7 +428,7 @@ extension _Pacman on JobEngine {
   Future<Map<String, ({bool active, bool enabled})>> _unitStates(AppEntry app) async {
     final out = <String, ({bool active, bool enabled})>{};
     if (ctx.runner.which('systemctl') == null) return out;
-    for (final u in app.units) {
+    for (final u in safeUnits(app)) {
       final a = await ctx.runner.run(['systemctl', '--user', 'is-active', '--quiet', u.name], timeout: const Duration(seconds: 10));
       final e = await ctx.runner.run(['systemctl', '--user', 'is-enabled', '--quiet', u.name], timeout: const Duration(seconds: 10));
       out[u.name] = (active: a.ok, enabled: e.ok);

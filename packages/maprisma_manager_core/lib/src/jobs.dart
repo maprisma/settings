@@ -25,6 +25,7 @@ import 'package:path/path.dart' as p;
 
 import 'bar.dart';
 import 'bar_hypr.dart';
+import 'ai/posix.dart' show Posix;
 import 'bar_cosmic.dart';
 import 'bar_kde.dart';
 import 'bar_read.dart';
@@ -506,15 +507,16 @@ final class JobEngine {
     if (_lock != null) return;
     final holder = _holders[lockPath];
     if (holder != null && holder != this) throw RouteError('busy', tr('another job runs in this process'));
-    final f = File(lockPath);
-    f.createSync(recursive: true);
+    Directory(p.dirname(lockPath)).createSync(recursive: true);
     // A script whose Manager is gone may still be writing (an interrupted job's orphan).
     final orphan = loadJobs(paths).where((j) => j['state'] == 'interrupted' && orphanRunning(j)).firstOrNull;
     if (orphan != null) {
       final who = (orphan['pkexec'] ?? orphan['script']) as Map;
       throw RouteError('busy', trf('the {0} of the interrupted job {1} still runs (pid {2}); wait for it to end', [orphan['pkexec'] != null ? 'pkexec/pacman' : 'script', orphan['id'], who['pid']]));
     }
-    final raf = f.openSync(mode: FileMode.append);
+    // Opened without following a link or blocking on a FIFO; only the user's own regular file.
+    final raf = Posix.instance.openOwnRegular(lockPath);
+    if (raf == null) throw RouteError('refused', '$lockPath: ${tr('not a file')}');
     try {
       raf.lockSync(FileLock.exclusive);
     } on FileSystemException {
@@ -1599,7 +1601,7 @@ final class JobEngine {
   /// its interpreted helpers by script path; the user's own; not the job's own group).
   Future<void> _stopApp(_Run r) async {
     final app = r.app;
-    for (final u in app.units) {
+    for (final u in safeUnits(app)) {
       if (ctx.runner.which('systemctl') == null) break;
       final active = await ctx.runner.run(['systemctl', '--user', 'is-active', '--quiet', u.name], timeout: const Duration(seconds: 10));
       if (!active.ok) continue;
@@ -1619,19 +1621,44 @@ final class JobEngine {
     _persist(r.job);
   }
 
-  /// A remove disables the app's own enabled units (Price Watch's timer): their files go with
-  /// the app, and an enabled one would leave its link in `<target>.wants` behind. Units written at
-  /// runtime (`runtime: true`, e.g. Narrator's reader, shared with Omarchy) stay as they are.
-  Future<void> _disableUnits(_Run r) async {
-    if (ctx.runner.which('systemctl') == null) return;
-    for (final u in r.app.units) {
-      if (u.runtime) continue;
-      final state = await ctx.runner.run(['systemctl', '--user', 'is-enabled', u.name], timeout: const Duration(seconds: 10));
-      if (!const {'enabled', 'enabled-runtime'}.contains(state.stdout.trim())) continue;
-      r.log.note(trf('systemctl --user disable {0}', [u.name]));
-      final s = await ctx.runner.run(['systemctl', '--user', 'disable', u.name], timeout: const Duration(seconds: 60));
-      if (!s.ok) r.log.note(trf('disabling {0} failed: {1}', [u.name, s.stderr.trim()]));
+  /// After a remove deleted unit files of the app's own (Price Watch's timer): the enable links
+  /// in `{units}/<target>.wants` (or `.requires`) that point at exactly such a deleted file go too,
+  /// and systemd reloads. Nothing is disabled through systemctl: a unit file that stayed (changed,
+  /// foreign, kept), a unit of the same name elsewhere, and runtime units are never touched.
+  Future<void> _dropEnableLinks(_Run r, List<String> deleted, Set<String> reach) async {
+    final units = p.normalize(paths.units);
+    final gone = <String>{
+      for (final u in safeUnits(r.app))
+        if (!u.runtime)
+          for (final f in [p.normalize(paths.expand(u.fileTemplate))])
+            if (p.dirname(f) == units && p.basename(f) == u.name && deleted.contains(f)) f,
+    };
+    if (gone.isEmpty) return;
+    final wants = <String>[];
+    try {
+      for (final e in Directory(units).listSync(followLinks: false)) {
+        final name = p.basename(e.path);
+        if (e is Directory && (name.endsWith('.wants') || name.endsWith('.requires'))) wants.add(e.path);
+      }
+    } on FileSystemException {
+      // no folder to look in
     }
+    for (final f in gone) {
+      for (final dir in wants) {
+        final link = p.join(dir, p.basename(f));
+        if (FileSystemEntity.typeSync(link, followLinks: false) != FileSystemEntityType.link) continue;
+        if (unsafeReach(link, reach) != null) continue;
+        final target = Link(link).targetSync();
+        if (p.normalize(p.isAbsolute(target) ? target : p.join(dir, target)) != f) continue;
+        if (FileSystemEntity.typeSync(f, followLinks: false) != FileSystemEntityType.notFound) continue;
+        Link(link).deleteSync();
+        deleted.add(link);
+        r.log.note(trf('removed {0}', [link]));
+      }
+    }
+    if (ctx.runner.which('systemctl') == null) return;
+    final s = await ctx.runner.run(['systemctl', '--user', 'daemon-reload'], timeout: const Duration(seconds: 60));
+    r.log.note('systemctl --user daemon-reload: ${s.ok ? tr('ok') : trf('failed ({0})', [s.stderr.trim()])}');
   }
 
   Future<void> _postSteps(_Run r, List<String> steps) async {
@@ -1942,7 +1969,6 @@ final class JobEngine {
     r.committed = true;
     r.job['committed'] = true;
     await _stopApp(r);
-    await _disableUnits(r);
     final steps = plan.recipe?.steps ?? const <RecipeStep>[];
     try {
       await runRecipe(ctx, steps, StepWhen.before, r.log.note);
@@ -2001,6 +2027,7 @@ final class JobEngine {
       deleted.add(path);
       r.log.note(trf('removed {0}', [path]));
     }
+    await _dropEnableLinks(r, deleted, reach);
     final dirs = plan.goes.where((g) => g['kind'] == 'dir').map((g) => g['path'] as String).toList()
       ..sort((a, b) => p.split(b).length.compareTo(p.split(a).length));
     for (final d in dirs) {

@@ -456,8 +456,11 @@ components (the COSMIC applet) and their inputs are carried over from the last r
 A failure leaves everything as it is (nothing is deleted, no receipt); `repair: true` when it had
 reached the commit. Remove: **prepare** (the plan, `revision`, dependents need `dependents_ok`) →
 **commit** (bar icon out of the panel/widget without changing bar.json, so a reinstall puts it back;
-units and processes stopped; the plan's files deleted, each checked again; emptied folders below the
-shared roots removed; displaced files with `restore` put back where the path is free; with
+units and processes stopped; the plan's files deleted, each checked again; for a deleted unit file of
+the app's own (`{units}/<name>`, e.g. Price Watch's timer) the links in `{units}/*.wants` and
+`*.requires` that point at exactly that file go too, then `systemctl --user daemon-reload` (nothing is
+disabled through systemctl, so a unit file that stayed or a unit of the same name elsewhere is never
+touched); emptied folders below the shared roots removed; displaced files with `restore` put back where the path is free; with
 `delete_settings` the app's own data, never Omarchy-shared data) → **verify** → **finish** (post steps,
 receipt dropped).
 

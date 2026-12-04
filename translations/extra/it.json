@@ -509,7 +509,5 @@
   "systemctl exited with code {0}": "systemctl è uscito con codice {0}",
   "Checks installed Maprisma apps after desktop or system upgrades and fetches compatibility advisories from maprisma.com.": "Controlla le app Maprisma installate dopo aggiornamenti e scarica gli avvisi di compatibilità da maprisma.com.",
   "Desktop compatibility issue (refresh updates to install the fix):\n{0}": "Problema di compatibilità desktop (aggiorna l'elenco per installare la correzione):\n{0}",
-  "Find products and the shop pages that offer them": "Trova prodotti e le pagine dei negozi che li offrono",
-  "systemctl --user disable {0}": "systemctl --user disable {0}",
-  "disabling {0} failed: {1}": "Disattivazione di {0} non riuscita: {1}"
+  "Find products and the shop pages that offer them": "Trova prodotti e le pagine dei negozi che li offrono"
 }

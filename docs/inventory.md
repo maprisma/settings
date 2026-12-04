@@ -175,7 +175,7 @@ General:
     `icons/CPriceWatch{,-attention,-drops,-paused,-running-active}-symbolic.svg`
   - `autostart/CPriceWatch.Tray.desktop` (the tray, KDE and Hyprland)
   - `~/.config/systemd/user/maprisma-price-watch.{service,timer}` (the timer is enabled only from the
-    app's Settings › Background checks; a remove stops both and disables the timer)
+    app's Settings › Background checks; a remove stops both and drops the timer's enable link)
 - **Data:** `~/.config/maprisma-price-watch/` (settings), `~/.local/state/maprisma-price-watch/` (watch.db).
 - **Bar:** COSMIC `CPriceWatch`; KDE tray id `maprisma-price-watch`.
 - **Processes:** everything whose exe is under `~/.local/lib/maprisma-price-watch`, the tray and the applet.

@@ -139,6 +139,12 @@ final class ProcessMatch {
 }
 
 /// A systemd user unit belonging to the app (stopped before its processes).
+/// A systemd user unit name the Manager passes to systemctl: no path, no glob, no leading `-`.
+final validUnitName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}\.(service|timer|socket|path)$');
+
+/// [app]'s units with a valid name (a local entry can't name a glob, an option or a path).
+Iterable<UnitRef> safeUnits(AppEntry app) => app.units.where((u) => validUnitName.hasMatch(u.name));
+
 final class UnitRef {
   const UnitRef(this.name, {this.runtime = false, this.file, this.note});
   final String name;
