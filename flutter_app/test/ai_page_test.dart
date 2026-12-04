@@ -14,11 +14,11 @@ const _dark = {'background': '#1a2234', 'foreground': '#cdd6ee', 'accent': '#4dd
 
 Map<String, dynamic> _helpers({String helper = 'auto', bool missing = false, bool none = false, bool web = false}) => {
   'helpers': [
-    {'id': 'claude', 'name': 'Claude Code', 'installed': !none, 'signed_in': !none, 'local': false, 'verified': true},
-    {'id': 'codex', 'name': 'Codex', 'installed': false, 'signed_in': false, 'local': false, 'verified': true},
-    {'id': 'gemini', 'name': 'Gemini CLI', 'installed': !none, 'signed_in': !none, 'local': false, 'verified': false},
-    // pi with a loopback model: an AI agent, never local (0.16.2)
-    {'id': 'pi:ollama/qwen3', 'name': 'pi · qwen3', 'installed': !none, 'signed_in': !none, 'local': false, 'verified': true},
+    {'id': 'claude', 'name': 'Claude Code', 'installed': !none, 'signed_in': !none, 'verified': true},
+    {'id': 'codex', 'name': 'Codex', 'installed': false, 'signed_in': false, 'verified': true},
+    {'id': 'gemini', 'name': 'Gemini CLI', 'installed': !none, 'signed_in': !none, 'verified': false},
+    // pi with a loopback model: an AI agent (0.16.2)
+    {'id': 'pi:ollama/qwen3', 'name': 'pi · qwen3', 'installed': !none, 'signed_in': !none, 'verified': true},
   ],
   'helper': helper,
   'auto': none ? null : 'claude',
@@ -114,7 +114,7 @@ void main() {
 
   testWidgets('Let AI do the updates is saved from here', (tester) async {
     final calls = await open(tester, _helpers());
-    // the longer Local LLMs note (Ollama is not local) moves it down the page
+    // the Model servers section and the forwarding note move it down the page
     await tester.ensureVisible(find.byKey(const ValueKey('ai-updates')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ai-updates')));

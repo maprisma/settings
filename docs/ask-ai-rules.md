@@ -107,13 +107,14 @@ They apply to **every** Ask AI call of the app, answers too, and whatever the `l
 
 | id | what | default |
 |---|---|---|
-| `mail.online` | Mail may send the (sanitised) thread or draft to an online helper. Off: only local models (llama-server, LM Studio) are used, never Ollama (it can forward a question to a cloud model) or an AI agent such as pi or Hermes, whatever model it uses; nothing falls back to an online one | on |
+| `mail.online` | "Ask to approve new AI helpers for mail". Mail sends the (sanitised) thread or draft only to a helper the user approved in Mail for its destination: the helper and, for a model server (also pi or Hermes on a loopback model server), its address; a new address asks again. Every approval and every send shows that destination with the warning that the helper may pass the question on to other services (for example a cloud model), which Mail cannot check. On: Mail asks for approval before the first mail goes to a helper that is not approved yet. Off: Mail never asks and uses only helpers already approved (none → no AI). No helper counts as local: nothing is decided by a "local" test, and approvals or "Local model only" settings of older versions are not approvals | on |
 | `mail.attachments` | Mail may send the text of attachments the user picked for one question | **off** |
 | `mail.tone_samples` | "Refine my tone with AI": the masked snippets of sent mail the user reviewed, once | on |
 
-Mail's own per-account switch (AI off / Local model only / AI helper) combines with these: **deny wins**
-(an account set to Local only stays local with `mail.online` on; `mail.online` off makes every account
-local only).
+Mail's own per-account switch (Off / Only helpers I approved / AI helper) combines with these: **deny
+wins** (an account set to "Only helpers I approved" never asks, also with `mail.online` on; `mail.online`
+off makes every account "Only helpers I approved"). Approvals are kept by Mail per helper id with the
+destination and can be taken back there.
 
 ### Showing Mail's part
 

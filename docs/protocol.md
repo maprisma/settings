@@ -665,14 +665,17 @@ shim for), in the catalog's order. Such an agent runs by the catalog's `ask` arg
 one argument, its stdout the answer, the same folder, limits and time); its sign-in can't be told
 (it counts as ready), and one with `verified: false` is labelled "(untested)" (`verified` in
 `ai.helpers`). Direct model servers on loopback are listed too: llama-server (`llama:<model>`),
-LM Studio (`lmstudio:<model>`) and Ollama (`ollama:<model>`). Only llama-server and LM Studio are
-`local` ("on this PC", the *Local LLMs* section): Ollama can forward a question to a cloud model
-and its `/api/chat` takes a bare model name, so it is never local; AI agents (pi and Hermes with a
-loopback model too) never are either. Every list is in Automatic's order: llama-server / LM
-Studio, then Ollama, AI agents last (the catalog's order within a tier; the same as
-maprisma-kit's `resolveSharedHelper` in the other apps). Discovery keeps at most 40 models per
-tier (llama-server / LM Studio, Ollama, pi's loopback models), so a long Ollama list never hides a
-local server's models. The AI dialog shows a chosen helper that isn't ready as "(not available)"
+LM Studio (`lmstudio:<model>`) and Ollama (`ollama:<model>`); their entries carry `server` (the
+server's name) and `address` (`127.0.0.1:<port>`), shown in the *Model servers* section. No helper is
+called local (no `local` field since 0.16.2): even a llama-server or LM Studio port on this computer
+may be a proxy that passes a question on. Every list is in Automatic's order (a preference, not a
+promise): llama-server / LM Studio, then Ollama, AI agents last (the catalog's order within a tier;
+the same as maprisma-kit's `resolveSharedHelper` in the other apps). Discovery keeps at most 40
+models per tier (llama-server / LM Studio, Ollama, pi's loopback models), so a long Ollama list never
+hides another server's models. Before Start the AI dialog names where the question goes
+(`helperDestination`: the helper, and a model server's address) with the forwarding warning
+(`helperForwardingWarning`: "… may pass your question on to other services (for example a cloud
+model); Maprisma cannot check this."); `ai-update` prints the same line before it asks. The AI dialog shows a chosen helper that isn't ready as "(not available)"
 and keeps Start off until a ready one is picked. A saved helper that is not ready is not
 replaced: `chosen` is null and `missing` names it. A model server gets one request per question
 (any failure, also a 503, is an error); an Ask never starts a model service (`ollama.service`,

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf, uiLabel;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show helperDestination, helperForwardingWarning, tr, trf, uiLabel;
 
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
@@ -31,9 +31,9 @@ class AiDialogState extends State<AiDialog> {
   Timer? _timer;
   final _scroll = ScrollController();
 
-  /// The helper's id (`pi:<provider>/<model>` too) as Ask AI shows it; a catalog entry nobody
-  /// has tried with its agent yet is "(untested)".
-  static String helperName(Map h) => '${h['name']}${h['local'] == true ? tr(' · on this PC') : ''}${h['verified'] == false ? tr(' (untested)') : ''}';
+  /// The helper's name (`pi:<provider>/<model>` too) as Ask AI shows it; a catalog entry nobody
+  /// has tried with its agent yet is "(untested)". No helper is labelled local.
+  static String helperName(Map h) => '${h['name']}${h['verified'] == false ? tr(' (untested)') : ''}';
 
   List<Map<String, dynamic>> get ready => [for (final h in helpers) if (h['signed_in'] == true) h];
   bool get running => run?['state'] == 'running';
@@ -208,7 +208,7 @@ class AiDialogState extends State<AiDialog> {
         const SizedBox(width: 4),
         IconButton(
           key: const ValueKey('ai-helper-refresh'),
-          tooltip: tr('Refresh local LLMs'),
+          tooltip: tr('Refresh AI helpers'),
           visualDensity: VisualDensity.compact,
           onPressed: running || refreshing ? null : _refresh,
           icon: refreshing
@@ -299,6 +299,20 @@ class AiDialogState extends State<AiDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _helperRow(scheme),
+                  // where the question goes, before Start: always shown for a ready helper
+                  if (ready.where((h) => h['id'] == helper).firstOrNull case final Map current) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      trf('Your question goes to {0}.', [helperDestination(current)]),
+                      key: const ValueKey('ai-destination'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      helperForwardingWarning(current),
+                      key: const ValueKey('ai-destination-warning'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text(
                     tr('The helper sees the apps\' status and the results, and tells Maprisma Settings what to do. Maprisma Settings only updates or reinstalls apps and fetches Flutter packages: no code changes, no push, no password. Maprisma and Maprisma Settings itself keep their own Update buttons.'),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'ai/ask_ai.dart' show helperDestination, helperForwardingWarning;
 import 'compat.dart' show sanitizeCompatText;
 import 'context.dart';
 import 'core.dart';
@@ -156,7 +157,7 @@ Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String
           for (final h in (r['helpers'] as List).cast<Map<String, dynamic>>()) {
             var state = h['signed_in'] == true ? 'ready' : h['installed'] == true ? 'not signed in (${h['login']})' : 'not installed';
             if (h['verified'] == false) state = '$state (untested)';
-            sink.writeln('${'${h['id']}'.padRight(24)} ${'${h['name']}'.padRight(28)} $state');
+            sink.writeln('${'${h['id']}'.padRight(24)} ${'${h['name']}'.padRight(28)} $state${h['address'] is String ? '  at ${h['address']}' : ''}');
           }
         }
       case ['ai-update']:
@@ -680,6 +681,14 @@ String sourcesTable(Map<String, dynamic> r) {
 
 /// `ai-update`: starts the AI's run and prints what it says and does until it ends.
 Future<int> _runAi(CoreService core, IOSink sink, String? helper, bool json) async {
+  if (!json) {
+    // where the question goes, before anything is sent: the helper (a model server's address)
+    // and that it may pass the question on
+    final list = await core.call('ai.helpers');
+    final id = helper ?? list['chosen'];
+    final h = ((list['helpers'] as List?) ?? const []).cast<Map>().where((x) => x['id'] == id).firstOrNull;
+    if (h != null) sink.writeln('Asking ${helperDestination(h)}. ${helperForwardingWarning(h)}');
+  }
   var run = (await core.call('ai.start', {'helper': ?helper}))['run'] as Map<String, dynamic>;
   if (!json) sink.writeln('AI update with ${run['helperName']}');
   var shown = 0;

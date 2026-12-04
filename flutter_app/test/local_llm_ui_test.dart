@@ -28,19 +28,19 @@ Map<String, dynamic> _helpersPayload({
   };
 }
 
-// as the core lists them since 0.16.2: only llama.cpp and LM Studio are local
+// as the core lists them since 0.16.2: model servers carry `server` and `address`, nothing is local
 List<Map<String, dynamic>> _mixedHelpers() => [
-  {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
-  {'id': 'ollama:qwen3:8b', 'name': 'Ollama · qwen3:8b', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
-  {'id': 'llama:gemma-4', 'name': 'llama.cpp · gemma-4', 'installed': true, 'signed_in': true, 'local': true, 'verified': true},
-  {'id': 'lmstudio:phi-4', 'name': 'LM Studio · phi-4', 'installed': true, 'signed_in': true, 'local': true, 'verified': true},
-  {'id': 'pi:local/mistral', 'name': 'pi · mistral', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
+  {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'verified': true},
+  {'id': 'ollama:qwen3:8b', 'name': 'Ollama · qwen3:8b', 'installed': true, 'signed_in': true, 'server': 'Ollama', 'address': '127.0.0.1:11434', 'verified': true},
+  {'id': 'llama:gemma-4', 'name': 'llama.cpp · gemma-4', 'installed': true, 'signed_in': true, 'server': 'llama.cpp', 'address': '127.0.0.1:8080', 'verified': true},
+  {'id': 'lmstudio:phi-4', 'name': 'LM Studio · phi-4', 'installed': true, 'signed_in': true, 'server': 'LM Studio', 'address': '127.0.0.1:1234', 'verified': true},
+  {'id': 'pi:local/mistral', 'name': 'pi · mistral', 'installed': true, 'signed_in': true, 'verified': true},
 ];
 
 void main() {
   setUp(() => configureLanguage('en'));
 
-  testWidgets('AiPage lists local LLMs in dropdown and Local LLMs section and allows selection', (tester) async {
+  testWidgets('AiPage lists model servers in the dropdown and the Model servers section, no helper called local', (tester) async {
     tester.view.physicalSize = const Size(1100, 960);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -65,48 +65,51 @@ void main() {
     await tester.pumpWidget(ManagerApp(core: core, look: const {'colors': _dark}, checkOnStart: false, relook: null, page: 'ai'));
     await tester.pumpAndSettle();
 
-    // Local LLMs section lists only llama.cpp and LM Studio (Ollama and pi are never local)
-    expect(find.byKey(const ValueKey('ai-local-llms')), findsOneWidget);
-    expect(find.text('Local LLMs'), findsOneWidget);
-    expect(find.byKey(const ValueKey('ai-local-ollama:qwen3:8b')), findsNothing);
-    expect(find.byKey(const ValueKey('ai-local-llama:gemma-4')), findsOneWidget);
-    expect(find.byKey(const ValueKey('ai-local-lmstudio:phi-4')), findsOneWidget);
-    expect(find.byKey(const ValueKey('ai-local-pi:local/mistral')), findsNothing);
-    // Automatic names the first one in the local-first order
-    expect(find.text('Automatic (llama.cpp · gemma-4 · on this PC)'), findsOneWidget);
+    // Model servers section: llama.cpp, LM Studio and Ollama (pi is an agent), no locality promise
+    expect(find.byKey(const ValueKey('ai-model-servers')), findsOneWidget);
+    expect(find.text('Model servers'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-server-ollama:qwen3:8b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-server-llama:gemma-4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-server-lmstudio:phi-4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-server-pi:local/mistral')), findsNothing);
+    expect(find.byTooltip('llama.cpp · gemma-4 at 127.0.0.1:8080'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-helper-forwarding')), findsOneWidget);
+    expect(find.textContaining('on this PC'), findsNothing);
+    expect(find.textContaining('nothing leaves'), findsNothing);
+    // Automatic names the first one in Automatic's order
+    expect(find.text('Automatic (llama.cpp · gemma-4)'), findsOneWidget);
 
-    // Dropdown: "· on this PC" only for llama.cpp / LM Studio, Ollama and pi without it
+    // Dropdown: plain names, no "on this PC" for anyone
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('ai-page-helper')), matching: find.byType(DropdownButton<String>)));
     await tester.pumpAndSettle();
-    expect(find.text('Ollama · qwen3:8b · on this PC'), findsNothing);
+    expect(find.textContaining('on this PC'), findsNothing);
     expect(find.text('Ollama · qwen3:8b'), findsWidgets);
-    expect(find.text('llama.cpp · gemma-4 · on this PC'), findsWidgets);
-    expect(find.text('LM Studio · phi-4 · on this PC'), findsWidgets);
-    expect(find.text('pi · mistral · on this PC'), findsNothing);
+    expect(find.text('llama.cpp · gemma-4'), findsWidgets);
+    expect(find.text('LM Studio · phi-4'), findsWidgets);
     expect(find.text('pi · mistral'), findsWidgets);
     expect(AiPageState.choices(_helpersPayload(helpers: _mixedHelpers())).map((c) => c.$1).toList(),
         ['auto', 'llama:gemma-4', 'lmstudio:phi-4', 'ollama:qwen3:8b', 'claude', 'pi:local/mistral']);
 
     // Selecting LM Studio from the dropdown saves lmstudio:phi-4
-    await tester.tap(find.text('LM Studio · phi-4 · on this PC').last);
+    await tester.tap(find.text('LM Studio · phi-4').last);
     await tester.pumpAndSettle();
     expect(calls.where((c) => c.$1 == 'ai.set_helper').last.$2, {'helper': 'lmstudio:phi-4'});
 
-    // Clicking the llama.cpp chip in the Local LLMs section saves llama:gemma-4
-    await tester.tap(find.byKey(const ValueKey('ai-local-llama:gemma-4')));
+    // Clicking the llama.cpp chip in the Model servers section saves llama:gemma-4
+    await tester.tap(find.byKey(const ValueKey('ai-server-llama:gemma-4')));
     await tester.pumpAndSettle();
     expect(calls.where((c) => c.$1 == 'ai.set_helper').last.$2, {'helper': 'llama:gemma-4'});
-    expect(AiPageState.localReady(_helpersPayload(helpers: _mixedHelpers())), hasLength(2));
+    expect(AiPageState.serverReady(_helpersPayload(helpers: _mixedHelpers())), hasLength(3));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('AiPage shows a brief note when no local LLM server is running', (tester) async {
+  testWidgets('AiPage shows a brief note when no model server is running', (tester) async {
     tester.view.physicalSize = const Size(1100, 960);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     final cliOnly = [
-      {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
+      {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'verified': true},
     ];
     Future<Map<String, dynamic>> core(String method, [Map<String, dynamic> params = const {}]) async => switch (method) {
       'settings.get' => {'language': 'en'},
@@ -119,9 +122,9 @@ void main() {
     await tester.pumpWidget(ManagerApp(core: core, look: const {'colors': _dark}, checkOnStart: false, relook: null, page: 'ai'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('ai-local-none')), findsOneWidget);
-    expect(find.text('No local LLM server running'), findsOneWidget);
-    expect(find.textContaining('Ollama (:11434) is listed with the other helpers: it can forward a question to a cloud model'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-servers-none')), findsOneWidget);
+    expect(find.text('No model server running'), findsOneWidget);
+    expect(find.textContaining('Ollama (127.0.0.1:11434) are found automatically'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -135,7 +138,7 @@ void main() {
         probeCount++;
         final list = probeCount == 1
             ? [
-                {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'local': false, 'verified': true},
+                {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'verified': true},
               ]
             : _mixedHelpers();
         return _helpersPayload(helpers: list, helper: selected);
@@ -167,18 +170,22 @@ void main() {
     // Open Helper: picker and select llama.cpp local model
     await tester.tap(find.byKey(const ValueKey('ai-helper')));
     await tester.pumpAndSettle();
-    expect(find.text('Ollama · qwen3:8b · on this PC'), findsNothing);
+    expect(find.textContaining('on this PC'), findsNothing);
     expect(find.text('Ollama · qwen3:8b'), findsOneWidget);
-    expect(find.text('llama.cpp · gemma-4 · on this PC'), findsOneWidget);
-    expect(find.text('LM Studio · phi-4 · on this PC'), findsOneWidget);
+    expect(find.text('LM Studio · phi-4'), findsOneWidget);
 
     await tester.tap(find.ancestor(
-      of: find.text('llama.cpp · gemma-4 · on this PC'),
+      of: find.text('llama.cpp · gemma-4').last,
       matching: find.byType(CheckedPopupMenuItem<String>),
     ));
     await tester.pumpAndSettle();
     expect(setCalls, ['llama:gemma-4']);
-    expect(find.text('llama.cpp · gemma-4 · on this PC'), findsOneWidget);
+    // before Start: where the question goes (with the address) and the forwarding warning
+    expect(find.text('Your question goes to llama.cpp · gemma-4 at 127.0.0.1:8080.'), findsOneWidget);
+    expect(
+      find.text('llama.cpp may pass your question on to other services (for example a cloud model); Maprisma cannot check this.'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -200,6 +207,7 @@ void main() {
 
     expect(find.text('llama:gone (not available)'), findsOneWidget);
     expect(find.byKey(const ValueKey('ai-helper-missing')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-destination')), findsNothing);
     final startButton = find.byKey(const ValueKey('ai-start'));
     expect(tester.widget<ButtonStyleButton>(startButton).onPressed, isNull);
     expect(calls, isNot(contains('ai.start')));
@@ -208,11 +216,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ai-helper')));
     await tester.pumpAndSettle();
     await tester.tap(find.ancestor(
-      of: find.text('LM Studio · phi-4 · on this PC'),
+      of: find.text('LM Studio · phi-4'),
       matching: find.byType(CheckedPopupMenuItem<String>),
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('ai-helper-missing')), findsNothing);
+    expect(find.text('Your question goes to LM Studio · phi-4 at 127.0.0.1:1234.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-destination-warning')), findsOneWidget);
     expect(tester.widget<ButtonStyleButton>(startButton).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });

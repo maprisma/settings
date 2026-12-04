@@ -46,7 +46,7 @@ const List<AskAiItem> askAiActions = [
 /// What an app may send to the AI helper (docs/ask-ai-rules.md, data ids): every Ask AI call of
 /// the app, answers too, whatever the level is.
 const List<AskAiItem> askAiData = [
-  (id: 'mail.online', app: 'mail', label: 'Use online AI helpers'),
+  (id: 'mail.online', app: 'mail', label: 'Ask to approve new AI helpers for mail'),
   (id: 'mail.attachments', app: 'mail', label: 'Send the text of attachments you pick'),
   (id: 'mail.tone_samples', app: 'mail', label: 'Send the sent-mail snippets you reviewed to refine your tone'),
 ];

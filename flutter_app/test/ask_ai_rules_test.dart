@@ -213,7 +213,7 @@ void main() {
       {'id': 'mail.move', 'app': 'mail', 'label': 'Move to folders', 'on': false, 'default_off': true, 'effective': false},
     ],
     'data': [
-      {'id': 'mail.online', 'app': 'mail', 'label': 'Use online AI helpers', 'on': true, 'default_off': false, 'effective': true},
+      {'id': 'mail.online', 'app': 'mail', 'label': 'Ask to approve new AI helpers for mail', 'on': true, 'default_off': false, 'effective': true},
       {'id': 'mail.attachments', 'app': 'mail', 'label': 'Send the text of attachments you pick', 'on': false, 'default_off': true, 'effective': false},
     ],
     'answers': [
@@ -227,7 +227,7 @@ void main() {
     expect(find.text('Maprisma Mail'), findsWidgets);
     expect(find.text('Write drafts and accept AI changes'), findsOneWidget);
     expect(find.text('What Mail may send'), findsOneWidget);
-    expect(find.text('Use online AI helpers'), findsOneWidget);
+    expect(find.text('Ask to approve new AI helpers for mail'), findsOneWidget);
     expect(find.text('Summaries, reply and rewrite suggestions, questions about a thread'), findsOneWidget);
     expect(find.text('Off until you switch it on'), findsNWidgets(2)); // mail.move, mail.attachments
     await tester.tap(find.descendant(of: find.byKey(const ValueKey('ask-ai-data-mail.attachments')), matching: find.byType(Switch)));

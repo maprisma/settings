@@ -202,7 +202,7 @@ class AskAiRulesState extends State<AskAiRules> {
             key: const ValueKey('ask-ai-mail-data'),
             title: tr('What Mail may send'),
             note: tr(
-              'Applies to every Ask AI in Maprisma Mail, answers too. Without online helpers Mail uses only local models. Mail\'s own account settings can only restrict this further.',
+              'Applies to every Ask AI in Maprisma Mail, answers too. Mail sends mail only to a helper you approved for its destination (the helper, and a model server\'s address); any helper may pass it on to other services. Off: Mail never asks and uses only helpers you already approved. Mail\'s own account settings can only restrict this further.',
             ),
             children: [
               for (final d in _items('data'))

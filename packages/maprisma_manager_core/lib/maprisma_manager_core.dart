@@ -25,6 +25,8 @@ export 'src/ai/ask_ai.dart'
         directLocalServers,
         discoverDirectLocalModels,
         automaticHelperOrder,
+        helperDestination,
+        helperForwardingWarning,
         helperStates,
         helperTier,
         helpers,
@@ -33,7 +35,6 @@ export 'src/ai/ask_ai.dart'
         jailArgv,
         localProbeTimeout,
         maxLocalModels,
-        ollamaNote,
         orderHelperIds,
         parseDirectLocalHelper,
         portIsTrusted;

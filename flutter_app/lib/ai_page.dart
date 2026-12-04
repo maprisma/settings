@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show helperDestination, tr, trf;
 
 import 'ai_dialog.dart';
 import 'ask_ai_rules.dart';
@@ -31,9 +31,9 @@ class AiPageState extends State<AiPage> with RoutePage {
   /// lists them (llama-server / LM Studio, then Ollama, AI agents last).
   static List<Map> ready(Map d) => [for (final h in (d['helpers'] as List?) ?? const []) if ((h as Map)['signed_in'] == true) h];
 
-  /// The ready local models (llama.cpp, LM Studio): `local` only for them. Ollama (it can forward
-  /// a question to a cloud model) and AI agents (pi and Hermes with a loopback model too) never.
-  static List<Map> localReady(Map d) => [for (final h in ready(d)) if (h['local'] == true) h];
+  /// The ready model-server models (llama.cpp, LM Studio, Ollama: those with an `address`), in
+  /// Automatic's order. A kind of helper, not a promise: any of them may pass a question on.
+  static List<Map> serverReady(Map d) => [for (final h in ready(d)) if (h['address'] is String) h];
 
   /// The choices: Automatic (naming the one it picks), then every ready helper, and a chosen
   /// helper that isn't ready as "… (not available)" (it is not replaced by another one).
@@ -87,7 +87,7 @@ class AiPageState extends State<AiPage> with RoutePage {
     final d = data;
     if (d == null) return SettingsPage(title: tr('AI'), actions: reloadActions(), children: loadingOrError(context));
     final list = ready(d);
-    final localList = localReady(d);
+    final serverList = serverReady(d);
     final helper = d['helper'];
     final scheme = Theme.of(context).colorScheme;
     final String? note;
@@ -114,21 +114,26 @@ class AiPageState extends State<AiPage> with RoutePage {
               choices: choices(d),
               onChanged: working || list.isEmpty ? null : (v) => _set('helper', v),
             ),
+            _InfoNote(
+              key: const ValueKey('ai-helper-forwarding'),
+              title: tr('Where the questions go'),
+              text: tr('Each app names the helper, and for a model server its address, before it sends a question. Any helper may pass a question on to other services (for example a cloud model); Maprisma cannot check this, so no helper is promised to keep it on this computer. Apps send private data such as mail only to a helper you approved for it.'),
+            ),
           ],
         ),
         SettingsSection(
-          key: const ValueKey('ai-local-llms'),
-          title: tr('Local LLMs'),
-          note: localList.isEmpty
+          key: const ValueKey('ai-model-servers'),
+          title: tr('Model servers'),
+          note: serverList.isEmpty
               ? null
-              : tr('No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.'),
+              : tr('llama-server and LM Studio use no API tokens of an online service. Click a model to use it across all Maprisma apps.'),
           children: [
-            if (localList.isEmpty)
+            if (serverList.isEmpty)
               SettingsItem(
-                key: const ValueKey('ai-local-none'),
+                key: const ValueKey('ai-servers-none'),
                 leading: Icon(Icons.memory_outlined, color: scheme.onSurfaceVariant),
-                title: tr('No local LLM server running'),
-                description: tr('llama-server (:8080) and LM Studio (:1234) are detected automatically when running on this PC. Ollama (:11434) is listed with the other helpers: it can forward a question to a cloud model, so it does not count as local.'),
+                title: tr('No model server running'),
+                description: tr('llama-server (127.0.0.1:8080), LM Studio (127.0.0.1:1234) and Ollama (127.0.0.1:11434) are found automatically while they run.'),
               )
             else
               Padding(
@@ -137,13 +142,16 @@ class AiPageState extends State<AiPage> with RoutePage {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    for (final h in localList)
-                      ChoiceChip(
-                        key: ValueKey('ai-local-${h['id']}'),
-                        avatar: const Icon(Icons.memory, size: 16),
-                        label: Text('${h['name']}'),
-                        selected: helper == h['id'],
-                        onSelected: working ? null : (_) => _set('helper', h['id'] as String),
+                    for (final h in serverList)
+                      Tooltip(
+                        message: helperDestination(h),
+                        child: ChoiceChip(
+                          key: ValueKey('ai-server-${h['id']}'),
+                          avatar: const Icon(Icons.memory, size: 16),
+                          label: Text('${h['name']}'),
+                          selected: helper == h['id'],
+                          onSelected: working ? null : (_) => _set('helper', h['id'] as String),
+                        ),
                       ),
                   ],
                 ),
@@ -175,7 +183,7 @@ class AiPageState extends State<AiPage> with RoutePage {
             SettingsToggle(
               key: const ValueKey('ai-updates'),
               title: tr('Let AI do the updates'),
-              description: tr('An installed, signed-in AI helper (Claude Code, Codex, pi, Hermes or a local model) decides what to update; Maprisma Settings checks each step and does it. Off until you turn it on; it runs only when you click the AI button.'),
+              description: tr('An installed, signed-in AI helper (Claude Code, Codex, pi, Hermes or a model server) decides what to update; Maprisma Settings checks each step and does it. Off until you turn it on; it runs only when you click the AI button.'),
               value: d['enabled'] == true,
               onChanged: working || (list.isEmpty && d['enabled'] != true) ? null : (v) => _set('ai_updates', v),
             ),

@@ -19,14 +19,14 @@
 ///   from the kernel over netlink sock_diag, as `ss` does); a server that does
 ///   not answer is an error ("… is not running"), nothing is started (no
 ///   ollama.service, no llama-server.service); a model an Ask loaded is
-///   unloaded again on request. pi and Hermes stay AI agents: never "local".
-/// - "Local" (`local: true`, "on this PC", "nothing leaves the computer") is
-///   only llama-server and LM Studio, which this app asks itself over
-///   loopback. Ollama is never local: its daemon can forward a question to a
-///   cloud model and `/api/chat` takes a bare model name, so no check before
-///   the send can hold for the send itself. One order everywhere
+///   unloaded again on request. pi and Hermes stay AI agents.
+/// - No helper is called local (0.16.2): even a llama-server or LM Studio port
+///   on this computer may be a proxy that passes a question on, so nothing is
+///   promised about where a question ends up. Every send names its destination
+///   first ([helperDestination]: the helper, and a model server's `address`) with
+///   the forwarding warning ([helperForwardingWarning]). One order everywhere
 ///   ([automaticHelperOrder]): llama-server / LM Studio, then Ollama, AI agents
-///   last.
+///   last (a preference, not a promise).
 /// - Every other agent of Maprisma's helpers catalog (helpers_catalog.dart) that
 ///   is installed: run by the catalog's `ask` argv (one answer on stdout, no
 ///   tools or read-only), the same private folder and limits; its sign-in is
@@ -302,14 +302,14 @@ const localHosts = {'127.0.0.1', 'localhost', '::1'};
 /// The model server on a loopback port, for "… is not running".
 const _serverNames = {8080: 'llama-server', 11434: 'Ollama', 1234: 'LM Studio'};
 
-// --- local, Ollama, agents: one order -----------------------------------------------------
+// --- llama-server / LM Studio, Ollama, agents: one order ------------------------------------
 
-/// A helper id that counts as local: `llama:` (llama-server) or `lmstudio:` (LM Studio), which
-/// Maprisma Settings asks itself over loopback and which run every model on this PC.
+/// A `llama:` (llama-server) or `lmstudio:` (LM Studio) helper id: the first tier of Automatic's
+/// order. The order only: no text, consent or rule depends on it (a model server can pass a
+/// question on, so it is never promised to be local).
 bool isLocalHelperId(String id) => id.startsWith('llama:') || id.startsWith('lmstudio:');
 
-/// An `ollama:` helper id: a model server of its own tier, never local (it can forward a question
-/// to a cloud model, and its chat request names the model only).
+/// An `ollama:` helper id: Automatic's second tier.
 bool isOllamaHelperId(String id) => id.startsWith('ollama:');
 
 /// A helper's place in Automatic's order, by the id alone: 0 llama-server / LM Studio, 1 Ollama,
@@ -332,8 +332,19 @@ List<Map<String, dynamic>> automaticHelperOrder(Iterable<Map<String, dynamic>> s
       if (s['id'] case final String id when helperTier(id) == tier) s,
 ];
 
-/// The note of every usable Ollama model: never "on this PC", never "nothing leaves".
-String get ollamaNote => tr("Ollama can forward a question to a cloud model, so Maprisma does not promise that it stays on this PC.");
+/// Where a question to helper [h] (an `ai.helpers` entry) is sent, named before the send: its
+/// name and, for a model server, its loopback address ("llama.cpp · gemma-4 at 127.0.0.1:8080").
+String helperDestination(Map h) {
+  final address = h['address'];
+  return address is String && address.isNotEmpty ? trf('{0} at {1}', [h['name'], address]) : '${h['name']}';
+}
+
+/// The forwarding warning for helper [h], shown wherever something is sent to it: the server's
+/// name for a model server, else the helper's.
+String helperForwardingWarning(Map h) => trf(
+  '{0} may pass your question on to other services (for example a cloud model); Maprisma cannot check this.',
+  [h['server'] ?? h['name']],
+);
 final _name = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$');
 final _notChat = RegExp(
   r'tts|whisper|embed|rerank|tokenizer|mmproj|clip|vae|diffusion|flux|sdxl|stable-?diffusion|speech|asr|vision-encoder',
@@ -409,7 +420,7 @@ String localKey(LocalModel m) => '${m.host}|${m.port}|${m.model}';
 }
 
 /// Hermes's default model (~/.hermes/config.yaml, a few YAML lines read by
-/// indentation) and, when it runs on this PC, where.
+/// indentation) and, when it uses a loopback model server, where (an AI agent either way).
 ({String? model, LocalModel? local}) hermesModel(String home) {
   final bytes = Posix.instance.readRegular(p.join(home, '.hermes/config.yaml'), 1024 * 1024, follow: false);
   if (bytes == null) return (model: null, local: null);
@@ -500,10 +511,11 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
         'name': '${s.label} · $id',
         'installed': true,
         'signed_in': true,
-        // Ollama is listed and usable, but never local (it can forward to a cloud model)
-        'local': !s.isOllama,
+        // a model server: where questions go (named before every send); never called local
+        'server': s.label,
+        'address': '127.0.0.1:${s.port}',
         'login': '',
-        'note': s.isOllama ? ollamaNote : trf("On this PC ({0}): no tokens, nothing leaves the computer.", [s.label]),
+        'note': trf('{0} model at {1}.', [s.label, '127.0.0.1:${s.port}']),
         'verified': true,
       });
       perTier[s.isOllama] = perTier[s.isOllama]! + 1;
@@ -517,8 +529,8 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
 /// as signed in when installed (only an Ask can tell); `verified` false marks
 /// an untested catalog entry. Also probes loopback UID-verified model servers
 /// (llama-server, LM Studio, Ollama) alongside `pi`'s loopback models. Listed in
-/// Automatic's order ([automaticHelperOrder]); only llama-server and LM Studio
-/// are `local`.
+/// Automatic's order ([automaticHelperOrder]); model servers carry `server` and
+/// `address` (where a question goes), no helper is called local.
 Future<List<Map<String, dynamic>>> helperStates(
   String home,
   Map<String, String> environment, {
@@ -567,8 +579,6 @@ Future<List<Map<String, dynamic>>> helperStates(
       'name': name,
       'installed': installed,
       'signed_in': installed && (signedIn || loopbackDefault),
-      // an AI agent is never local, whatever model it uses
-      'local': false,
       'login': h.login,
       'note': h.jail != null && !jail && found[h.argv.first] != null ? 'Needs bubblewrap (bwrap) to run jailed.' : h.note,
       'verified': h.verified,
@@ -591,10 +601,9 @@ Future<List<Map<String, dynamic>>> helperStates(
       'name': 'pi · ${m.model}',
       'installed': true,
       'signed_in': true,
-      // pi is an AI agent: never local, whatever provider it uses
-      'local': false,
+      // pi is an AI agent, whatever provider it uses
       'login': '',
-      'note': trf("pi with its provider {0}: an AI agent, so it does not count as local.", [m.provider]),
+      'note': trf('pi with its provider {0} (an AI agent).', [m.provider]),
       'verified': true,
     });
     localCount++;

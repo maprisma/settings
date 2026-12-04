@@ -23,7 +23,8 @@
     <release version="0.16.2" date="2026-12-04">
       <description>
         <ul>
-          <li>AI: Ollama no longer counts as local: it can forward a question to a cloud model, so it is not tagged "on this PC", is not in the Local LLMs section and gets an honest note; pi and Hermes with a loopback model are AI agents and never local either</li>
+          <li>AI: no helper is promised to keep a question on this computer any more: any helper, even a llama-server or LM Studio port, may pass it on to other services. Let AI do the updates names where the question goes (the helper, and a model server's address) with that warning before Start; the AI page lists llama-server, LM Studio and Ollama under Model servers with their addresses</li>
+          <li>AI: Mail's switch is now "Ask to approve new AI helpers for mail": Mail sends mail only to helpers approved for their destination; off means it never asks and uses only helpers already approved</li>
           <li>AI: one order for every list and for Automatic, the same as the other Maprisma apps: llama.cpp or LM Studio, then Ollama, AI agents last; a long Ollama model list never hides the llama.cpp and LM Studio models (each is capped on its own)</li>
           <li>AI: a helper chosen for all Maprisma apps that is not ready is shown as not available instead of being replaced by Automatic; Let AI do the updates says so instead of asking another helper</li>
           <li>AI: an Ask never starts a model service (ollama.service, llama-server.service); a server that is down is reported as not running, and a model server gets one request per question</li>

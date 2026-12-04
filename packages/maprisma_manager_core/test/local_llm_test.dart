@@ -97,10 +97,14 @@ void main() {
       'Ollama · gemma3:12b',
     ]);
     for (final m in found) {
-      // 0.16.2: Ollama is listed and usable, but never local (it can forward to a cloud model)
-      final ollama = (m['id'] as String).startsWith('ollama:');
-      expect(m['local'], !ollama, reason: '${m['id']}');
-      expect(m['note'], ollama ? ollamaNote : contains('nothing leaves the computer'), reason: '${m['id']}');
+      // 0.16.2: no helper is called local; every model server names its address
+      expect(m.containsKey('local'), isFalse, reason: '${m['id']}');
+      expect(m['address'], matches(RegExp(r'^127\.0\.0\.1:\d+$')), reason: '${m['id']}');
+      expect(m['server'], (m['name'] as String).split(' · ').first, reason: '${m['id']}');
+      expect(m['note'], contains(m['address'] as String), reason: '${m['id']}');
+      expect('${m['note']}'.toLowerCase(), isNot(anyOf(contains('this pc'), contains('nothing leaves'), contains('local'))));
+      expect(helperDestination(m), '${m['name']} at ${m['address']}');
+      expect(helperForwardingWarning(m), startsWith('${m['server']} may pass your question on to other services'));
       expect(m['signed_in'], isTrue);
       expect(m['installed'], isTrue);
       expect(m['verified'], isTrue);
@@ -123,10 +127,11 @@ void main() {
       'ollama:gemma3:12b',
     ]);
     expect(ids.indexOf('claude'), greaterThan(ids.indexOf('ollama:gemma3:12b')));
-    expect([for (final h in states) if (h['local'] == true) h['id']], [
-      'llama:gemma-4-26B-A4B-it-UD-Q4_K_M',
-      'lmstudio:lmstudio-community/Qwen3-8B-GGUF',
-    ]);
+    expect(states.where((h) => h.containsKey('local')), isEmpty);
+    // only model servers carry an address; an agent's destination is its name
+    final claude = states.firstWhere((h) => h['id'] == 'claude');
+    expect(claude['address'], isNull);
+    expect(helperDestination(claude), claude['name']);
   });
 
   test('caps discovered local models at 40 total', () async {
@@ -402,12 +407,13 @@ void main() {
     w.writeFile(p.join(w.home, '.pi/agent/settings.json'), jsonEncode({'defaultProvider': 'ollama', 'defaultModel': 'qwen3:8b'}));
     final states = await helperStates(w.home, {'PATH': w.fakeBin}, localServers: const [], trustPort: (_) => null);
     final pi = states.firstWhere((h) => h['id'] == 'pi');
-    expect(pi['local'], isFalse);
+    expect(pi.containsKey('local'), isFalse);
+    expect(pi['address'], isNull);
     expect(pi['signed_in'], isTrue, reason: 'a loopback default model still lets pi answer');
     final piModel = states.firstWhere((h) => h['id'] == 'pi:ollama/gemma3:12b');
-    expect(piModel['local'], isFalse);
-    expect(piModel['note'], isNot(contains('nothing leaves')));
-    expect(states.where((h) => h['local'] == true), isEmpty);
+    expect(piModel.containsKey('local'), isFalse);
+    expect(piModel['note'], 'pi with its provider ollama (an AI agent).');
+    expect(states.where((h) => h.containsKey('local')), isEmpty);
   });
 
   test('45 Ollama models never crowd out a local server: the cap is per tier', () async {
@@ -435,7 +441,7 @@ void main() {
 
     final states = await helperStates(w.home, {'PATH': w.fakeBin}, localServers: servers, trustPort: (_) => true);
     expect(states.first['id'], 'llama:gemma-4');
-    expect([for (final h in states) if (h['local'] == true) h['id']], ['llama:gemma-4']);
+    expect([for (final h in states) if (h['address'] is String && !(h['id'] as String).startsWith('ollama:')) h['id']], ['llama:gemma-4']);
     // Automatic and a chosen llama: helper both find the local model
     final ready = [for (final h in states) if (h['signed_in'] == true) h['id'] as String];
     expect(resolveHelper('auto', ready), 'llama:gemma-4');
