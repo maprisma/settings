@@ -83,17 +83,18 @@ void main() {
       trustPort: (_) => true,
       timeout: const Duration(milliseconds: 600),
     );
+    // local servers first whatever order the servers come in, Ollama last
     expect([for (final m in found) m['id']], [
-      'ollama:qwen3:8b',
-      'ollama:gemma3:12b',
       'llama:gemma-4-26B-A4B-it-UD-Q4_K_M',
       'lmstudio:lmstudio-community/Qwen3-8B-GGUF',
+      'ollama:qwen3:8b',
+      'ollama:gemma3:12b',
     ]);
     expect([for (final m in found) m['name']], [
-      'Ollama · qwen3:8b',
-      'Ollama · gemma3:12b',
       'llama.cpp · gemma-4-26B-A4B-it-UD-Q4_K_M',
       'LM Studio · lmstudio-community/Qwen3-8B-GGUF',
+      'Ollama · qwen3:8b',
+      'Ollama · gemma3:12b',
     ]);
     for (final m in found) {
       // 0.16.2: Ollama is listed and usable, but never local (it can forward to a cloud model)
@@ -407,5 +408,55 @@ void main() {
     expect(piModel['local'], isFalse);
     expect(piModel['note'], isNot(contains('nothing leaves')));
     expect(states.where((h) => h['local'] == true), isEmpty);
+  });
+
+  test('45 Ollama models never crowd out a local server: the cap is per tier', () async {
+    final ollama = await _startServer((req) {
+      _jsonReply(req, {
+        'models': [for (var i = 0; i < 45; i++) {'name': 'model-$i:latest'}],
+      });
+    });
+    final llama = await _startServer((req) {
+      _jsonReply(req, {'data': [{'id': 'gemma-4'}]});
+    });
+    addTearDown(() async {
+      await ollama.close(force: true);
+      await llama.close(force: true);
+    });
+    // Ollama listed first on purpose: the order of [servers] must not matter
+    final servers = <DirectLocalServer>[
+      (idPrefix: 'ollama', label: 'Ollama', port: ollama.port, listPath: '/api/tags', chatPath: '/api/chat', isOllama: true),
+      (idPrefix: 'llama', label: 'llama.cpp', port: llama.port, listPath: '/v1/models', chatPath: '/v1/chat/completions', isOllama: false),
+    ];
+    final found = await discoverDirectLocalModels(servers: servers, trustPort: (_) => true);
+    expect(found.first['id'], 'llama:gemma-4');
+    expect(found.where((m) => (m['id'] as String).startsWith('ollama:')), hasLength(40));
+    expect(found, hasLength(41));
+
+    final states = await helperStates(w.home, {'PATH': w.fakeBin}, localServers: servers, trustPort: (_) => true);
+    expect(states.first['id'], 'llama:gemma-4');
+    expect([for (final h in states) if (h['local'] == true) h['id']], ['llama:gemma-4']);
+    // Automatic and a chosen llama: helper both find the local model
+    final ready = [for (final h in states) if (h['signed_in'] == true) h['id'] as String];
+    expect(resolveHelper('auto', ready), 'llama:gemma-4');
+    expect(resolveHelper('llama:gemma-4', ready), 'llama:gemma-4');
+    // the built-in list asks the local servers first too
+    expect([for (final s in directLocalServers) s.idPrefix], ['llama', 'lmstudio', 'ollama']);
+  });
+
+  test('error texts name the server, never "local LLM" for Ollama', () async {
+    final ollama = await _startServer((req) async {
+      await utf8.decoder.bind(req).join();
+      _jsonReply(req, {'message': {'role': 'assistant', 'content': ''}});
+    });
+    addTearDown(() => ollama.close(force: true));
+    final servers = <DirectLocalServer>[
+      (idPrefix: 'ollama', label: 'Ollama', port: ollama.port, listPath: '/api/tags', chatPath: '/api/chat', isOllama: true),
+    ];
+    final runner = AskRunner(home: w.home, environment: {'PATH': w.fakeBin}, localServers: servers, trustPort: (_) => true);
+    await expectLater(
+      runner.run('ollama:qwen3:8b', 'hi'),
+      throwsA(isA<AskError>().having((e) => e.message, 'message', 'empty reply from Ollama')),
+    );
   });
 }

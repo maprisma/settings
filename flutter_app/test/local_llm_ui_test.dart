@@ -181,4 +181,39 @@ void main() {
     expect(find.text('llama.cpp · gemma-4 · on this PC'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('AiDialog: a chosen helper that is not ready is shown as not available and Start is off', (tester) async {
+    final calls = <String>[];
+    Future<Map<String, dynamic>> core(String method, [Map<String, dynamic> params = const {}]) async {
+      calls.add(method);
+      if (method == 'ai.helpers') return _helpersPayload(helpers: _mixedHelpers(), helper: 'llama:gone');
+      if (method == 'ai.set_helper') return _helpersPayload(helpers: _mixedHelpers(), helper: params['helper'] as String);
+      if (method == 'ai.get') return {'run': null};
+      return {};
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(useMaterial3: true),
+      home: Scaffold(body: AiDialog(core: core)),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('llama:gone (not available)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-helper-missing')), findsOneWidget);
+    final startButton = find.byKey(const ValueKey('ai-start'));
+    expect(tester.widget<ButtonStyleButton>(startButton).onPressed, isNull);
+    expect(calls, isNot(contains('ai.start')));
+
+    // choosing a ready helper clears it and enables Start
+    await tester.tap(find.byKey(const ValueKey('ai-helper')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.ancestor(
+      of: find.text('LM Studio · phi-4 · on this PC'),
+      matching: find.byType(CheckedPopupMenuItem<String>),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ai-helper-missing')), findsNothing);
+    expect(tester.widget<ButtonStyleButton>(startButton).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -255,7 +255,7 @@ Helper? helperFor(String id) {
 
 typedef LocalModel = ({String provider, String model, String host, int port});
 
-/// A direct loopback local LLM server probed via HTTP (Ollama, llama-server, LM Studio).
+/// A direct loopback model server probed via HTTP (llama-server, LM Studio: local; Ollama: not).
 typedef DirectLocalServer = ({
   String idPrefix,
   String label,
@@ -269,15 +269,8 @@ const localProbeTimeout = Duration(milliseconds: 600);
 const maxLocalModels = 40;
 const maxLocalProbeBytes = 1024 * 1024;
 
+/// In Automatic's order: the local servers (llama-server, LM Studio) first, Ollama last.
 const directLocalServers = <DirectLocalServer>[
-  (
-    idPrefix: 'ollama',
-    label: 'Ollama',
-    port: 11434,
-    listPath: '/api/tags',
-    chatPath: '/api/chat',
-    isOllama: true,
-  ),
   (
     idPrefix: 'llama',
     label: 'llama.cpp',
@@ -293,6 +286,14 @@ const directLocalServers = <DirectLocalServer>[
     listPath: '/v1/models',
     chatPath: '/v1/chat/completions',
     isOllama: false,
+  ),
+  (
+    idPrefix: 'ollama',
+    label: 'Ollama',
+    port: 11434,
+    listPath: '/api/tags',
+    chatPath: '/api/chat',
+    isOllama: true,
   ),
 ];
 
@@ -341,7 +342,7 @@ final _notChat = RegExp(
 
 bool _validLocalModelName(String id) => id.isNotEmpty && !id.contains('..') && _name.hasMatch(id);
 
-/// Parses a direct local LLM helper id (`ollama:<model>`, `llama:<model>`, `lmstudio:<model>`).
+/// Parses a direct model-server helper id (`llama:<model>`, `lmstudio:<model>`, `ollama:<model>`).
 (DirectLocalServer, String)? parseDirectLocalHelper(
   String helperId, {
   List<DirectLocalServer> servers = directLocalServers,
@@ -445,8 +446,10 @@ String localKey(LocalModel m) => '${m.host}|${m.port}|${m.model}';
   return (model: model, local: where == null ? null : (provider: provider!, model: model, host: where.$1, port: where.$2));
 }
 
-/// Probes loopback-only (`127.0.0.1`), UID-verified local LLM servers (Ollama, llama-server,
-/// LM Studio) in parallel with a short timeout and bounded response, deduplicated and capped.
+/// Probes loopback-only (`127.0.0.1`), UID-verified model servers (llama-server, LM Studio,
+/// Ollama) in parallel with a short timeout and bounded response, deduplicated and capped. The cap
+/// ([limit]) holds per tier: at most [limit] local models (llama-server / LM Studio, listed first)
+/// and at most [limit] Ollama models, so a long Ollama list never crowds out a local server.
 Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
   List<DirectLocalServer> servers = directLocalServers,
   bool? Function(int port)? trustPort,
@@ -473,12 +476,20 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
   final seenIds = <String>{};
   final seenPortModel = <String>{};
   final out = <Map<String, dynamic>>[];
-  for (final (s, res) in responses) {
+  final perTier = <bool, int>{false: 0, true: 0}; // isOllama -> models taken
+  // local servers first whatever order [servers] came in, then Ollama
+  final ordered = [
+    for (final r in responses)
+      if (!r.$1.isOllama) r,
+    for (final r in responses)
+      if (r.$1.isOllama) r,
+  ];
+  for (final (s, res) in ordered) {
     if (res is! Map) continue;
     final rawList = s.isOllama ? res['models'] : res['data'];
     if (rawList is! List) continue;
     for (final item in rawList.whereType<Map>()) {
-      if (out.length >= limit) return out;
+      if (perTier[s.isOllama]! >= limit) break;
       final id = s.isOllama ? '${item['name'] ?? item['model'] ?? ''}'.trim() : '${item['id'] ?? ''}'.trim();
       if (!_validLocalModelName(id) || _notChat.hasMatch(id)) continue;
       final helperId = '${s.idPrefix}:$id';
@@ -495,6 +506,7 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
         'note': s.isOllama ? ollamaNote : trf("On this PC ({0}): no tokens, nothing leaves the computer.", [s.label]),
         'verified': true,
       });
+      perTier[s.isOllama] = perTier[s.isOllama]! + 1;
     }
   }
   return out;
@@ -516,7 +528,7 @@ Future<List<Map<String, dynamic>>> helperStates(
 }) async {
   final all = helpers;
   // Every program looked for at once (`mise which` only for one mise has a shim for),
-  // in parallel with loopback local LLM discovery.
+  // in parallel with loopback model-server discovery.
   final commands = {for (final h in all) h.argv.first}.toList();
   final directFuture = discoverDirectLocalModels(
     servers: localServers,
@@ -563,14 +575,12 @@ Future<List<Map<String, dynamic>>> helperStates(
     });
   }
   final seenLocalIds = <String>{};
-  var localCount = 0;
+  // direct model servers: already capped per tier (local servers, Ollama)
   for (final entry in directLocal) {
-    if (localCount >= maxLocalModels) break;
-    if (seenLocalIds.add(entry['id'] as String)) {
-      out.add(entry);
-      localCount++;
-    }
+    if (seenLocalIds.add(entry['id'] as String)) out.add(entry);
   }
+  // pi's loopback models (agents): their own cap
+  var localCount = 0;
   for (final m in pi?.local ?? const <LocalModel>[]) {
     if (localCount >= maxLocalModels) break;
     if (m.provider == pi!.provider && m.model == pi.model) continue; // the "pi" entry already
@@ -1141,7 +1151,7 @@ final class AskRunner {
       rethrow;
     } on Object catch (e) {
       if (_cancelled) throw AskError('cancelled');
-      throw AskError(trf("local LLM request failed: {0}", ['$e']));
+      throw AskError(trf("{0} request failed: {1}", [server.label, '$e']));
     } finally {
       socket?.destroy();
       _activeSocket = null;
@@ -1155,24 +1165,24 @@ final class AskRunner {
         break;
       }
     }
-    if (split < 0) throw AskError(tr("invalid reply from local LLM"));
+    if (split < 0) throw AskError(trf("invalid reply from {0}", [server.label]));
     final lines = latin1.decode(bytes.sublist(0, split)).split('\r\n');
     final status = lines.first.split(' ');
     final code = status.length >= 2 ? int.tryParse(status[1]) : null;
-    if (code == null || code < 200 || code >= 300) throw AskError(trf("local LLM returned HTTP {0}", [code ?? 'error']));
+    if (code == null || code < 200 || code >= 300) throw AskError(trf("{0} returned HTTP {1}", [server.label, code ?? 'error']));
     var body = bytes.sublist(split + 4);
     if (lines.skip(1).any((l) => l.toLowerCase().startsWith('transfer-encoding:') && l.toLowerCase().contains('chunked'))) {
       final un = unchunk(body);
-      if (un == null) throw AskError(tr("invalid reply from local LLM"));
+      if (un == null) throw AskError(trf("invalid reply from {0}", [server.label]));
       body = un;
     }
     Object? decoded;
     try {
       decoded = jsonDecode(utf8.decode(body, allowMalformed: true));
     } on FormatException {
-      throw AskError(tr("invalid reply from local LLM"));
+      throw AskError(trf("invalid reply from {0}", [server.label]));
     }
-    if (decoded is! Map) throw AskError(tr("invalid reply from local LLM"));
+    if (decoded is! Map) throw AskError(trf("invalid reply from {0}", [server.label]));
     String? content;
     if (server.isOllama) {
       final msg = decoded['message'];
@@ -1184,7 +1194,7 @@ final class AskRunner {
         if (msg is Map && msg['content'] is String) content = msg['content'] as String;
       }
     }
-    if (content == null || content.trim().isEmpty) throw AskError(tr("empty reply from local LLM"));
+    if (content == null || content.trim().isEmpty) throw AskError(trf("empty reply from {0}", [server.label]));
     if (utf8.encode(content).length > maxAnswerBytes) throw AskError(tr("the answer is too long"));
     return content;
   }

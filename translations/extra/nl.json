@@ -466,10 +466,6 @@
   "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Geen tokens, niets verlaat deze pc. Klik op een model om het in alle Maprisma-apps te gebruiken.",
   "No local LLM server running": "Geen lokale LLM-server actief",
   "Refresh local LLMs": "Lokale LLM's vernieuwen",
-  "invalid reply from local LLM": "ongeldig antwoord van lokale LLM",
-  "local LLM returned HTTP {0}": "lokale LLM gaf HTTP {0} terug",
-  "empty reply from local LLM": "leeg antwoord van lokale LLM",
-  "local LLM request failed: {0}": "verzoek aan lokale LLM mislukt: {0}",
   "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}",
   "Not a regular file or too large: {0}": "Geen gewoon bestand of te groot: {0}",
   "Missing shared library ({0})": "Ontbrekende gedeelde bibliotheek ({0})",
@@ -516,5 +512,9 @@
   "{0} is not running": "{0} draait niet",
   "{0} (not available)": "{0} (niet beschikbaar)",
   "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} is niet gereed: de apps gebruiken geen andere helper in zijn plaats. Start hem of kies een andere.",
-  "{0} is not available: start it or choose another helper on the AI page": "{0} is niet beschikbaar: start hem of kies een andere helper op de AI-pagina"
+  "{0} is not available: start it or choose another helper on the AI page": "{0} is niet beschikbaar: start hem of kies een andere helper op de AI-pagina",
+  "{0} request failed: {1}": "verzoek aan {0} mislukt: {1}",
+  "invalid reply from {0}": "ongeldig antwoord van {0}",
+  "{0} returned HTTP {1}": "{0} antwoordde met HTTP {1}",
+  "empty reply from {0}": "leeg antwoord van {0}"
 }

@@ -670,7 +670,10 @@ LM Studio (`lmstudio:<model>`) and Ollama (`ollama:<model>`). Only llama-server 
 and its `/api/chat` takes a bare model name, so it is never local; AI agents (pi and Hermes with a
 loopback model too) never are either. Every list is in Automatic's order: llama-server / LM
 Studio, then Ollama, AI agents last (the catalog's order within a tier; the same as
-maprisma-kit's `resolveSharedHelper` in the other apps). A saved helper that is not ready is not
+maprisma-kit's `resolveSharedHelper` in the other apps). Discovery keeps at most 40 models per
+tier (llama-server / LM Studio, Ollama, pi's loopback models), so a long Ollama list never hides a
+local server's models. The AI dialog shows a chosen helper that isn't ready as "(not available)"
+and keeps Start off until a ready one is picked. A saved helper that is not ready is not
 replaced: `chosen` is null and `missing` names it. A model server gets one request per question
 (any failure, also a 503, is an error); an Ask never starts a model service (`ollama.service`,
 `llama-server.service`): a server that is down is "… is not running".

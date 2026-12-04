@@ -2017,10 +2017,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.",
     "No local LLM server running": "No local LLM server running",
     "Refresh local LLMs": "Refresh local LLMs",
-    "invalid reply from local LLM": "invalid reply from local LLM",
-    "local LLM returned HTTP {0}": "local LLM returned HTTP {0}",
-    "empty reply from local LLM": "empty reply from local LLM",
-    "local LLM request failed: {0}": "local LLM request failed: {0}",
     "Could not apply shortcuts: {0}": "Could not apply shortcuts: {0}",
     "Not a regular file or too large: {0}": "Not a regular file or too large: {0}",
     "Missing shared library ({0})": "Missing shared library ({0})",
@@ -2067,7 +2063,11 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} is not running",
     "{0} (not available)": "{0} (not available)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} is not available: start it or choose another helper on the AI page"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} is not available: start it or choose another helper on the AI page",
+    "{0} request failed: {1}": "{0} request failed: {1}",
+    "invalid reply from {0}": "invalid reply from {0}",
+    "{0} returned HTTP {1}": "{0} returned HTTP {1}",
+    "empty reply from {0}": "empty reply from {0}"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4086,10 +4086,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Keine Tokens, nichts verlässt diesen PC. Klicke ein Modell an, um es in allen Maprisma-Apps zu nutzen.",
     "No local LLM server running": "Kein lokaler LLM-Server aktiv",
     "Refresh local LLMs": "Lokale LLMs aktualisieren",
-    "invalid reply from local LLM": "ungültige Antwort vom lokalen LLM",
-    "local LLM returned HTTP {0}": "lokales LLM antwortete mit HTTP {0}",
-    "empty reply from local LLM": "leere Antwort vom lokalen LLM",
-    "local LLM request failed: {0}": "Anfrage an lokales LLM fehlgeschlagen: {0}",
     "Could not apply shortcuts: {0}": "Tastenkürzel konnten nicht angewendet werden: {0}",
     "Not a regular file or too large: {0}": "Keine normale Datei oder zu groß: {0}",
     "Missing shared library ({0})": "Fehlende gemeinsame Bibliothek ({0})",
@@ -4136,7 +4132,11 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} läuft nicht",
     "{0} (not available)": "{0} (nicht verfügbar)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} ist nicht bereit: Die Apps nehmen keinen anderen Helfer an seiner Stelle. Starte ihn oder wähle einen anderen.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} ist nicht verfügbar: Starte ihn oder wähle auf der KI-Seite einen anderen Helfer"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} ist nicht verfügbar: Starte ihn oder wähle auf der KI-Seite einen anderen Helfer",
+    "{0} request failed: {1}": "Anfrage an {0} fehlgeschlagen: {1}",
+    "invalid reply from {0}": "ungültige Antwort von {0}",
+    "{0} returned HTTP {1}": "{0} antwortete mit HTTP {1}",
+    "empty reply from {0}": "leere Antwort von {0}"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6155,10 +6155,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Aucun jeton, rien ne quitte ce PC. Cliquez sur un modèle pour l'utiliser dans toutes les applications Maprisma.",
     "No local LLM server running": "Aucun serveur LLM local en cours d'exécution",
     "Refresh local LLMs": "Actualiser les LLM locaux",
-    "invalid reply from local LLM": "réponse invalide du LLM local",
-    "local LLM returned HTTP {0}": "le LLM local a renvoyé HTTP {0}",
-    "empty reply from local LLM": "réponse vide du LLM local",
-    "local LLM request failed: {0}": "échec de la requête au LLM local : {0}",
     "Could not apply shortcuts: {0}": "Impossible d'appliquer les raccourcis : {0}",
     "Not a regular file or too large: {0}": "Pas un fichier ordinaire ou trop volumineux : {0}",
     "Missing shared library ({0})": "Bibliothèque partagée manquante ({0})",
@@ -6205,7 +6201,11 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} ne fonctionne pas",
     "{0} (not available)": "{0} (non disponible)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} n’est pas prêt : les applications n’utilisent pas un autre assistant à sa place. Démarrez-le ou choisissez-en un autre.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} n’est pas disponible : démarrez-le ou choisissez un autre assistant sur la page IA"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} n’est pas disponible : démarrez-le ou choisissez un autre assistant sur la page IA",
+    "{0} request failed: {1}": "la requête à {0} a échoué : {1}",
+    "invalid reply from {0}": "réponse invalide de {0}",
+    "{0} returned HTTP {1}": "{0} a répondu HTTP {1}",
+    "empty reply from {0}": "réponse vide de {0}"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8224,10 +8224,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Sin tokens, nada sale de este PC. Haz clic en un modelo para usarlo en todas las aplicaciones de Maprisma.",
     "No local LLM server running": "No hay ningún servidor LLM local en ejecución",
     "Refresh local LLMs": "Actualizar LLM locales",
-    "invalid reply from local LLM": "respuesta no válida del LLM local",
-    "local LLM returned HTTP {0}": "el LLM local devolvió HTTP {0}",
-    "empty reply from local LLM": "respuesta vacía del LLM local",
-    "local LLM request failed: {0}": "error en la solicitud al LLM local: {0}",
     "Could not apply shortcuts: {0}": "No se pudieron aplicar los atajos: {0}",
     "Not a regular file or too large: {0}": "No es un archivo normal o es demasiado grande: {0}",
     "Missing shared library ({0})": "Falta una biblioteca compartida ({0})",
@@ -8274,7 +8270,11 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} no está activo",
     "{0} (not available)": "{0} (no disponible)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} no está listo: las apps no usan otro asistente en su lugar. Inícialo o elige otro.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} no está disponible: inícialo o elige otro asistente en la página de IA"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} no está disponible: inícialo o elige otro asistente en la página de IA",
+    "{0} request failed: {1}": "la solicitud a {0} falló: {1}",
+    "invalid reply from {0}": "respuesta no válida de {0}",
+    "{0} returned HTTP {1}": "{0} respondió HTTP {1}",
+    "empty reply from {0}": "respuesta vacía de {0}"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10293,10 +10293,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Nessun token, nulla lascia questo PC. Fai clic su un modello per usarlo in tutte le app Maprisma.",
     "No local LLM server running": "Nessun server LLM locale in esecuzione",
     "Refresh local LLMs": "Aggiorna LLM locali",
-    "invalid reply from local LLM": "risposta non valida dal LLM locale",
-    "local LLM returned HTTP {0}": "il LLM locale ha restituito HTTP {0}",
-    "empty reply from local LLM": "risposta vuota dal LLM locale",
-    "local LLM request failed: {0}": "richiesta al LLM locale non riuscita: {0}",
     "Could not apply shortcuts: {0}": "Impossibile applicare le scorciatoie: {0}",
     "Not a regular file or too large: {0}": "Non è un file normale o è troppo grande: {0}",
     "Missing shared library ({0})": "Libreria condivisa mancante ({0})",
@@ -10343,7 +10339,11 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} non è in esecuzione",
     "{0} (not available)": "{0} (non disponibile)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} non è pronto: le app non usano un altro assistente al suo posto. Avvialo o scegline un altro.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} non è disponibile: avvialo o scegli un altro assistente nella pagina IA"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} non è disponibile: avvialo o scegli un altro assistente nella pagina IA",
+    "{0} request failed: {1}": "richiesta a {0} non riuscita: {1}",
+    "invalid reply from {0}": "risposta non valida da {0}",
+    "{0} returned HTTP {1}": "{0} ha risposto HTTP {1}",
+    "empty reply from {0}": "risposta vuota da {0}"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -12362,10 +12362,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Sem tokens, nada sai deste PC. Clique num modelo para o usar em todas as aplicações Maprisma.",
     "No local LLM server running": "Nenhum servidor LLM local em execução",
     "Refresh local LLMs": "Atualizar LLMs locais",
-    "invalid reply from local LLM": "resposta inválida do LLM local",
-    "local LLM returned HTTP {0}": "o LLM local devolveu HTTP {0}",
-    "empty reply from local LLM": "resposta vazia do LLM local",
-    "local LLM request failed: {0}": "falha no pedido ao LLM local: {0}",
     "Could not apply shortcuts: {0}": "Não foi possível aplicar os atalhos: {0}",
     "Not a regular file or too large: {0}": "Não é um ficheiro normal ou é demasiado grande: {0}",
     "Missing shared library ({0})": "Biblioteca compartilhada ausente ({0})",
@@ -12412,7 +12408,11 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} não está ativo",
     "{0} (not available)": "{0} (não disponível)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} não está pronto: as apps não usam outro assistente no seu lugar. Inicie-o ou escolha outro.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} não está disponível: inicie-o ou escolha outro assistente na página de IA"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} não está disponível: inicie-o ou escolha outro assistente na página de IA",
+    "{0} request failed: {1}": "o pedido a {0} falhou: {1}",
+    "invalid reply from {0}": "resposta inválida de {0}",
+    "{0} returned HTTP {1}": "{0} respondeu HTTP {1}",
+    "empty reply from {0}": "resposta vazia de {0}"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -14431,10 +14431,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Geen tokens, niets verlaat deze pc. Klik op een model om het in alle Maprisma-apps te gebruiken.",
     "No local LLM server running": "Geen lokale LLM-server actief",
     "Refresh local LLMs": "Lokale LLM's vernieuwen",
-    "invalid reply from local LLM": "ongeldig antwoord van lokale LLM",
-    "local LLM returned HTTP {0}": "lokale LLM gaf HTTP {0} terug",
-    "empty reply from local LLM": "leeg antwoord van lokale LLM",
-    "local LLM request failed: {0}": "verzoek aan lokale LLM mislukt: {0}",
     "Could not apply shortcuts: {0}": "Kon sneltoetsen niet toepassen: {0}",
     "Not a regular file or too large: {0}": "Geen gewoon bestand of te groot: {0}",
     "Missing shared library ({0})": "Ontbrekende gedeelde bibliotheek ({0})",
@@ -14481,7 +14477,11 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} draait niet",
     "{0} (not available)": "{0} (niet beschikbaar)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} is niet gereed: de apps gebruiken geen andere helper in zijn plaats. Start hem of kies een andere.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} is niet beschikbaar: start hem of kies een andere helper op de AI-pagina"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} is niet beschikbaar: start hem of kies een andere helper op de AI-pagina",
+    "{0} request failed: {1}": "verzoek aan {0} mislukt: {1}",
+    "invalid reply from {0}": "ongeldig antwoord van {0}",
+    "{0} returned HTTP {1}": "{0} antwoordde met HTTP {1}",
+    "empty reply from {0}": "leeg antwoord van {0}"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -16500,10 +16500,6 @@ const catalogs = <String, Map<String, String>>{
     "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Bez tokenów, nic nie opuszcza tego komputera. Kliknij model, aby używać go we wszystkich aplikacjach Maprisma.",
     "No local LLM server running": "Brak uruchomionego lokalnego serwera LLM",
     "Refresh local LLMs": "Odśwież lokalne LLM",
-    "invalid reply from local LLM": "nieprawidłowa odpowiedź z lokalnego LLM",
-    "local LLM returned HTTP {0}": "lokalny LLM zwrócił kod HTTP {0}",
-    "empty reply from local LLM": "pusta odpowiedź z lokalnego LLM",
-    "local LLM request failed: {0}": "żądanie do lokalnego LLM nie powiodło się: {0}",
     "Could not apply shortcuts: {0}": "Nie udało się zastosować skrótów: {0}",
     "Not a regular file or too large: {0}": "To nie jest zwykły plik lub jest za duży: {0}",
     "Missing shared library ({0})": "Brakująca biblioteka współdzielona ({0})",
@@ -16550,6 +16546,10 @@ const catalogs = <String, Map<String, String>>{
     "{0} is not running": "{0} nie działa",
     "{0} (not available)": "{0} (niedostępny)",
     "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} nie jest gotowy: aplikacje nie używają w jego miejsce innego asystenta. Uruchom go lub wybierz innego.",
-    "{0} is not available: start it or choose another helper on the AI page": "{0} nie jest dostępny: uruchom go lub wybierz innego asystenta na stronie AI"
+    "{0} is not available: start it or choose another helper on the AI page": "{0} nie jest dostępny: uruchom go lub wybierz innego asystenta na stronie AI",
+    "{0} request failed: {1}": "żądanie do {0} nie powiodło się: {1}",
+    "invalid reply from {0}": "nieprawidłowa odpowiedź od {0}",
+    "{0} returned HTTP {1}": "{0} odpowiedział HTTP {1}",
+    "empty reply from {0}": "pusta odpowiedź od {0}"
   }
 };

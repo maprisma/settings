@@ -466,10 +466,6 @@
   "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "Aucun jeton, rien ne quitte ce PC. Cliquez sur un modèle pour l'utiliser dans toutes les applications Maprisma.",
   "No local LLM server running": "Aucun serveur LLM local en cours d'exécution",
   "Refresh local LLMs": "Actualiser les LLM locaux",
-  "invalid reply from local LLM": "réponse invalide du LLM local",
-  "local LLM returned HTTP {0}": "le LLM local a renvoyé HTTP {0}",
-  "empty reply from local LLM": "réponse vide du LLM local",
-  "local LLM request failed: {0}": "échec de la requête au LLM local : {0}",
   "Could not apply shortcuts: {0}": "Impossible d'appliquer les raccourcis : {0}",
   "Not a regular file or too large: {0}": "Pas un fichier ordinaire ou trop volumineux : {0}",
   "Missing shared library ({0})": "Bibliothèque partagée manquante ({0})",
@@ -516,5 +512,9 @@
   "{0} is not running": "{0} ne fonctionne pas",
   "{0} (not available)": "{0} (non disponible)",
   "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} n’est pas prêt : les applications n’utilisent pas un autre assistant à sa place. Démarrez-le ou choisissez-en un autre.",
-  "{0} is not available: start it or choose another helper on the AI page": "{0} n’est pas disponible : démarrez-le ou choisissez un autre assistant sur la page IA"
+  "{0} is not available: start it or choose another helper on the AI page": "{0} n’est pas disponible : démarrez-le ou choisissez un autre assistant sur la page IA",
+  "{0} request failed: {1}": "la requête à {0} a échoué : {1}",
+  "invalid reply from {0}": "réponse invalide de {0}",
+  "{0} returned HTTP {1}": "{0} a répondu HTTP {1}",
+  "empty reply from {0}": "réponse vide de {0}"
 }

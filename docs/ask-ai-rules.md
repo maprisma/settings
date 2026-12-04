@@ -107,7 +107,7 @@ They apply to **every** Ask AI call of the app, answers too, and whatever the `l
 
 | id | what | default |
 |---|---|---|
-| `mail.online` | Mail may send the (sanitised) thread or draft to an online helper. Off: only local models (pi's loopback models, Hermes's local default) are used; nothing falls back to an online one | on |
+| `mail.online` | Mail may send the (sanitised) thread or draft to an online helper. Off: only local models (llama-server, LM Studio) are used, never Ollama (it can forward a question to a cloud model) or an AI agent such as pi or Hermes, whatever model it uses; nothing falls back to an online one | on |
 | `mail.attachments` | Mail may send the text of attachments the user picked for one question | **off** |
 | `mail.tone_samples` | "Refine my tone with AI": the masked snippets of sent mail the user reviewed, once | on |
 

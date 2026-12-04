@@ -466,10 +466,6 @@
   "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.": "No tokens, nothing leaves this PC. Click a model to use it across all Maprisma apps.",
   "No local LLM server running": "No local LLM server running",
   "Refresh local LLMs": "Refresh local LLMs",
-  "invalid reply from local LLM": "invalid reply from local LLM",
-  "local LLM returned HTTP {0}": "local LLM returned HTTP {0}",
-  "empty reply from local LLM": "empty reply from local LLM",
-  "local LLM request failed: {0}": "local LLM request failed: {0}",
   "Could not apply shortcuts: {0}": "Could not apply shortcuts: {0}",
   "Not a regular file or too large: {0}": "Not a regular file or too large: {0}",
   "Missing shared library ({0})": "Missing shared library ({0})",
@@ -516,5 +512,9 @@
   "{0} is not running": "{0} is not running",
   "{0} (not available)": "{0} (not available)",
   "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.": "{0} is not ready: the apps don't use another helper in its place. Start it or choose another one.",
-  "{0} is not available: start it or choose another helper on the AI page": "{0} is not available: start it or choose another helper on the AI page"
+  "{0} is not available: start it or choose another helper on the AI page": "{0} is not available: start it or choose another helper on the AI page",
+  "{0} request failed: {1}": "{0} request failed: {1}",
+  "invalid reply from {0}": "invalid reply from {0}",
+  "{0} returned HTTP {1}": "{0} returned HTTP {1}",
+  "empty reply from {0}": "empty reply from {0}"
 }

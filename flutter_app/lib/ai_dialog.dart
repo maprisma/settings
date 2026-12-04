@@ -20,6 +20,10 @@ class AiDialog extends StatefulWidget {
 class AiDialogState extends State<AiDialog> {
   List<Map<String, dynamic>> helpers = [];
   String? helper;
+
+  /// The helper chosen for all Maprisma apps when it isn't ready (`ai.helpers`' `missing`): shown
+  /// as not available, never replaced by another one; Start stays off until a ready one is picked.
+  String? missing;
   Map<String, dynamic>? run;
   String? error;
   bool loading = true;
@@ -55,6 +59,7 @@ class AiDialogState extends State<AiDialog> {
       setState(() {
         helpers = [for (final x in h['helpers'] as List) Map<String, dynamic>.from(x as Map)];
         helper = h['chosen'] as String?;
+        missing = h['missing'] as String?;
         run = r['run'] == null ? null : Map<String, dynamic>.from(r['run'] as Map);
         loading = false;
       });
@@ -84,6 +89,7 @@ class AiDialogState extends State<AiDialog> {
         helpers = nextHelpers;
         if (helper == null || !nextReady.any((x) => x['id'] == helper)) {
           helper = h['chosen'] as String?;
+          missing = h['missing'] as String?;
         }
         refreshing = false;
       });
@@ -120,7 +126,10 @@ class AiDialogState extends State<AiDialog> {
 
   Future<void> _choose(String id) async {
     if (id == helper) return;
-    setState(() => helper = id);
+    setState(() {
+      helper = id;
+      missing = null;
+    });
     try {
       // the helper all Maprisma apps use (the AI page's choice)
       await widget.core('ai.set_helper', {'helper': id});
@@ -166,7 +175,9 @@ class AiDialogState extends State<AiDialog> {
         Flexible(
           child: PopupMenuButton<String>(
             key: const ValueKey('ai-helper'),
-            tooltip: current == null ? tr('No helper ready') : helperName(current),
+            tooltip: current != null
+                ? helperName(current)
+                : (missing != null ? trf('{0} (not available)', [missing!]) : tr('No helper ready')),
             enabled: ready.isNotEmpty && !running,
             onSelected: _choose,
             position: PopupMenuPosition.under,
@@ -179,7 +190,14 @@ class AiDialogState extends State<AiDialog> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(child: Text(current == null ? '—' : helperName(current), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  Flexible(
+                    child: Text(
+                      current != null ? helperName(current) : (missing != null ? trf('{0} (not available)', [missing!]) : '—'),
+                      key: const ValueKey('ai-helper-label'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   const SizedBox(width: 4),
                   Icon(Icons.expand_more, size: 18, color: scheme.onSurfaceVariant),
                 ],
@@ -291,6 +309,15 @@ class AiDialogState extends State<AiDialog> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(tr('No helper ready: install a coding agent (Claude Code, Codex, Gemini CLI, pi, Hermes …) and sign in, or start llama-server, LM Studio or Ollama.'), style: TextStyle(color: scheme.error)),
                     ),
+                  if (ready.isNotEmpty && missing != null && !ready.any((h) => h['id'] == helper))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        trf('{0} is not ready: the apps don\'t use another helper in its place. Start it or choose another one.', [missing!]),
+                        key: const ValueKey('ai-helper-missing'),
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
                   if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: scheme.error))),
                   if (r != null) ...[
                     const Divider(height: 20),
@@ -333,7 +360,8 @@ class AiDialogState extends State<AiDialog> {
         else
           FilledButton.icon(
             key: const ValueKey('ai-start'),
-            onPressed: loading || ready.isEmpty ? null : start,
+            // no helper (none ready, or the chosen one isn't): nothing to start
+            onPressed: loading || ready.isEmpty || !ready.any((h) => h['id'] == helper) ? null : start,
             icon: const Icon(Icons.auto_awesome, size: 18),
             label: Text(r == null ? tr('Start') : tr('Start again')),
           ),
