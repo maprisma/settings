@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.4" date="2026-12-04">
+      <description>
+        <ul>
+          <li>Presets: turning App Preset autostart on sends the saved apps you were shown; Maprisma Theme approves exactly those and refuses when they changed meanwhile (the page reloads and says so)</li>
+          <li>Presets: autostart shows as on only when Maprisma Theme reports a matching approved copy (an older Theme without that report: its autostart flag)</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.3" date="2026-12-04">
       <description>
         <ul>

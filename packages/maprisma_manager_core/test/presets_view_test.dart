@@ -57,7 +57,14 @@ case "\$method" in
     printf '{"undone":true,"state":{"schema":2,"active":false,"maxWindows":2}}\\n' ;;
   apppresets.launchers)
     printf '{"launchers":[{"desktop_id":"firefox.desktop","name":"Firefox","icon":"firefox"},{"desktop_id":"kitty.desktop","name":"Kitty","icon":"kitty"}]}\\n' ;;
-  apppresets.add|apppresets.save|apppresets.remove|apppresets.remove_all|apppresets.autostart)
+  apppresets.autostart)
+    case "\$payload" in
+      *'"stale.desktop"'*)
+        printf '{"error":"stale_layout","message":"Saved apps for Workspace 1 changed."}\\n'
+        exit 1 ;;
+    esac
+    printf '{"receipt":"r-app"}\\n' ;;
+  apppresets.add|apppresets.save|apppresets.remove|apppresets.remove_all)
     printf '{"receipt":"r-app"}\\n' ;;
   apppresets.restore)
     case "$restoreConflict:\$payload" in
@@ -240,7 +247,21 @@ void main() {
     await core.call('presets.app_remove', {'workspace': 1, 'index': 0});
     await core.call('presets.app_remove', {'workspace': 1});
     await core.call('presets.app_remove_all');
-    await core.call('presets.app_autostart', {'workspace': 1, 'enabled': true});
+    await core.call('presets.app_autostart', {'workspace': 1, 'enabled': true, 'apps': ['kitty.desktop']});
+    await core.call('presets.app_autostart', {'workspace': 1, 'enabled': false});
+    expect(log(), containsAllInOrder([
+      'apppresets.autostart {"workspace":1,"enabled":true,"apps":["kitty.desktop"]}',
+      'apppresets.autostart {"workspace":1,"enabled":false}',
+    ]));
+    // Turning autostart on needs the shown apps; a stale layout comes back as stale_layout.
+    await expectLater(core.call('presets.app_autostart', {'workspace': 1, 'enabled': true}),
+        throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')));
+    await expectLater(core.call('presets.app_autostart', {'workspace': 1, 'enabled': true, 'apps': <String>[]}),
+        throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')));
+    await expectLater(core.call('presets.app_autostart', {'workspace': 1, 'enabled': true, 'apps': [1]}),
+        throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')));
+    await expectLater(core.call('presets.app_autostart', {'workspace': 1, 'enabled': true, 'apps': ['stale.desktop']}),
+        throwsA(isA<RouteError>().having((e) => e.code, 'code', 'stale_layout')));
 
     final conflict = await core.call('presets.app_restore', {'workspace': 1, 'action': 'ask'});
     expect(conflict['status'], 'conflict');

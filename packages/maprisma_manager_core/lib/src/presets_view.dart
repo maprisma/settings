@@ -254,11 +254,24 @@ final class PresetsViewService {
   /// `presets.app_remove_all`: removes all saved App Presets.
   Future<Map<String, dynamic>> appRemoveAll() => _call('apppresets.remove_all');
 
-  /// `presets.app_autostart`: toggles session autostart for a workspace's App Preset.
+  /// `presets.app_autostart`: toggles session autostart for a workspace's App Preset. Turning it
+  /// on needs `apps`, the saved apps the user was shown: Maprisma Theme approves exactly those, and
+  /// refuses with `stale_layout` (nothing approved) when the saved apps changed meanwhile.
   Future<Map<String, dynamic>> appAutostart(Map<String, dynamic> params) {
     final ws = _intRange(params, 'workspace', 1, 10);
     final enabled = _boolParam(params, 'enabled');
-    return _call('apppresets.autostart', {'workspace': ws, 'enabled': enabled});
+    final out = <String, dynamic>{'workspace': ws, 'enabled': enabled};
+    if (enabled) {
+      final apps = params['apps'];
+      if (apps is! List ||
+          apps.isEmpty ||
+          apps.length > 64 ||
+          apps.any((a) => a is! String || a.isEmpty || a.length > 255)) {
+        throw RouteError('bad_params', 'apps');
+      }
+      out['apps'] = List<String>.from(apps);
+    }
+    return _call('apppresets.autostart', out);
   }
 
   /// `presets.app_restore`: restores a workspace's App Preset (conflict action: ask/move/close/keep).

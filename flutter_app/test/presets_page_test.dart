@@ -4,6 +4,7 @@ import 'package:maprisma_manager/app.dart';
 import 'package:maprisma_manager/home.dart';
 import 'package:maprisma_manager/presets_page.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
+import 'package:maprisma_ui/settings.dart';
 
 import 'page_shots.dart';
 
@@ -79,16 +80,17 @@ Map<String, dynamic> _loadAnswer({
 };
 
 class _FakePresetsCore {
-  _FakePresetsCore(this.loadData, {this.loadError, this.restoreConflict = false, this.failMethod});
+  _FakePresetsCore(this.loadData, {this.loadError, this.restoreConflict = false, this.failMethod, this.failCode = 'failed'});
   Map<String, dynamic> loadData;
   ServiceError? loadError;
   bool restoreConflict;
   String? failMethod;
+  String failCode;
   final calls = <(String, Map<String, dynamic>)>[];
 
   Future<Map<String, dynamic>> call(String method, [Map<String, dynamic> params = const {}]) async {
     calls.add((method, Map<String, dynamic>.from(params)));
-    if (failMethod == method) throw ServiceError('failed', 'boom');
+    if (failMethod == method) throw ServiceError(failCode, 'boom');
     switch (method) {
       case 'settings.get':
         return {'language': 'en'};
@@ -131,11 +133,12 @@ void main() {
     ServiceError? error,
     bool restoreConflict = false,
     String? failMethod,
+    String failCode = 'failed',
   }) async {
     tester.view.physicalSize = const Size(1100, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final fake = _FakePresetsCore(answer, loadError: error, restoreConflict: restoreConflict, failMethod: failMethod);
+    final fake = _FakePresetsCore(answer, loadError: error, restoreConflict: restoreConflict, failMethod: failMethod, failCode: failCode);
     await tester.pumpWidget(
       ManagerApp(key: UniqueKey(), core: fake.call, look: const {'colors': _dark}, checkOnStart: false, relook: null, page: 'presets'),
     );
@@ -283,7 +286,11 @@ void main() {
 
     // Autostart and Auto-move switches
     await tapKey(tester, 'presets-app-autostart');
-    expect(fake.of('presets.app_autostart').last, {'workspace': 1, 'enabled': true});
+    expect(fake.of('presets.app_autostart').last, {
+      'workspace': 1,
+      'enabled': true,
+      'apps': ['firefox.desktop', 'kitty.desktop'],
+    });
 
     await tapKey(tester, 'presets-auto-move');
     expect(fake.of('presets.set').last, {'autoMoveOnRestore': true});
@@ -358,6 +365,54 @@ void main() {
     expect(fake.of('presets.set'), hasLength(1));
     expect(fake.of('presets.load'), hasLength(2));
     expect(find.textContaining('boom'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('App Presets autostart: shows the approved state; a stale layout reloads with a notice', (tester) async {
+    final fake = await open(
+      tester,
+      _loadAnswer(workspaceLayouts: {
+        // Flag on without a matching approved copy: shown off.
+        '1': {'apps': ['firefox.desktop'], 'autostart': true, 'autostartApproved': false},
+      }),
+      failMethod: 'presets.app_autostart',
+      failCode: 'stale_layout',
+    );
+    await tester.tap(find.text('App Presets'));
+    await tester.pumpAndSettle();
+    bool shownOn() => tester.widget<SettingsToggle>(find.byKey(const ValueKey('presets-app-autostart'))).value;
+    expect(shownOn(), isFalse);
+    expect(find.textContaining('· Autostart on'), findsNothing);
+
+    await tapKey(tester, 'presets-app-autostart');
+    expect(fake.of('presets.app_autostart').single, {'workspace': 1, 'enabled': true, 'apps': ['firefox.desktop']});
+    expect(fake.of('presets.load'), hasLength(2));
+    expect(find.text('Saved apps for Workspace 1 changed. Review them again before enabling autostart.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('App Presets autostart: approved shows on; an older Theme without the field shows its flag', (tester) async {
+    await open(
+      tester,
+      _loadAnswer(workspaceLayouts: {
+        '1': {'apps': ['firefox.desktop'], 'autostart': true, 'autostartApproved': true},
+      }),
+    );
+    await tester.tap(find.text('App Presets'));
+    await tester.pumpAndSettle();
+    bool shownOn() => tester.widget<SettingsToggle>(find.byKey(const ValueKey('presets-app-autostart'))).value;
+    expect(shownOn(), isTrue);
+    expect(find.textContaining('· Autostart on'), findsWidgets);
+
+    await open(
+      tester,
+      _loadAnswer(workspaceLayouts: {
+        '1': {'apps': ['firefox.desktop'], 'autostart': true},
+      }),
+    );
+    await tester.tap(find.text('App Presets'));
+    await tester.pumpAndSettle();
+    expect(shownOn(), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

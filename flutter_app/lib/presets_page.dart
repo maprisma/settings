@@ -349,6 +349,14 @@ class _PresetsPageState extends State<PresetsPage> with PageRefreshListener {
       if (a is String) a,
   ];
 
+  /// Autostart as it is: on only where Maprisma Theme reports a matching approved copy
+  /// (`autostartApproved`); an older Theme without the field: its raw flag.
+  bool autostartOf(int ws) {
+    final layout = wsLayouts['$ws'] as Map?;
+    if (layout == null) return false;
+    return layout.containsKey('autostartApproved') ? layout['autostartApproved'] == true : layout['autostart'] == true;
+  }
+
   String layoutKeyOf(int ws) => hasPresetLayouts ? presetOf(ws) : modeOf(ws);
 
   String wsTitle(int ws) => ws == 0 ? tr('All Workspaces') : trf('Workspace {0}', [ws]);
@@ -361,7 +369,7 @@ class _PresetsPageState extends State<PresetsPage> with PageRefreshListener {
       var text = apps.isEmpty
           ? tr('App Preset')
           : (apps.length == 1 ? trf('{0} app saved', [apps.length]) : trf('{0} apps saved', [apps.length]));
-      if ((wsLayouts['$ws'] as Map?)?['autostart'] == true) text += tr(' · Autostart on');
+      if (autostartOf(ws)) text += tr(' · Autostart on');
       return text;
     }
     if (ws == 0) return trf('Default: {0}', [windowsLabel(globalCap)]);
@@ -412,6 +420,7 @@ class _PresetsPageState extends State<PresetsPage> with PageRefreshListener {
     String? done,
     bool undoable = false,
     bool reloadAfter = true,
+    String? Function(ServiceError e)? errorText,
   }) async {
     if (busy) return null;
     setState(() => busy = true);
@@ -424,7 +433,7 @@ class _PresetsPageState extends State<PresetsPage> with PageRefreshListener {
       }
       if (reloadAfter && mounted) await load();
     } on ServiceError catch (e) {
-      if (mounted) tellOn(this, failure(e));
+      if (mounted) tellOn(this, errorText?.call(e) ?? failure(e));
       if (reloadAfter && mounted) await load();
     } finally {
       if (mounted) setState(() => busy = false);
@@ -1601,14 +1610,19 @@ class _PresetsPageState extends State<PresetsPage> with PageRefreshListener {
               key: const ValueKey('presets-app-autostart'),
               title: tr('Autostart on session startup'),
               description: tr('Automatically launch saved apps on startup'),
-              value: layout['autostart'] == true,
-              onChanged: busy
+              value: autostartOf(ws),
+              onChanged: busy || (appsOf(ws).isEmpty && !autostartOf(ws))
                   ? null
+                  // On: Theme approves exactly the apps shown here, or refuses when they changed
+                  // meanwhile (stale_layout); the page then reloads and says so.
                   : (v) => _runAction(
                         'presets.app_autostart',
-                        {'workspace': ws, 'enabled': v},
+                        {'workspace': ws, 'enabled': v, if (v) 'apps': appsOf(ws)},
                         done: v ? trf('Autostart on for Workspace {0}', [ws]) : trf('Autostart off for Workspace {0}', [ws]),
                         undoable: true,
+                        errorText: (e) => e.code == 'stale_layout'
+                            ? trf('Saved apps for Workspace {0} changed. Review them again before enabling autostart.', [ws])
+                            : null,
                       ),
             ),
         ],
