@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.18.0" date="2026-12-06">
+      <description>
+        <ul>
+          <li>New Plugins page: KDE widgets and KWin scripts, COSMIC applets, Hyprland plugins, Maprisma add-ons, Claude Code plugins, AI skills, MCP servers and Omarchy plugins in one list</li>
+          <li>Switch plugins on or off, update them, or uninstall the ones you installed yourself, always after a question that says what will happen</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.17.3" date="2026-12-06">
       <description>
         <ul>
