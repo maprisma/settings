@@ -13,6 +13,7 @@ export 'package:maprisma_core_kit/files.dart'
 export 'package:maprisma_core_kit/screenshot.dart';
 
 export 'src/about.dart';
+export 'src/plugins.dart';
 export 'src/ai_update.dart';
 export 'src/applications.dart';
 export 'src/dir_list.dart';

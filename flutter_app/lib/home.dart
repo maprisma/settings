@@ -14,6 +14,7 @@ import 'desktop_page.dart';
 import 'notifications_page.dart';
 import 'optimize_page.dart';
 import 'pages.dart';
+import 'plugins_page.dart';
 import 'power_page.dart';
 import 'presets_page.dart';
 import 'settings_page.dart';
@@ -25,7 +26,7 @@ import 'voice_page.dart';
 import 'window.dart';
 
 /// The window's pages, in the sidebar's order.
-enum Section { systemApps, apps, network, bluetooth, appearance, theme, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, shortcuts, applications, time, about, settings }
+enum Section { systemApps, apps, plugins, network, bluetooth, appearance, theme, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, shortcuts, applications, time, about, settings }
 
 /// The window as COSMIC Settings lays it out: a sidebar of pages left (icon and name, the open
 /// one highlighted), the page right. Below [condensedBelow] the sidebar hides behind a toggle
@@ -106,7 +107,7 @@ class ManagerHomeState extends State<ManagerHome> {
   /// The default groups, by topic (as KDE's System Settings, macOS and Windows group theirs), each
   /// named by [topicName] in the window's language; Settings last on its own (as COSMIC Settings).
   static const topics = <(String, List<Section>)>[
-    ('apps', [Section.systemApps, Section.apps, Section.applications, Section.notifications, Section.shortcuts]),
+    ('apps', [Section.systemApps, Section.apps, Section.plugins, Section.applications, Section.notifications, Section.shortcuts]),
     ('network', [Section.network, Section.bluetooth]),
     ('look', [Section.appearance, Section.theme, Section.presets, Section.bar]),
     ('devices', [Section.displays, Section.sound, Section.input]),
@@ -266,6 +267,7 @@ class ManagerHomeState extends State<ManagerHome> {
   static IconData icon(Section s, {bool on = false}) => switch (s) {
     Section.systemApps => on ? Icons.apps : Icons.apps_outlined,
     Section.apps => on ? Icons.widgets : Icons.widgets_outlined,
+    Section.plugins => on ? Icons.extension : Icons.extension_outlined,
     Section.network => on ? Icons.wifi : Icons.wifi_outlined,
     Section.bluetooth => on ? Icons.bluetooth : Icons.bluetooth_outlined,
     Section.appearance => on ? Icons.palette : Icons.palette_outlined,
@@ -290,6 +292,7 @@ class ManagerHomeState extends State<ManagerHome> {
   static String name(Section s) => switch (s) {
     Section.systemApps => tr('Apps'),
     Section.apps => tr('Maprisma Apps'),
+    Section.plugins => tr('Plugins'),
     Section.network => tr('Network & Wireless'),
     Section.bluetooth => tr('Bluetooth'),
     Section.appearance => tr('Appearance'),
@@ -314,6 +317,7 @@ class ManagerHomeState extends State<ManagerHome> {
   /// Searchable keywords for the Ctrl+K Quick Search command palette.
   static String keywords(Section s) => switch (s) {
     Section.systemApps => tr('apps installed packages updates pacman flatpak uninstall'),
+    Section.plugins => tr('plugins add-ons extensions widgets applets kwin scripts effects skills mcp servers claude omarchy'),
     Section.apps => tr('maprisma apps launcher theme mail narrator translator playground dictation install update'),
     Section.network => tr('network wifi wireless ethernet vpn lan devices monitor ip connections bandwidth'),
     Section.bluetooth => tr('bluetooth bt headphones speaker mouse keyboard pair devices'),
@@ -515,6 +519,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.applications => ApplicationsPage(key: const ValueKey('applications-page'), core: widget.core),
     Section.time => TimePage(key: const ValueKey('time-page'), core: widget.core),
     Section.about => AboutPage(key: const ValueKey('about-page'), core: widget.core),
+    Section.plugins => PluginsPage(key: const ValueKey('plugins-page'), core: widget.core),
     Section.settings => ManagerSettingsPage(
       key: const ValueKey('settings-page'),
       core: widget.core,

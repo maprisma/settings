@@ -159,7 +159,7 @@ esac
     // A new group below Apps (the page menu), then it gets a name and folds.
     await menu('nav-systemApps', 'nav-menu-add');
     expect(pages().first, ['systemApps']);
-    expect(pages()[1], ['apps', 'applications', 'notifications', 'shortcuts']);
+    expect(pages()[1], ['apps', 'plugins', 'applications', 'notifications', 'shortcuts']);
     await menu('nav-group-1', 'nav-menu-rename');
     await name('My pages');
     expect(saved()[1]['name'], 'My pages');
@@ -180,7 +180,7 @@ esac
     await tester.tap(find.byKey(const ValueKey('nav-delete-confirm')));
     await settle(tester);
     expect(saved().length, 7);
-    expect(pages().first, ['apps', 'applications', 'notifications', 'shortcuts', 'systemApps']);
+    expect(pages().first, ['apps', 'plugins', 'applications', 'notifications', 'shortcuts', 'systemApps']);
 
     // New group at the bottom: empty, a place to drop pages.
     final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first);

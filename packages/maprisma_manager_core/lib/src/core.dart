@@ -29,6 +29,7 @@ import 'network.dart';
 import 'notifications.dart';
 import 'native.dart';
 import 'paths.dart';
+import 'plugins.dart';
 import 'power.dart';
 import 'mirrors.dart';
 import 'tuning.dart';
@@ -387,6 +388,21 @@ final class CoreService {
       'locale.get': (_) => timeLang.locale(),
       'locale.set': (params) => timeLang.setLocale(params),
       'about.get': (_) => about.get(),
+      // The Plugins page: desktop plugins, Maprisma add-ons, AI agent plugins, Omarchy plugins.
+      'plugins.list': (_) => plugins.list(),
+      // A plugin's folder (one plugins.list found), opened with xdg-open.
+      'plugins.open_folder': (params) async {
+        final key = params['key'];
+        if (key is! String) throw RouteError('bad_params', 'key');
+        final items = ((await plugins.list())['items'] as List).cast<Map<String, Object?>>();
+        final path = '${items.where((i) => i['key'] == key).firstOrNull?['path'] ?? ''}';
+        if (path.isEmpty) throw RouteError('not_found', trf('no plugin {0} with a folder', [key]));
+        final folder = FileSystemEntity.isDirectorySync(path) ? path : File(path).parent.path;
+        final open = ctx.runner.which('xdg-open');
+        if (open == null) throw RouteError('unavailable', tr('xdg-open is missing'));
+        if (!await jobs.startDetached(open, [folder])) throw RouteError('internal', tr('could not start xdg-open'));
+        return {'key': key, 'folder': folder, 'opened': true};
+      },
       // One read per page.
       'applications.get': (_) async => {...await applications.defaults(), 'autostart': applications.autostart()},
       'timelang.get': (_) async => {'time': await timeLang.time(), 'locale': await timeLang.locale()},
@@ -473,6 +489,7 @@ final class CoreService {
   late final ApplicationsService applications = ApplicationsService(ctx);
   late final TimeLangService timeLang = TimeLangService(ctx);
   late final AboutService about = AboutService(ctx);
+  late final PluginsService plugins = PluginsService(ctx);
 
   /// The Sound page (sound.*).
   late final SoundService sound = SoundService(ctx);
