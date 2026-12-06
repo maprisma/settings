@@ -1,14 +1,17 @@
+import 'dart:io';
+
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'support.dart';
 
 void main() {
-  test('23 apps with unique ids, a key path per component, known dependencies', () {
-    expect(catalog, hasLength(23));
+  test('24 apps with unique ids, a key path per component, known dependencies', () {
+    expect(catalog, hasLength(24));
     final ids = {for (final a in catalog) a.id};
-    expect(ids, hasLength(23));
-    expect(ids, containsAll(['maprisma', 'control', 'launcher', 'theme', 'playground', 'bluetooth', 'hue', 'llm', 'wlan', 'narrator', 'video', 'tiling', 'icons', 'shell', 'settings', 'notifier', 'clipboard', 'dictation', 'display', 'pricewatch', 'chords', 'radio']));
+    expect(ids, hasLength(24));
+    expect(ids, containsAll(['maprisma', 'control', 'launcher', 'theme', 'playground', 'bluetooth', 'hue', 'llm', 'wlan', 'narrator', 'video', 'tiling', 'icons', 'shell', 'settings', 'notifier', 'clipboard', 'dictation', 'display', 'pricewatch', 'chords', 'radio', 'ai-monitor']));
     expect(findApp('hue')!.name, 'Maprisma Lights');
     expect(findApp('clipboard')!.name, 'Maprisma Clipboard');
     for (final a in catalog) {
@@ -58,6 +61,8 @@ void main() {
       '{data}/video-trans',
       '{homeShare}/kindle-reader',
       '{home}/.config/kindle-reader',
+      '{data}/ai-monitor',
+      '{config}/ai-monitor',
     });
     for (final a in catalog) {
       for (final d in a.data) {
@@ -81,6 +86,9 @@ void main() {
     expect(findApp('radio')!.bar.cosmicApplet, 'io.github.ubruckhaus.CosmicMaprismaRadio');
     expect(findApp('radio')!.bar.kdeId, 'maprisma-radio');
     expect(findApp('radio')!.bar.iconName, 'io.github.ubruckhaus.CosmicMaprismaRadio-symbolic');
+    expect(findApp('ai-monitor')!.bar.cosmicApplet, 'io.github.ubruckhaus.CosmicMaprismaAiMonitor');
+    expect(findApp('ai-monitor')!.bar.kdeId, 'maprisma-ai-monitor');
+    expect(findApp('ai-monitor')!.bar.iconName, 'io.github.ubruckhaus.CosmicMaprismaAiMonitor-symbolic');
     for (final id in ['maprisma', 'tiling', 'icons', 'shell']) {
       expect(findApp(id)!.bar.none, isTrue, reason: id);
     }
@@ -125,6 +133,66 @@ void main() {
     expect(pw.bar.kdeId, 'maprisma-price-watch');
     expect(pw.bar.kdeAutostart, '{autostart}/$applet.Tray.desktop');
     expect(pw.version.installedJson, '{lib}/maprisma-price-watch/data/flutter_assets/version.json');
+  });
+
+  test('AI Monitor: from GitHub, release tarball and every file packaging/install.sh writes', () {
+    final ai = findApp('ai-monitor')!;
+    expect(ai.name, 'Maprisma AI Monitor');
+    expect(ai.appIcon, 'com.maprisma.AiMonitor');
+    expect(ai.open, ['{bin}/maprisma-ai-monitor']);
+    expect(ai.inputs.single.repo, 'maprisma-ai-monitor');
+    expect(ai.inputs.single.github, 'maprisma/ai-monitor');
+    expect(ai.release, isNotNull);
+    expect(ai.release!.supported, isTrue);
+    expect(ai.release!.asset('0.1.0'), 'maprisma-ai-monitor-0.1.0-x86_64.tar.gz');
+    expect(ai.release!.component, 'main');
+    final c = ai.components.single;
+    expect(c.flutter, FlutterEnv.dir);
+    expect([for (final t in c.trees) t.path], ['{home}/.local/opt/maprisma-ai-monitor']);
+    const applet = 'io.github.ubruckhaus.CosmicMaprismaAiMonitor';
+    expect({for (final ip in c.paths) ip.path}, {
+      '{home}/.local/opt/maprisma-ai-monitor/maprisma-ai-monitor',
+      '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-mcp',
+      '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-applet',
+      '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-tray',
+      '{home}/.local/opt/maprisma-ai-monitor/lib/libapp.so',
+      '{bin}/maprisma-ai-monitor',
+      '{bin}/maprisma-ai-monitor-mcp',
+      '{bin}/maprisma-ai-monitor-applet',
+      '{bin}/maprisma-ai-monitor-tray',
+      '{apps}/com.maprisma.AiMonitor.desktop',
+      '{apps}/$applet.desktop',
+      '{icons}/com.maprisma.AiMonitor.svg',
+      '{data}/icons/hicolor/symbolic/apps/com.maprisma.AiMonitor-symbolic.svg',
+      '{icons}/$applet-symbolic.svg',
+      '{icons}/$applet-active-symbolic.svg',
+      '{icons}/$applet-paused-symbolic.svg',
+      '{autostart}/$applet.Tray.desktop',
+    });
+    expect(ai.bar.cosmicApplet, applet);
+    expect(ai.bar.kdeId, 'maprisma-ai-monitor');
+    expect(ai.bar.kdeAutostart, '{autostart}/$applet.Tray.desktop');
+    expect(ai.version.installedJson, '{home}/.local/opt/maprisma-ai-monitor/data/flutter_assets/version.json');
+    expect(ai.version.folderFile, 'flutter_app/pubspec.yaml');
+  });
+
+  test('AI Monitor source install command aborts if tools/build-release.py fails even with an older tarball in dist/', () async {
+    final w = World.create();
+    addTearDown(w.dispose);
+    final repo = Directory(p.join(w.dir, 'ai-monitor-src'))..createSync(recursive: true);
+    w.writeFile(p.join(repo.path, 'tools/build-release.py'), 'import sys; sys.exit(42)\n');
+    // Put a valid older tarball with an install.sh that creates a marker file if executed.
+    final stage = Directory(p.join(w.dir, 'stage/maprisma-ai-monitor-0.0.1'))..createSync(recursive: true);
+    final marker = p.join(w.dir, 'ran-old-install');
+    w.writeFile(p.join(stage.path, 'install.sh'), '#!/bin/sh\ntouch "$marker"\n', mode: '755');
+    Directory(p.join(repo.path, 'dist')).createSync(recursive: true);
+    final tarRes = Process.runSync('tar', ['-czf', p.join(repo.path, 'dist/maprisma-ai-monitor-0.0.1-x86_64.tar.gz'), '-C', p.join(w.dir, 'stage'), 'maprisma-ai-monitor-0.0.1']);
+    expect(tarRes.exitCode, 0);
+
+    final cmd = findApp('ai-monitor')!.components.single.install;
+    final res = await Process.run(cmd.first, cmd.skip(1).toList(), workingDirectory: repo.path);
+    expect(res.exitCode, 42);
+    expect(File(marker).existsSync(), isFalse);
   });
 
   test('Flutter environment per app: Theme a folder, Narrator/Video the executable', () {

@@ -22,6 +22,15 @@ const _desktopDb = Prerequisite('update-desktop-database', optional: true);
 
 const _readerStays = 'made by the reader\'s setup, shared with Omarchy\'s reader (kindle-reader): not removed with the app';
 const _videoTransStays = 'made by "Set up now", shared with Omarchy\'s video-trans: not removed with the app';
+const _aiMonitorInstallTarball =
+    r'newest=; for f in dist/maprisma-ai-monitor-*-x86_64.tar.gz; do [ -f "$f" ] || continue; '
+    r'if [ -z "$newest" ] || [ "$f" -nt "$newest" ]; then newest="$f"; fi; done; '
+    r'[ -n "$newest" ] || { echo "No maprisma-ai-monitor release tarball found in dist/" >&2; exit 1; }; '
+    r'tmp=$(mktemp -d); '
+    "trap 'rm -rf -- \"\$tmp\"' EXIT; "
+    r'tar -xzf "$newest" -C "$tmp"; set -- "$tmp"/maprisma-ai-monitor-*/install.sh; '
+    r'[ "$#" -eq 1 ] && [ -x "$1" ] || { echo "Unexpected archive layout: install.sh missing or not executable" >&2; exit 1; }; '
+    r'"$1"';
 
 /// The rust applet + tray apps share one installer layout (install.sh, `cargo build --release`).
 AppEntry buildRustAppletEntry({
@@ -691,6 +700,85 @@ final List<AppEntry> builtinCatalog = [
       folderPattern: r'^version: *([0-9.]+)',
     ),
     postSteps: ['gtk-update-icon-cache', 'update-desktop-database'],
+  ),
+  AppEntry(
+    id: 'ai-monitor',
+    open: ['{bin}/maprisma-ai-monitor'],
+    appIcon: 'com.maprisma.AiMonitor',
+    name: 'Maprisma AI Monitor',
+    kind: 'flutter + rust',
+    inputs: [Input('maprisma-ai-monitor', github: 'maprisma/ai-monitor')],
+    components: [
+      Component(
+        id: 'main',
+        name: 'Maprisma AI Monitor',
+        repo: 'maprisma-ai-monitor',
+        install: ['bash', '-eu', '-c', 'python3 tools/build-release.py; $_aiMonitorInstallTarball'],
+        flutter: FlutterEnv.dir,
+        trees: [TreeRoot('{home}/.local/opt/maprisma-ai-monitor', note: 'the Flutter bundle with bin/ (mcp, applet, tray), replaced as a whole')],
+        prerequisites: [
+          Prerequisite('python3'),
+          Prerequisite('flutter'),
+          Prerequisite('dart'),
+          Prerequisite('cargo'),
+          Prerequisite('bash'),
+          Prerequisite('tar'),
+          _gtkIconCache,
+          _desktopDb,
+        ],
+        note: 'Builds the release archive via tools/build-release.py and runs its bundled install.sh into ~/.local/opt/maprisma-ai-monitor.',
+        paths: [
+          InstalledPath('{home}/.local/opt/maprisma-ai-monitor/maprisma-ai-monitor', PathKind.executable, key: true),
+          InstalledPath('{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-mcp', PathKind.executable, note: 'the stdio MCP server'),
+          InstalledPath('{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-applet', PathKind.executable, note: 'the COSMIC panel applet'),
+          InstalledPath('{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-tray', PathKind.executable, note: 'the tray on KDE and Hyprland'),
+          InstalledPath('{home}/.local/opt/maprisma-ai-monitor/lib/libapp.so', PathKind.file),
+          InstalledPath('{bin}/maprisma-ai-monitor', PathKind.link, target: '{home}/.local/opt/maprisma-ai-monitor/maprisma-ai-monitor'),
+          InstalledPath('{bin}/maprisma-ai-monitor-mcp', PathKind.link, target: '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-mcp'),
+          InstalledPath('{bin}/maprisma-ai-monitor-applet', PathKind.link, target: '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-applet'),
+          InstalledPath('{bin}/maprisma-ai-monitor-tray', PathKind.link, target: '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-tray'),
+          InstalledPath('{apps}/com.maprisma.AiMonitor.desktop', PathKind.file),
+          InstalledPath('{apps}/${_c}AiMonitor.desktop', PathKind.file),
+          InstalledPath('{icons}/com.maprisma.AiMonitor.svg', PathKind.file),
+          InstalledPath('{data}/icons/hicolor/symbolic/apps/com.maprisma.AiMonitor-symbolic.svg', PathKind.file),
+          InstalledPath('{icons}/${_c}AiMonitor-symbolic.svg', PathKind.file),
+          InstalledPath('{icons}/${_c}AiMonitor-active-symbolic.svg', PathKind.file, note: 'the bar icon while an AI agent is active'),
+          InstalledPath('{icons}/${_c}AiMonitor-paused-symbolic.svg', PathKind.file, note: 'the bar icon while recording is paused'),
+          InstalledPath('{autostart}/${_c}AiMonitor.Tray.desktop', PathKind.file, note: 'the tray on KDE and Hyprland'),
+        ],
+      ),
+    ],
+    data: [
+      DataPath('{data}/ai-monitor', sharedWithOmarchy: true, note: 'SQLite work log, shared with omarchy-ai-monitor'),
+      DataPath('{config}/ai-monitor', sharedWithOmarchy: true, note: 'work-log settings, shared with omarchy-ai-monitor'),
+      DataPath('{config}/maprisma/ai-monitor.json', note: 'app window preferences (language, window size)'),
+      DataPath('{home}/Documents/AI Monitor', keep: true, note: 'saved Markdown exports (never deleted)'),
+      DataPath('{home}/Pictures/Maprisma AI Monitor', keep: true, note: 'F12 screenshots (never deleted)'),
+    ],
+    processes: [
+      ProcessMatch(MatchKind.exeUnder, '{home}/.local/opt/maprisma-ai-monitor', note: 'window, MCP server, COSMIC applet, tray'),
+    ],
+    bar: BarIcon(
+      cosmicApplet: '${_c}AiMonitor',
+      cosmicAppletExe: '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-applet',
+      kdeId: 'maprisma-ai-monitor',
+      kdeAutostart: '{autostart}/${_c}AiMonitor.Tray.desktop',
+      kdeTrayExe: '{home}/.local/opt/maprisma-ai-monitor/bin/maprisma-ai-monitor-tray',
+      iconName: '${_c}AiMonitor-symbolic',
+    ),
+    version: VersionSource(
+      installedJson: '{home}/.local/opt/maprisma-ai-monitor/data/flutter_assets/version.json',
+      folderFile: 'flutter_app/pubspec.yaml',
+      folderPattern: r'^version: *([0-9.]+)',
+    ),
+    postSteps: ['gtk-update-icon-cache', 'update-desktop-database'],
+    release: ReleaseSpec(
+      tarball: 'maprisma-ai-monitor-{version}-x86_64.tar.gz',
+      component: 'main',
+      install: ['bash', '-eu', '-c', _aiMonitorInstallTarball],
+      dist: 'dist',
+      prerequisites: [Prerequisite('bash'), Prerequisite('tar')],
+    ),
   ),
 
   // --- the rust monitors -------------------------------------------------------------------

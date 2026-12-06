@@ -1,4 +1,4 @@
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show canonicalAppId, selfApp, tr, trf;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show canonicalAppId, displayNameForApp, selfApp, tr, trf;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -530,16 +530,25 @@ class AppsPageState extends State<AppsPage> {
 
   bool cloning = false;
 
+  String _newTitle(Map<String, dynamic> n) {
+    final dn = n['displayName'];
+    if (dn is String && dn.isNotEmpty) return dn;
+    final raw = '${n['name'] ?? ''}';
+    final formatted = displayNameForApp(raw);
+    return formatted.isEmpty ? raw : formatted;
+  }
+
   Future<void> _clone(Map<String, dynamic> n) async {
     if (cloning) return;
     setState(() => cloning = true);
     final gh = n['github'] as Map;
+    final label = _newTitle(n);
     tell(trf('Cloning {0}…', [gh['repo']]));
     try {
       final r = await widget.core('discovered.clone', {'repo': gh['repo']});
-      tell(trf('{0} is in {1}', [n['name'], r['folder']]));
+      tell(trf('{0} is in {1}', [label, r['folder']]));
     } on ServiceError catch (e) {
-      tell(trf('{0} could not be cloned ({1}){2}', [n['name'], e.code, e.reason == null || e.reason!.isEmpty ? '' : ': ${e.reason}']));
+      tell(trf('{0} could not be cloned ({1}){2}', [label, e.code, e.reason == null || e.reason!.isEmpty ? '' : ': ${e.reason}']));
     } finally {
       if (mounted) setState(() => cloning = false);
     }
@@ -563,7 +572,7 @@ class AppsPageState extends State<AppsPage> {
         leading: Icon(folder == null && gh != null ? Icons.cloud_download_outlined : Icons.fiber_new_outlined, color: scheme.onSurfaceVariant),
         title: Row(
           children: [
-            Flexible(child: Text('${n['name']}', overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text(_newTitle(n), overflow: TextOverflow.ellipsis)),
             if (releaseTag != null) ...[
               const SizedBox(width: 8),
               Text(releaseTag, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
@@ -648,9 +657,25 @@ class AppsPageState extends State<AppsPage> {
     setState(() => markFilter = markFilter == choice ? null : choice);
   }
 
+  Widget _refreshButton(Key key) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tr('Refresh GitHub app list (F5)'),
+      child: TextButton.icon(
+        key: key,
+        style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant, visualDensity: VisualDensity.compact),
+        onPressed: checking ? null : () => checkUpdates(force: true),
+        icon: checking
+            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.refresh, size: 16),
+        label: Text(tr('Refresh')),
+      ),
+    );
+  }
+
   /// A category line: its title, and on the right its own "Update all (N)" (only its apps), drawn
   /// like the rows' update mark. Also surfaces skipped updates so the user can see why.
-  Widget _sectionLine(String title, List<App> items, {required bool narrow, required bool running}) {
+  Widget _sectionLine(String title, List<App> items, {required bool narrow, required bool running, bool showRefresh = false}) {
     final plan = updateAllPlan(items);
     final n = plan.steps.length;
     final s = plan.skipped.length;
@@ -667,8 +692,9 @@ class AppsPageState extends State<AppsPage> {
     final label = n > 0
         ? (narrow ? '$n' : trf('Update all ({0})', [n]))
         : (narrow ? '$s' : (s == 1 ? tr('1 skipped') : trf('{0} skipped', [s])));
+    final hasTrailing = show || showRefresh;
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 12, show ? 4 : 12, show ? 0 : 4),
+      padding: EdgeInsets.fromLTRB(12, 12, hasTrailing ? 4 : 12, hasTrailing ? 0 : 4),
       child: Row(
         children: [
           Expanded(child: Text(title, style: TextStyle(fontWeight: FontWeight.w700))),
@@ -683,6 +709,7 @@ class AppsPageState extends State<AppsPage> {
                 label: Text(label),
               ),
             ),
+          if (showRefresh) _refreshButton(const ValueKey('refresh-not-installed')),
         ],
       ),
     );
@@ -947,14 +974,17 @@ class AppsPageState extends State<AppsPage> {
     final shownNew = [
       for (final n in discovered)
         if (markFilter == null)
-          if (q.isEmpty || '${n['name']}'.toLowerCase().contains(q)) n,
+          if (q.isEmpty ||
+              '${n['name']}'.toLowerCase().contains(q) ||
+              _newTitle(n).toLowerCase().contains(q))
+            n,
     ];
     bool isReadyGithubApp(Map<String, dynamic> n) =>
         n['folder'] == null && n['github'] is Map && (n['github'] as Map)['ready'] == true;
     final shownGithubNotInstalled = [
       for (final n in shownNew)
         if (isReadyGithubApp(n)) n,
-    ]..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
+    ]..sort((a, b) => _newTitle(a).toLowerCase().compareTo(_newTitle(b).toLowerCase()));
     final shownLocalNew = [
       for (final n in shownNew)
         if (!isReadyGithubApp(n)) n,
@@ -1034,6 +1064,7 @@ class AppsPageState extends State<AppsPage> {
                     ),
                   ),
                   IconButton(
+                    key: const ValueKey('refresh-apps'),
                     tooltip: tr('Check for updates (F5)'),
                     onPressed: checking ? null : () => checkUpdates(force: true),
                     icon: checking
@@ -1133,15 +1164,20 @@ class AppsPageState extends State<AppsPage> {
                       children: [
                         for (final (title, items) in secs)
                           if (items.isNotEmpty || (title == notInstalledTitle && shownGithubNotInstalled.isNotEmpty)) ...[
-                            _sectionLine(title, items, narrow: narrow, running: running),
+                            _sectionLine(title, items, narrow: narrow, running: running, showRefresh: title == notInstalledTitle),
                             for (final x in items) _row(x),
                             if (title == notInstalledTitle)
                               for (final n in shownGithubNotInstalled) _newRow(n),
                           ],
                         if (shownLocalNew.isNotEmpty) ...[
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                            child: Text(tr('New, not in the catalog'), style: TextStyle(fontWeight: FontWeight.w700)),
+                            padding: const EdgeInsets.fromLTRB(12, 12, 4, 0),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(tr('New, not in the catalog'), style: TextStyle(fontWeight: FontWeight.w700))),
+                                _refreshButton(const ValueKey('refresh-new-apps')),
+                              ],
+                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),

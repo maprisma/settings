@@ -2079,7 +2079,10 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Update all apps (Ctrl+U) · 1 skipped",
     "Update all apps (Ctrl+U) · {0} skipped": "Update all apps (Ctrl+U) · {0} skipped",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped",
+    "Refresh GitHub app list (F5)": "Refresh GitHub app list (F5)",
+    "the user {0} has more than 2000 repos: not listed": "the user {0} has more than 2000 repos: not listed",
+    "the user {0} was not found": "the user {0} was not found"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4160,7 +4163,10 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Alle Apps aktualisieren (Strg+U) · 1 übersprungen",
     "Update all apps (Ctrl+U) · {0} skipped": "Alle Apps aktualisieren (Strg+U) · {0} übersprungen",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Die Apps von „{0}“ aktualisieren (Strg+U: alle) · 1 übersprungen",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Die Apps von „{0}“ aktualisieren (Strg+U: alle) · {1} übersprungen"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Die Apps von „{0}“ aktualisieren (Strg+U: alle) · {1} übersprungen",
+    "Refresh GitHub app list (F5)": "GitHub-App-Liste aktualisieren (F5)",
+    "the user {0} has more than 2000 repos: not listed": "Benutzer {0} hat über 2000 Repositories: nicht aufgelistet",
+    "the user {0} was not found": "Benutzer {0} nicht gefunden"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6241,7 +6247,10 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Mettre à jour toutes les apps (Ctrl+U) · 1 ignorée",
     "Update all apps (Ctrl+U) · {0} skipped": "Mettre à jour toutes les apps (Ctrl+U) · {0} ignorées",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Mettre à jour les apps de « {0} » (Ctrl+U : toutes) · 1 ignorée",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Mettre à jour les apps de « {0} » (Ctrl+U : toutes) · {1} ignorées"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Mettre à jour les apps de « {0} » (Ctrl+U : toutes) · {1} ignorées",
+    "Refresh GitHub app list (F5)": "Actualiser la liste des applications GitHub (F5)",
+    "the user {0} has more than 2000 repos: not listed": "L'utilisateur {0} a plus de 2000 dépôts : non listé",
+    "the user {0} was not found": "Utilisateur {0} introuvable"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8322,7 +8331,10 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Actualizar todas las apps (Ctrl+U) · 1 omitida",
     "Update all apps (Ctrl+U) · {0} skipped": "Actualizar todas las apps (Ctrl+U) · {0} omitidas",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Actualizar las apps de «{0}» (Ctrl+U: todas) · 1 omitida",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Actualizar las apps de «{0}» (Ctrl+U: todas) · {1} omitidas"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Actualizar las apps de «{0}» (Ctrl+U: todas) · {1} omitidas",
+    "Refresh GitHub app list (F5)": "Actualizar la lista de aplicaciones de GitHub (F5)",
+    "the user {0} has more than 2000 repos: not listed": "El usuario {0} tiene más de 2000 repositorios: no enumerados",
+    "the user {0} was not found": "Usuario {0} no encontrado"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10403,7 +10415,10 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Aggiorna tutte le app (Ctrl+U) · 1 saltata",
     "Update all apps (Ctrl+U) · {0} skipped": "Aggiorna tutte le app (Ctrl+U) · {0} saltate",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Aggiorna le app di «{0}» (Ctrl+U: tutte) · 1 saltata",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Aggiorna le app di «{0}» (Ctrl+U: tutte) · {1} saltate"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Aggiorna le app di «{0}» (Ctrl+U: tutte) · {1} saltate",
+    "Refresh GitHub app list (F5)": "Aggiorna l'elenco delle app su GitHub (F5)",
+    "the user {0} has more than 2000 repos: not listed": "L'utente {0} ha oltre 2000 repository: non elencati",
+    "the user {0} was not found": "Utente {0} non trovato"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -12484,7 +12499,10 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Atualizar todas as apps (Ctrl+U) · 1 ignorada",
     "Update all apps (Ctrl+U) · {0} skipped": "Atualizar todas as apps (Ctrl+U) · {0} ignoradas",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Atualizar as apps de «{0}» (Ctrl+U: todas) · 1 ignorada",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Atualizar as apps de «{0}» (Ctrl+U: todas) · {1} ignoradas"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Atualizar as apps de «{0}» (Ctrl+U: todas) · {1} ignoradas",
+    "Refresh GitHub app list (F5)": "Atualizar a lista de aplicações do GitHub (F5)",
+    "the user {0} has more than 2000 repos: not listed": "O utilizador {0} tem mais de 2000 repositórios: não listados",
+    "the user {0} was not found": "Utilizador {0} não encontrado"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -14565,7 +14583,10 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Alle apps bijwerken (Ctrl+U) · 1 overgeslagen",
     "Update all apps (Ctrl+U) · {0} skipped": "Alle apps bijwerken (Ctrl+U) · {0} overgeslagen",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · 1 overgeslagen",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · {1} overgeslagen"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · {1} overgeslagen",
+    "Refresh GitHub app list (F5)": "GitHub-applijst vernieuwen (F5)",
+    "the user {0} has more than 2000 repos: not listed": "Gebruiker {0} heeft meer dan 2000 repositories: niet vermeld",
+    "the user {0} was not found": "Gebruiker {0} niet gevonden"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -16646,6 +16667,9 @@ const catalogs = <String, Map<String, String>>{
     "Update all apps (Ctrl+U) · 1 skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · 1 pominięta",
     "Update all apps (Ctrl+U) · {0} skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · {0} pominiętych",
     "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · 1 pominięta",
-    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · {1} pominiętych"
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · {1} pominiętych",
+    "Refresh GitHub app list (F5)": "Odśwież listę aplikacji z GitHuba (F5)",
+    "the user {0} has more than 2000 repos: not listed": "Użytkownik {0} ma ponad 2000 repozytoriów: nie wyświetlono",
+    "the user {0} was not found": "Nie znaleziono użytkownika {0}"
   }
 };

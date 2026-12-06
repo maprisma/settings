@@ -218,6 +218,7 @@ exit 1''');
         'maprisma-price-watch': 'maprisma/price-watch',
         'maprisma-chords': null,
         'maprisma-radio': 'maprisma/radio',
+        'maprisma-ai-monitor': 'maprisma/ai-monitor',
         'maprisma-display': null,
         'maprisma-bluetooth-monitor': 'maprisma/bluetooth-monitor',
         'maprisma-hue-lights': 'maprisma/hue-lights',
@@ -234,6 +235,7 @@ exit 1''');
         'maprisma-manager': null,
       });
       expect(findApp('launcher')!.release!.asset('0.1.4'), 'maprisma-launcher-0.1.4-x86_64.tar.gz');
+      expect(findApp('ai-monitor')!.release!.asset('0.1.0'), 'maprisma-ai-monitor-0.1.0-x86_64.tar.gz');
       expect(findApp('maprisma')!.release!.supported, isTrue);
     });
   });

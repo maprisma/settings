@@ -20,6 +20,15 @@ Map<String, dynamic> orgRepo(String name, {bool private = false, bool archived =
   'description': description,
 };
 
+Map<String, dynamic> userRepo(String name, {bool private = false, bool archived = false, String? description}) => {
+  'name': name,
+  'html_url': 'https://github.com/uBruckhaus/$name',
+  'private': private,
+  'archived': archived,
+  'fork': false,
+  'description': description,
+};
+
 Map<String, dynamic> appOf(Map<String, dynamic> list, String id) =>
     (list['apps'] as List).cast<Map<String, dynamic>>().firstWhere((a) => a['id'] == id);
 
@@ -332,5 +341,203 @@ void main() {
     expect(disc3[0]['error'], startsWith('rate limited'));
     expect(disc3[1]['skipped'], startsWith('rate limited'));
     expect(calls, isNot(contains('repos/maprisma/newapp1/releases/latest')));
+  });
+
+  test('displayNameForApp formats repo slugs with Maprisma prefix and preserved acronyms', () {
+    expect(displayNameForApp('ai-monitor'), 'Maprisma AI Monitor');
+    expect(displayNameForApp('price-watch'), 'Maprisma Price Watch');
+    expect(displayNameForApp('maprisma-llm-monitor'), 'Maprisma LLM Monitor');
+    expect(displayNameForApp('wlan-monitor'), 'Maprisma WLAN Monitor');
+    expect(displayNameForApp('hue-lights'), 'Maprisma Hue Lights');
+    expect(displayNameForApp('maprisma'), 'Maprisma');
+    expect(displayNameForApp('MAPRISMA'), 'Maprisma');
+    expect(displayNameForApp('maprisma-hdr_ui-mcp-cli'), 'Maprisma HDR UI MCP CLI');
+    expect(displayNameForApp('tts_pdf-vpn_ssh-usb'), 'Maprisma TTS PDF VPN SSH USB');
+    expect(displayNameForApp('  '), '');
+  });
+
+  test('discovers public maprisma-* repos under uBruckhaus, deduped against maprisma org and catalog, and attaches displayName', () async {
+    final core = w.core();
+    final calls = <String>[];
+    core.ctx.github.http = restFixture({
+      'orgs/maprisma/repos': (200, [
+        orgRepo('clock', description: 'Org clock'),
+      ]),
+      'users/uBruckhaus/repos': (200, [
+        userRepo('maprisma-budget', description: 'Personal budget'),
+        userRepo('maprisma-ai-notes', description: 'AI notes'),
+        userRepo('maprisma-clock', description: 'Duplicate of org clock'),
+        userRepo('maprisma-price-watch', description: 'Duplicate of catalog app'),
+        userRepo('maprisma-ai-monitor', description: 'Duplicate of catalog AI Monitor'),
+        userRepo('maprisma-theme', description: 'Duplicate of catalog local app'),
+        userRepo('maprisma-settings', description: 'Alias of maprisma-manager'),
+        userRepo('maprisma-private-exp', private: true, description: 'Private repo'),
+        userRepo('maprisma-old', archived: true, description: 'Archived repo'),
+        userRepo('maprisma-kit', description: 'Non-app repo'),
+        userRepo('maprisma-website', description: 'Prefixed non-app repo'),
+        userRepo('maprisma-macos-theme', description: 'Prefixed macos repo'),
+        userRepo('omarchy-ai-monitor', description: 'Omarchy plugin'),
+        userRepo('random-project', description: 'Unrelated repo'),
+      ]),
+      'repos/ubruckhaus/maprisma-budget/releases/latest': (200, {
+        'tag_name': 'v0.4.0',
+        'name': 'v0.4.0',
+        'published_at': '2026-11-12T10:00:00Z',
+        'html_url': 'https://github.com/uBruckhaus/maprisma-budget/releases/tag/v0.4.0',
+        'prerelease': false,
+        'assets': const [],
+      }),
+    }, calls);
+
+    final r = await core.call('github.refresh', {'force': true});
+    expect(calls, contains('orgs/maprisma/repos'));
+    expect(calls, contains('users/uBruckhaus/repos'));
+    expect(calls, contains('repos/ubruckhaus/maprisma-budget/releases/latest'));
+    expect(calls, isNot(contains('repos/ubruckhaus/maprisma-clock/releases/latest')));
+    expect(calls, isNot(contains('repos/ubruckhaus/maprisma-price-watch/releases/latest')));
+    expect(calls, isNot(contains('repos/ubruckhaus/maprisma-private-exp/releases/latest')));
+    expect((r['user'] as Map)['checked'], isTrue);
+
+    final d = await core.call('discovered.list');
+    final apps = (d['apps'] as List).cast<Map<String, dynamic>>();
+    expect([for (final a in apps) a['name']], ['clock', 'maprisma-ai-notes', 'maprisma-budget']);
+    expect([for (final a in apps) a['displayName']], ['Maprisma Clock', 'Maprisma AI Notes', 'Maprisma Budget']);
+
+    final budget = apps.firstWhere((a) => a['name'] == 'maprisma-budget');
+    expect(budget['cloneTo'], p.join(w.projects, 'maprisma-budget'));
+    expect(budget['github'], containsPair('repo', 'ubruckhaus/maprisma-budget'));
+    expect(budget['github'], containsPair('linkedBy', 'user'));
+    expect(budget['github'], containsPair('ready', true));
+    expect(((budget['github'] as Map)['release'] as Map)['tag'], 'v0.4.0');
+
+    final notes = apps.firstWhere((a) => a['name'] == 'maprisma-ai-notes');
+    expect(notes['github'], containsPair('ready', false));
+    expect((d['user'] as Map)['known'], isTrue);
+  });
+
+  test('force: true bypasses the 30-min throttle for org, uBruckhaus, and discovered releases', () async {
+    var now = DateTime.utc(2026, 11, 15, 9);
+    final core = w.core(clock: () => now);
+    final calls = <String>[];
+    var released = false;
+
+    core.ctx.github.http = (uri) async {
+      final path = uri.path.substring(1);
+      calls.add(path);
+      if (path == 'orgs/maprisma/repos') {
+        return (status: 200, body: jsonEncode([orgRepo('clock')]), headers: const <String, String>{});
+      }
+      if (path == 'users/uBruckhaus/repos') {
+        return (status: 200, body: jsonEncode([if (released) userRepo('maprisma-rss', description: 'RSS reader')]), headers: const <String, String>{});
+      }
+      if (path == 'repos/maprisma/clock/releases/latest' && released) {
+        return (
+          status: 200,
+          body: jsonEncode({'tag_name': 'v1.0.0', 'name': 'v1.0.0', 'published_at': '2026-11-15T09:05:00Z', 'html_url': 'https://github.com/maprisma/clock/releases/tag/v1.0.0', 'prerelease': false, 'assets': const []}),
+          headers: const <String, String>{},
+        );
+      }
+      if (path == 'repos/ubruckhaus/maprisma-rss/releases/latest' && released) {
+        return (
+          status: 200,
+          body: jsonEncode({'tag_name': 'v0.1.0', 'name': 'v0.1.0', 'published_at': '2026-11-15T09:05:00Z', 'html_url': 'https://github.com/uBruckhaus/maprisma-rss/releases/tag/v0.1.0', 'prerelease': false, 'assets': const []}),
+          headers: const <String, String>{},
+        );
+      }
+      return (status: 404, body: '{"message":"Not Found"}', headers: const <String, String>{});
+    };
+
+    await core.call('github.refresh', {'force': true});
+    var apps = ((await core.call('discovered.list'))['apps'] as List).cast<Map<String, dynamic>>();
+    expect(apps, hasLength(1));
+    expect((apps.single['github'] as Map)['ready'], isFalse);
+
+    // 2 minutes later: a non-forced refresh skips org, user, and recently checked discovered releases.
+    now = now.add(const Duration(minutes: 2));
+    released = true;
+    calls.clear();
+    final skipped = await core.call('github.refresh');
+    expect((skipped['org'] as Map)['skipped'], 'recent');
+    expect((skipped['user'] as Map)['skipped'], 'recent');
+    expect(calls, isNot(contains('orgs/maprisma/repos')));
+    expect(calls, isNot(contains('users/uBruckhaus/repos')));
+    expect(calls, isNot(contains('repos/maprisma/clock/releases/latest')));
+
+    // With force: true, org, uBruckhaus, and discovered releases are all re-checked immediately.
+    calls.clear();
+    final forced = await core.call('github.refresh', {'force': true});
+    expect((forced['org'] as Map)['checked'], isTrue);
+    expect((forced['user'] as Map)['checked'], isTrue);
+    expect(calls, contains('orgs/maprisma/repos'));
+    expect(calls, contains('users/uBruckhaus/repos'));
+    expect(calls, contains('repos/maprisma/clock/releases/latest'));
+    expect(calls, contains('repos/ubruckhaus/maprisma-rss/releases/latest'));
+
+    apps = ((await core.call('discovered.list'))['apps'] as List).cast<Map<String, dynamic>>();
+    expect([for (final a in apps) a['displayName']], ['Maprisma Clock', 'Maprisma Rss']);
+    expect((apps[0]['github'] as Map)['ready'], isTrue);
+    expect((apps[1]['github'] as Map)['ready'], isTrue);
+  });
+
+  test('refreshUserRepos: throttled, keeps previous list on error/404, reads all pages', () async {
+    var now = DateTime.utc(2026, 11, 16, 10);
+    final core = w.core(clock: () => now);
+    final pages = <String>[];
+    var failPage2 = false;
+    core.ctx.github.http = (uri) async {
+      final page = int.parse(uri.queryParameters['page'] ?? '1');
+      pages.add('$page');
+      if (failPage2 && page == 2) return (status: 500, body: '{"message":"boom"}', headers: const <String, String>{});
+      final batch = page == 1
+          ? [for (var i = 0; i < 100; i++) userRepo(i == 0 ? 'maprisma-first' : 'other-$i')]
+          : (page == 2 ? [userRepo('maprisma-second')] : <Map<String, dynamic>>[]);
+      return (status: 200, body: jsonEncode(batch), headers: const <String, String>{});
+    };
+
+    final r1 = await core.ctx.github.refreshUserRepos();
+    expect(r1['checked'], isTrue);
+    expect(r1['repos'], 2);
+    expect(pages, ['1', '2']);
+    expect([for (final r in core.ctx.github.userRepos()) r['name']], ['maprisma-first', 'maprisma-second']);
+
+    // Within 30 min: skipped.
+    expect((await core.ctx.github.refreshUserRepos())['skipped'], 'recent');
+
+    // Failing page 2 keeps the full previous list.
+    failPage2 = true;
+    pages.clear();
+    expect((await core.ctx.github.refreshUserRepos(force: true))['checked'], isFalse);
+    expect([for (final r in core.ctx.github.userRepos()) r['name']], ['maprisma-first', 'maprisma-second']);
+
+    // 404 after interval also keeps previous list and records error.
+    now = now.add(const Duration(minutes: 31));
+    core.ctx.github.http = restFixture(const {}, <String>[]);
+    expect((await core.ctx.github.refreshUserRepos())['checked'], isFalse);
+    expect([for (final r in core.ctx.github.userRepos()) r['name']], ['maprisma-first', 'maprisma-second']);
+    expect(core.ctx.github.userFacts()['error'], contains('uBruckhaus'));
+  });
+
+  test('a uBruckhaus discovered repo can be cloned into the projects folder', () async {
+    final bare = p.join(w.dir, 'github', 'maprisma-budget.git');
+    final src = p.join(w.dir, 'src-budget');
+    Directory(src).createSync(recursive: true);
+    w.git(src, ['init', '-q', '-b', 'main']);
+    File(p.join(src, 'README.md')).writeAsStringSync('budget\n');
+    w.git(src, ['add', '.']);
+    w.git(src, ['commit', '-q', '-m', 'init']);
+    w.git(w.dir, ['clone', '-q', '--bare', src, bare]);
+
+    final core = w.core();
+    core.ctx.cloneUrlFor = (slug) => slug == 'ubruckhaus/maprisma-budget' ? bare : '/nowhere/$slug.git';
+    core.ctx.github.http = restFixture({
+      'orgs/maprisma/repos': (200, const []),
+      'users/uBruckhaus/repos': (200, [userRepo('maprisma-budget', description: 'Budget')]),
+    }, <String>[]);
+    await core.call('github.refresh', {'force': true});
+
+    final r = await core.call('discovered.clone', {'repo': 'ubruckhaus/maprisma-budget'});
+    final to = p.join(w.projects, 'maprisma-budget');
+    expect(r['folder'], to);
+    expect(File(p.join(to, 'README.md')).readAsStringSync(), 'budget\n');
   });
 }

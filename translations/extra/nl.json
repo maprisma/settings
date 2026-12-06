@@ -535,5 +535,8 @@
   "Update all apps (Ctrl+U) · 1 skipped": "Alle apps bijwerken (Ctrl+U) · 1 overgeslagen",
   "Update all apps (Ctrl+U) · {0} skipped": "Alle apps bijwerken (Ctrl+U) · {0} overgeslagen",
   "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · 1 overgeslagen",
-  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · {1} overgeslagen"
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · {1} overgeslagen",
+  "Refresh GitHub app list (F5)": "GitHub-applijst vernieuwen (F5)",
+  "the user {0} has more than 2000 repos: not listed": "Gebruiker {0} heeft meer dan 2000 repositories: niet vermeld",
+  "the user {0} was not found": "Gebruiker {0} niet gevonden"
 }

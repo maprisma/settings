@@ -355,9 +355,9 @@ void main() {
     };
     w.writeFile(cache, jsonEncode(data));
 
-    await open(tester, 900, height: 2200);
+    await open(tester, 900, height: 2400);
     await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('new-clock')),
+      find.byKey(const ValueKey('new-maprisma-sky')),
       200,
       scrollable: find.descendant(of: find.byKey(const ValueKey('app-list')), matching: find.byType(Scrollable)).first,
     );
@@ -370,9 +370,11 @@ void main() {
         greaterThan(tester.getTopLeft(find.text('Not installed')).dy));
     expect(tester.getTopLeft(find.byKey(const ValueKey('new-clock'))).dy,
         lessThan(tester.getTopLeft(find.text('New, not in the catalog')).dy));
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('Maprisma Clock')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('v0.2.0')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('private')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.byTooltip('Open on GitHub')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('new-maprisma-sky')), matching: find.text('Maprisma Sky')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-maprisma-sky')), matching: find.text('Clone')), findsNothing);
     expect(tester.takeException(), isNull);
     await shot(tester, 'new-apps');
@@ -385,8 +387,8 @@ void main() {
     expect(find.byKey(const ValueKey('new-maprisma-clock')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-maprisma-clock')), matching: find.text('Clone')), findsNothing);
 
-    // the filter covers them too
-    await tester.enterText(find.byKey(const ValueKey('filter')), 'sky');
+    // the filter covers both raw slug and formatted displayName
+    await tester.enterText(find.byKey(const ValueKey('filter')), 'Maprisma Sky');
     await settle(tester, 2);
     expect(find.byKey(const ValueKey('new-maprisma-sky')), findsOneWidget);
     expect(find.byKey(const ValueKey('new-maprisma-clock')), findsNothing);
@@ -712,6 +714,8 @@ void main() {
         lessThan(tester.getTopLeft(find.text('New, not in the catalog')).dy));
     expect(tester.getTopLeft(find.byKey(const ValueKey('new-draft-notes'))).dy,
         greaterThan(tester.getTopLeft(find.text('New, not in the catalog')).dy));
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('Maprisma Clock')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('new-draft-notes')), matching: find.text('Maprisma Draft Notes')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('v1.0.0')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.textContaining('Ready desktop clock')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('Clone')), findsOneWidget);
@@ -726,6 +730,83 @@ void main() {
     expect(find.textContaining('Maprisma WLAN Monitor: uncommitted changes in maprisma-wlan-monitor'), findsOneWidget);
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Refresh button forces github.refresh and immediately shows newly released GitHub apps formatted', (tester) async {
+    var refreshed = false;
+    bool? refreshForce;
+    Future<Map<String, dynamic>> fakeCore(String method, [Map<String, dynamic> params = const {}]) async => switch (method) {
+      'desktop.look' => _dark,
+      'settings.get' => {'language': 'en', 'corners': 'windows', 'skin': 'native', 'screenshot_key': true},
+      'jobs.list' => {'jobs': []},
+      'ai.helpers' => {'enabled': false, 'helpers': []},
+      'compat.status' || 'compat.check' => {'findings': [], 'bannerDismissed': false},
+      'git.fetch' => {'force': params['force'], 'repos': []},
+      'github.refresh' => () {
+        refreshed = true;
+        refreshForce = params['force'] as bool?;
+        return {'force': params['force'], 'repos': [], 'discovered': []};
+      }(),
+      'apps.list' => {
+        'desktop': 'cosmic',
+        'apps': [
+          {
+            'id': 'ai-monitor',
+            'name': 'Maprisma AI Monitor',
+            'kind': 'flutter + rust',
+            'state': 'absent',
+            'supportedHere': true,
+            'repair': false,
+            'bar': {'has': true, 'state': 'out'},
+            'repos': [{'repo': 'maprisma-ai-monitor', 'present': false, 'available': 'cloneable'}],
+            'updates': {},
+            'sources': {'inputs': []},
+          },
+        ],
+        'discovered': {
+          'apps': [
+            if (refreshed)
+              {
+                'name': 'maprisma-llm-notes',
+                'displayName': 'Maprisma LLM Notes',
+                'folder': null,
+                'cloneTo': '/tmp/maprisma-llm-notes',
+                'github': {
+                  'repo': 'ubruckhaus/maprisma-llm-notes',
+                  'url': 'https://github.com/uBruckhaus/maprisma-llm-notes',
+                  'public': true,
+                  'description': 'Notes powered by LLM',
+                  'linkedBy': 'user',
+                  'hasRelease': true,
+                  'ready': true,
+                  'release': {'tag': 'v0.1.0', 'prerelease': false},
+                },
+              },
+          ],
+        },
+      },
+      _ => {},
+    };
+
+    tester.view.physicalSize = const Size(900, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final jobs = JobsModel(fakeCore, every: const Duration(milliseconds: 200));
+    addTearDown(jobs.dispose);
+    await tester.pumpWidget(ManagerApp(core: fakeCore, checkOnStart: false, jobs: jobs, page: 'apps'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Maprisma AI Monitor'), findsOneWidget);
+    expect(find.text('Maprisma LLM Notes'), findsNothing);
+    expect(find.byKey(const ValueKey('refresh-not-installed')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('refresh-not-installed')));
+    await tester.pumpAndSettle();
+
+    expect(refreshForce, isTrue);
+    expect(find.byKey(const ValueKey('new-maprisma-llm-notes')), findsOneWidget);
+    expect(find.text('Maprisma LLM Notes'), findsOneWidget);
+    expect(find.text('v0.1.0'), findsOneWidget);
   });
 
   testWidgets('Let AI do the updates: off without a helper; on, the AI button, the helper row and its steps', (tester) async {

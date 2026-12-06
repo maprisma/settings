@@ -535,5 +535,8 @@
   "Update all apps (Ctrl+U) · 1 skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · 1 pominięta",
   "Update all apps (Ctrl+U) · {0} skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · {0} pominiętych",
   "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · 1 pominięta",
-  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · {1} pominiętych"
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · {1} pominiętych",
+  "Refresh GitHub app list (F5)": "Odśwież listę aplikacji z GitHuba (F5)",
+  "the user {0} has more than 2000 repos: not listed": "Użytkownik {0} ma ponad 2000 repozytoriów: nie wyświetlono",
+  "the user {0} was not found": "Nie znaleziono użytkownika {0}"
 }

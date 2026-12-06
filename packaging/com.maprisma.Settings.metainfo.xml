@@ -20,6 +20,13 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.8" date="2026-12-06">
+      <description>
+        <ul>
+          <li>Maprisma Apps: formatted discovered GitHub app titles properly (e.g. Maprisma AI Monitor), added Maprisma AI Monitor to the built-in catalog, extended discovery to also scan uBruckhaus maprisma-* repos, and added Refresh buttons on Not installed and New sections</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.7" date="2026-12-06">
       <description>
         <ul>

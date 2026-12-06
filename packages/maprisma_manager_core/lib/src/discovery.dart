@@ -18,13 +18,46 @@ import 'jobs.dart' show cloneInGroup;
 
 export 'github.dart' show notAnApp;
 
+const _displayAcronyms = {
+  'ai': 'AI',
+  'llm': 'LLM',
+  'wlan': 'WLAN',
+  'hdr': 'HDR',
+  'ui': 'UI',
+  'mcp': 'MCP',
+  'cli': 'CLI',
+  'tts': 'TTS',
+  'pdf': 'PDF',
+  'vpn': 'VPN',
+  'ssh': 'SSH',
+  'usb': 'USB',
+};
+
+/// Formats a repo slug or folder name as a Maprisma display title:
+/// `ai-monitor` → `Maprisma AI Monitor`, `maprisma-llm-monitor` → `Maprisma LLM Monitor`,
+/// `price-watch` → `Maprisma Price Watch`, `maprisma` → `Maprisma`.
+String displayNameForApp(String repoName) {
+  final raw = repoName.trim();
+  if (raw.isEmpty) return '';
+  if (raw.toLowerCase() == 'maprisma') return 'Maprisma';
+  final stripped = raw.replaceFirst(RegExp(r'^maprisma[-_]+', caseSensitive: false), '');
+  final parts = stripped.split(RegExp(r'[-_]+')).where((w) => w.isNotEmpty).toList();
+  if (parts.isEmpty) return 'Maprisma';
+  final words = [
+    for (final w in parts)
+      _displayAcronyms[w.toLowerCase()] ?? '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}',
+  ];
+  return 'Maprisma ${words.join(' ')}';
+}
+
 /// The folder a GitHub-only repo is cloned into: `<projects>/maprisma-<name>` (or its own name
 /// when that starts with maprisma).
 String cloneFolderFor(Ctx ctx, String name) =>
     p.join(ctx.projectsDir, name.toLowerCase().startsWith('maprisma') ? name : 'maprisma-$name');
 
-/// `{org: orgFacts, projectsDir, apps: [{name, folder: path|null, github: {repo, url, public,
-/// description, linkedBy: remote|name|org}|null, cloneTo?: path|null, cloneBlocked?: why}]}`, by name. [GitHub.resolveLinks] first.
+/// `{org: orgFacts, user: userFacts, projectsDir, apps: [{name, displayName, folder: path|null,
+/// github: {repo, url, public, description, linkedBy: remote|name|org|user}|null, cloneTo?: path|null,
+/// cloneBlocked?: why}]}`, by name. [GitHub.resolveLinks] first.
 Future<Map<String, dynamic>> discover(Ctx ctx) async {
   final gh = ctx.github;
   final knownRepos = {
@@ -32,6 +65,10 @@ Future<Map<String, dynamic>> discover(Ctx ctx) async {
       for (final i in a.inputs) ...[i.repo.toLowerCase(), for (final alias in repoFolderAliases[i.repo] ?? const <String>[]) alias.toLowerCase()],
   };
   final knownSlugs = {for (final a in catalog) for (final i in a.inputs) ?gh.slugOf(i)?.toLowerCase()};
+  final knownCanonical = {
+    for (final r in knownRepos) canonicalRepoKey(r),
+    for (final s in knownSlugs) canonicalRepoKey(s.split('/').last),
+  };
   final cache = gh.cacheSnapshot();
   final found = <String, Map<String, dynamic>>{};
 
@@ -60,16 +97,19 @@ Future<Map<String, dynamic>> discover(Ctx ctx) async {
     if (slug != null && knownSlugs.contains(slug)) continue;
     found[lower] = {
       'name': name,
+      'displayName': displayNameForApp(name),
       'folder': d.path,
       'github': slug == null ? null : {'repo': slug, 'url': githubWebUrl(slug), 'linkedBy': 'remote', ...releaseInfo(slug)},
     };
   }
 
   // The org's repos that no catalog input is (nor a folder above already has as its remote).
+  final orgCanonical = <String>{};
   for (final r in gh.orgRepos(cache: cache)) {
     final name = '${r['name']}';
     final slug = '$githubOrg/$name'.toLowerCase();
     if (r['archived'] == true || notAnApp(name) || knownSlugs.contains(slug)) continue;
+    orgCanonical.add(canonicalRepoKey(name));
     final facts = {
       'repo': slug,
       'url': r['url'] ?? githubWebUrl(slug),
@@ -96,6 +136,7 @@ Future<Map<String, dynamic>> discover(Ctx ctx) async {
     final taken = knownRepos.contains(toName) || found.containsKey(toName) || found.values.any((f) => f['cloneTo'] == to);
     found[slug] = {
       'name': name,
+      'displayName': displayNameForApp(name),
       'folder': null,
       'github': {...facts, 'linkedBy': 'org'},
       'cloneTo': taken ? null : to,
@@ -103,8 +144,52 @@ Future<Map<String, dynamic>> discover(Ctx ctx) async {
     };
   }
 
+  // Public `maprisma-*` repos under githubUser, deduped against catalog and maprisma org.
+  for (final r in gh.userRepos(cache: cache)) {
+    if (!isDiscoverableUserRepo(
+      r,
+      knownSlugs: knownSlugs,
+      knownRepos: knownRepos,
+      knownCanonical: knownCanonical,
+      orgCanonical: orgCanonical,
+    )) {
+      continue;
+    }
+    final name = '${r['name']}';
+    final lower = name.toLowerCase();
+    final slug = '${githubUser.toLowerCase()}/$lower';
+    final facts = {
+      'repo': slug,
+      'url': r['url'] ?? githubWebUrl(slug),
+      'public': true,
+      'description': r['description'],
+      ...releaseInfo(slug, r),
+    };
+    final byRemote = found.values.where((f) => (f['github'] as Map?)?['repo'] == slug).firstOrNull;
+    if (byRemote != null) {
+      byRemote['github'] = {...facts, 'linkedBy': 'remote'};
+      continue;
+    }
+    final byName = [found[lower]].nonNulls.where((f) => f['github'] == null).firstOrNull;
+    if (byName != null) {
+      byName['github'] = {...facts, 'linkedBy': 'name'};
+      continue;
+    }
+    final to = cloneFolderFor(ctx, name);
+    final toName = p.basename(to).toLowerCase();
+    final taken = knownRepos.contains(toName) || found.containsKey(toName) || found.values.any((f) => f['cloneTo'] == to);
+    found[slug] = {
+      'name': name,
+      'displayName': displayNameForApp(name),
+      'folder': null,
+      'github': {...facts, 'linkedBy': 'user'},
+      'cloneTo': taken ? null : to,
+      if (taken) 'cloneBlocked': trf('{0} is the folder of {1}', [p.basename(to), knownRepos.contains(toName) ? tr('a catalog app') : tr('another app')]),
+    };
+  }
+
   final apps = found.values.toList()..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
-  return {'org': gh.orgFacts(), 'projectsDir': ctx.projectsDir, 'apps': apps};
+  return {'org': gh.orgFacts(cache: cache), 'user': gh.userFacts(cache: cache), 'projectsDir': ctx.projectsDir, 'apps': apps};
 }
 
 /// Clones the new GitHub-only app [slug] (one of [discover]'s, without a folder) into its
@@ -112,7 +197,7 @@ Future<Map<String, dynamic>> discover(Ctx ctx) async {
 Future<Map<String, dynamic>> cloneDiscovered(Ctx ctx, String slug) async {
   final d = await discover(ctx);
   final app = (d['apps'] as List).cast<Map<String, dynamic>>().where((a) => (a['github'] as Map?)?['repo'] == slug.toLowerCase()).firstOrNull;
-  if (app == null) throw RouteError('not_found', trf('{0} is no new app of {1}', [slug, githubOrg]));
+  if (app == null) throw RouteError('not_found', trf('{0} is no new app of {1}', [slug, '$githubOrg / $githubUser']));
   if (app['folder'] != null) throw RouteError('exists', trf('{0} is at {1}', [slug, app['folder']]));
   final to = app['cloneTo'] as String?;
   if (to == null) throw RouteError('exists', '${app['cloneBlocked']}');

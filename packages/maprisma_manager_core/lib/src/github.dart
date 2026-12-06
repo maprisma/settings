@@ -30,6 +30,42 @@ const githubInterval = Duration(minutes: 30);
 /// The GitHub org whose repos are Maprisma apps (linked to catalog apps, or listed as new ones).
 const githubOrg = 'maprisma';
 
+/// The GitHub user whose public `maprisma-*` repos are also checked for new Maprisma apps.
+const githubUser = 'uBruckhaus';
+
+/// Canonical app slug key with leading `maprisma-` stripped (lowercased), used to deduplicate
+/// user-owned `maprisma-*` repos against the `maprisma` org and the catalog (including catalog
+/// inputs without a `maprisma-` prefix).
+String canonicalRepoKey(String name) {
+  final lower = name.toLowerCase();
+  return lower.startsWith('maprisma-') && lower.length > 9 ? lower.substring(9) : lower;
+}
+
+/// Shared filter/dedupe for public `maprisma-*` repos under [githubUser] (used by both
+/// [GitHub.refresh] and [discover] so the two cannot drift apart).
+bool isDiscoverableUserRepo(
+  Map<String, dynamic> repo, {
+  required Set<String> knownSlugs,
+  required Set<String> knownRepos,
+  required Set<String> knownCanonical,
+  required Set<String> orgCanonical,
+}) {
+  final name = repo['name'];
+  if (name is! String) return false;
+  final lower = name.toLowerCase();
+  final slug = '${githubUser.toLowerCase()}/$lower';
+  final canon = canonicalRepoKey(name);
+  return repo['archived'] != true &&
+      repo['public'] == true &&
+      lower.startsWith('maprisma-') &&
+      !notAnApp(name) &&
+      !notAnApp(canon) &&
+      !knownSlugs.contains(slug) &&
+      !knownRepos.contains(lower) &&
+      !knownCanonical.contains(canon) &&
+      !orgCanonical.contains(canon);
+}
+
 const _nonAppRepos = {
   githubOrg,
   'website',
@@ -313,6 +349,93 @@ final class GitHub {
     };
   }
 
+  /// Public `maprisma-*` repos owned by [githubUser] as last listed.
+  List<Map<String, dynamic>> userRepos({Map<String, dynamic>? cache}) {
+    final u = (cache ?? _load())['user'];
+    final list = u is Map ? u['repos'] : null;
+    return [for (final r in list is List ? list : const []) if (r is Map && r['name'] is String) Map<String, dynamic>.from(r)];
+  }
+
+  /// When [githubUser]'s repos were listed and how that went: `{user, known, checked, age, stale, error?}`.
+  Map<String, dynamic> userFacts({Map<String, dynamic>? cache}) {
+    final u = (cache ?? _load())['user'];
+    final checked = u is Map && u['checked'] is String ? DateTime.tryParse(u['checked']) : null;
+    final now = ctx.clock();
+    return {
+      'user': githubUser,
+      'url': githubWebUrl(githubUser),
+      'known': u is Map && u['repos'] is List,
+      'checked': checked?.toUtc().toIso8601String(),
+      'age': checked == null ? null : now.difference(checked).inSeconds,
+      'stale': checked == null || now.difference(checked) >= githubInterval,
+      if (u is Map && u['error'] is String) 'error': u['error'],
+    };
+  }
+
+  /// Lists public `maprisma-*` repos owned by [githubUser] (passing [notAnApp]), at most every
+  /// [githubInterval] unless [force]. A failure keeps the last list.
+  Future<Map<String, dynamic>> refreshUserRepos({bool force = false, GitHubApi? using}) async {
+    final now = ctx.clock();
+    final before = _load()['user'];
+    final last = [
+      if (before is Map && before['checked'] is String) DateTime.tryParse(before['checked']),
+      if (before is Map && before['lastTry'] is String) DateTime.tryParse(before['lastTry']),
+      _tried[':user'],
+    ].whereType<DateTime>().fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    if (!force && last != null && now.difference(last) < githubInterval) return {'checked': false, 'skipped': 'recent'};
+    _tried[':user'] = now;
+    final api = using ?? await chooseApi();
+    Map<String, dynamic> update;
+    Map<String, dynamic> result;
+    try {
+      final all = <Object?>[];
+      for (var page = 1;; page++) {
+        if (page > 20) throw GitHubError(trf('the user {0} has more than 2000 repos: not listed', [githubUser]));
+        final a = await api.get('users/$githubUser/repos?per_page=100&type=owner&page=$page');
+        if (a.status == 404 || a.json is! List) throw GitHubError(trf('the user {0} was not found', [githubUser]), status: a.status);
+        final got = a.json as List;
+        all.addAll(got);
+        if (got.length < 100) break;
+      }
+      final repos = [
+        for (final r in all)
+          if (r is Map &&
+              r['name'] is String &&
+              r['private'] != true &&
+              r['visibility'] != 'private' &&
+              (r['name'] as String).toLowerCase().startsWith('maprisma-') &&
+              !notAnApp(r['name'] as String) &&
+              !notAnApp(canonicalRepoKey(r['name'] as String)))
+            {
+              'name': r['name'],
+              'url': r['html_url'] is String ? r['html_url'] : githubWebUrl('$githubUser/${r['name']}'),
+              'public': true,
+              'description': r['description'] is String ? r['description'] : null,
+              if (r['default_branch'] is String) 'defaultBranch': r['default_branch'],
+              'archived': r['archived'] == true,
+              'fork': r['fork'] == true,
+            },
+      ];
+      update = {'checked': now.toUtc().toIso8601String(), 'via': api.via, 'repos': repos};
+      result = {'checked': true, 'via': api.via, 'repos': repos.length};
+    } on GitHubError catch (err) {
+      update = {'lastTry': now.toUtc().toIso8601String(), 'error': err.message, 'via': api.via};
+      result = {'checked': false, 'error': err.message, if (err.rateLimited) 'rateLimited': true};
+    } on Object catch (err) {
+      final why = 'offline: ${err is SocketException ? err.message : err}';
+      update = {'lastTry': now.toUtc().toIso8601String(), 'error': why, 'via': api.via};
+      result = {'checked': false, 'error': why};
+    }
+    await withStateLock(ctx.paths, () async {
+      final data = _load();
+      final old = data['user'] is Map ? Map<String, dynamic>.from(data['user'] as Map) : <String, dynamic>{};
+      data['user'] = update.containsKey('repos') ? update : {...old, ...update};
+      data['schema'] = 1;
+      _save(data);
+    });
+    return result;
+  }
+
   /// Lists the org's repos (gh: also the private ones the login sees; REST: the public ones),
   /// at most every [githubInterval] unless [force]. A failure keeps the last list.
   Future<Map<String, dynamic>> refreshOrg({bool force = false, GitHubApi? using}) async {
@@ -520,17 +643,58 @@ final class GitHub {
         stop = 'offline';
       }
     }
-    // Also read the latest release for uncataloged app repos in the org (1 request each, reusing
-    // the repo metadata refreshOrg already fetched, throttled by githubInterval and capped per run
-    // so unauthenticated REST stays within its hourly budget).
+    // Also refresh public maprisma-* repos under githubUser and read the latest release for
+    // uncataloged app repos across both maprisma org and githubUser (1 request each, reusing
+    // the repo metadata already fetched, throttled by githubInterval unless force, and capped
+    // per run so unauthenticated REST stays within its hourly budget).
+    Map<String, dynamic>? user;
     final discoveredResults = <Map<String, dynamic>>[];
     if (only == null) {
+      if (stop == null) {
+        user = await refreshUserRepos(force: force, using: api);
+        if (user['rateLimited'] == true) {
+          stop = '${user['error']}';
+        } else if ((user['error'] as String?)?.startsWith('offline:') == true) {
+          stop = 'offline';
+        }
+      }
       final known = {for (final s in list) s.toLowerCase()};
-      var checkedDiscovered = 0;
+      final knownRepos = {
+        for (final a in catalog)
+          for (final i in a.inputs) ...[
+            i.repo.toLowerCase(),
+            for (final alias in repoFolderAliases[i.repo] ?? const <String>[]) alias.toLowerCase(),
+          ],
+      };
+      final knownCanonical = {
+        for (final r in knownRepos) canonicalRepoKey(r),
+        for (final s in known) canonicalRepoKey(s.split('/').last),
+      };
+      final orgCanonical = <String>{};
+      final candidates = <({String slug, Map<String, dynamic> repo})>[];
       for (final r in orgRepos()) {
         final name = '${r['name']}';
         final slug = '$githubOrg/$name'.toLowerCase();
         if (r['archived'] == true || notAnApp(name) || known.contains(slug)) continue;
+        orgCanonical.add(canonicalRepoKey(name));
+        candidates.add((slug: slug, repo: r));
+      }
+      for (final r in userRepos()) {
+        if (!isDiscoverableUserRepo(
+          r,
+          knownSlugs: known,
+          knownRepos: knownRepos,
+          knownCanonical: knownCanonical,
+          orgCanonical: orgCanonical,
+        )) {
+          continue;
+        }
+        final name = '${r['name']}';
+        final slug = '${githubUser.toLowerCase()}/${name.toLowerCase()}';
+        candidates.add((slug: slug, repo: r));
+      }
+      var checkedDiscovered = 0;
+      for (final (:slug, repo: r) in candidates) {
         final e = (before['repos'] as Map)[slug];
         final last = [
           if (e is Map && e['checked'] is String) DateTime.tryParse(e['checked']),
@@ -595,6 +759,7 @@ final class GitHub {
       'force': force,
       'via': api?.via,
       'org': ?org,
+      'user': ?user,
       'repos': results,
       if (only == null) 'discovered': discoveredResults,
       'facts': {for (final s in list) s: facts(s)},
