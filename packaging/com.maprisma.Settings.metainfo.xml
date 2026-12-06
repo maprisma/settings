@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.17.3" date="2026-12-06">
+      <description>
+        <ul>
+          <li>Every symbol in the sidebar is its own: the groups have symbols no page uses, and Applications has a rocket instead of a grid like Apps</li>
+          <li>The sidebar is a little wider by default, and scrolls sideways only when a name really does not fit, so the group menu stays in view</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.17.2" date="2026-12-06">
       <description>
         <ul>

@@ -281,7 +281,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.optimize => on ? Icons.speed : Icons.speed_outlined,
     Section.input => on ? Icons.keyboard : Icons.keyboard_outlined,
     Section.shortcuts => on ? Icons.keyboard_command_key : Icons.keyboard_command_key_outlined,
-    Section.applications => on ? Icons.grid_view : Icons.grid_view_outlined,
+    Section.applications => on ? Icons.rocket_launch : Icons.rocket_launch_outlined,
     Section.time => on ? Icons.schedule : Icons.schedule_outlined,
     Section.about => on ? Icons.info : Icons.info_outlined,
     Section.settings => on ? Icons.settings : Icons.settings_outlined,
@@ -689,18 +689,19 @@ class Sidebar extends StatefulWidget {
   final bool full;
 
   /// COSMIC's nav_bar: at most 280 wide, 8 padding, 32 px rows 8 apart, 16 px icons.
-  static const defaultWidth = 240.0, itemHeight = 32.0, gap = 8.0, minWidth = 180.0, maxWidth = 480.0;
+  static const defaultWidth = 280.0, itemHeight = 32.0, gap = 8.0, minWidth = 180.0, maxWidth = 480.0;
 
   /// A group without a name: a bar with room to grab it; with a name: its heading.
   static const grabHeight = 12.0, headingHeight = 36.0;
 
-  /// A group's symbol: a built-in group's by its topic, a group the user made a folder.
+  /// A group's symbol: a built-in group's by its topic, a group the user made a folder. None of
+  /// them is a page's symbol too ([ManagerHomeState.icon]): every symbol in the sidebar is its own.
   static IconData groupIcon(NavGroup g) => switch (g.topic) {
-    'apps' => Icons.apps_rounded,
+    'apps' => Icons.window_outlined,
     'network' => Icons.lan_outlined,
-    'look' => Icons.palette_outlined,
+    'look' => Icons.brush_outlined,
     'devices' => Icons.devices_other_outlined,
-    'ai' => Icons.auto_awesome_outlined,
+    'ai' => Icons.psychology_outlined,
     'system' => Icons.memory_outlined,
     _ => Icons.folder_outlined,
   };
@@ -800,13 +801,17 @@ class _SidebarState extends State<Sidebar> {
       return w;
     }
 
-    final heading = theme.titleSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: .2);
-    final page = theme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+    // as the Text widgets draw them: the app's default text style (its font) merged with the style
+    final base = DefaultTextStyle.of(context).style;
+    final heading = base.merge(theme.titleSmall).copyWith(fontWeight: FontWeight.w700, letterSpacing: .2);
+    final page = base.merge(theme.bodyMedium).copyWith(fontWeight: FontWeight.w600);
+    final small = base.merge(theme.labelSmall);
     var need = 0.0;
     for (final g in groups) {
       if (g.shown.isNotEmpty) {
-        // symbol 10 + 24 + 10, count chip, fold arrow 20, ⋮ 28
-        need = max(need, 44 + text(g.shown, heading) + (g.collapsed || g.pages.isEmpty ? 34 : 0) + 20 + 28 + 30);
+        // symbol 10 + 24 + 10, count chip (2 + 5 + digits + 5), fold arrow 20, ⋮ 24
+        final count = g.collapsed || g.pages.isEmpty ? 12 + text('${g.pages.length}', small) : 0.0;
+        need = max(need, 44 + text(g.shown, heading) + count + 20 + 24 + 4);
       }
       for (final p in g.pages) {
         // padding 16, icon 16, gap 8, padding 16
@@ -1053,8 +1058,8 @@ class _SidebarState extends State<Sidebar> {
                 ),
                 if (g.collapsed || g.pages.isEmpty)
                   Container(
-                    margin: const EdgeInsets.only(left: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    margin: const EdgeInsets.only(left: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: .08), borderRadius: BorderRadius.circular(10)),
                     child: Text('${g.pages.length}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ),
@@ -1069,7 +1074,7 @@ class _SidebarState extends State<Sidebar> {
                       tooltip: tr('Group actions'),
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                      constraints: const BoxConstraints.tightFor(width: 24, height: 28),
                       iconSize: 16,
                       icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
                       onPressed: () {
@@ -1267,7 +1272,9 @@ class _SidebarState extends State<Sidebar> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final inner = max(box.maxWidth, _contentWidth(context));
+                  // scrolling sideways: a little room past the longest name, so nothing is cut
+                  final need = _contentWidth(context);
+                  final inner = need > box.maxWidth ? need + 16 : box.maxWidth;
                   final width = inner;
                   if (!canMove) {
                     return _scrollSideways(ListView(children: [for (var gi = 0; gi < groups.length; gi++) _group(context, gi, r, width)]), box.maxWidth, inner, box.maxHeight);

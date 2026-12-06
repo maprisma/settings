@@ -108,6 +108,8 @@ esac
     expect(find.text('Apps & Windows'), findsOneWidget);
     expect(find.text('Network'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-group-icon-0')), findsOneWidget);
+    // (only with real letters: the test font draws every letter as a wide box)
+    if (shotsDir != null) expect(find.byKey(const ValueKey('sidebar-sideways')), findsNothing, reason: 'the default width fits every name');
     if (shotsDir != null) await saveShot(tester, 'sidebar-topics-900');
 
     // The sidebar's edge: dragged 60 px wider, saved; a double-click puts the default back.
@@ -119,7 +121,7 @@ esac
     expect((jsonDecode(File(w.paths.settingsFile).readAsStringSync()) as Map)['sidebar_width'], (wider - 8).round()); // the size has the 8 px margin
     if (shotsDir != null) await saveShot(tester, 'sidebar-wide-900');
     // Wide enough: no sideways scrolling; narrowed to the least, the names scroll sideways.
-    expect(find.byKey(const ValueKey('sidebar-sideways')), findsNothing);
+    if (shotsDir != null) expect(find.byKey(const ValueKey('sidebar-sideways')), findsNothing);
     final narrow = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('sidebar-resizer'))));
     for (var i = 0; i < 20; i++) {
       await narrow.moveBy(const Offset(-20, 0));
@@ -205,6 +207,16 @@ esac
     await tester.pump();
     expect(find.text('Apps & Windows'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('sidebar symbols: no page and no group shares a symbol', () {
+    final pages = [for (final s in Section.values) ManagerHomeState.icon(s)];
+    final pagesOn = [for (final s in Section.values) ManagerHomeState.icon(s, on: true)];
+    final groups = [for (final (topic, _) in ManagerHomeState.topics) Sidebar.groupIcon(NavGroup(topic: topic))];
+    final all = [...pages, ...groups.toSet()];
+    expect(all.toSet().length, all.length, reason: 'a symbol is used twice');
+    expect(pagesOn.toSet().length, pagesOn.length);
+    expect(groups.toSet().intersection(pagesOn.toSet()), isEmpty);
   });
 
   test('sidebar groups: the default groups by topic hold every page once', () {
