@@ -157,10 +157,15 @@ if (( build )); then
   # Flutter's asset step does not track the code: an incremental release build keeps the icon
   # font subset of an earlier build, so icons added since draw wrong or not at all. Start it fresh.
   rm -rf "$root/flutter_app/build/flutter_assets"
+  # Flutter's InstallCodeAssets stamp does not track build/native_assets/linux; if it is missing
+  # while .dart_tool/flutter_build remains, CMake install fails.
+  if [[ -d "$root/flutter_app/.dart_tool/flutter_build" && ! -d "$root/flutter_app/build/native_assets/linux" ]]; then
+    rm -rf "$root/flutter_app/.dart_tool/flutter_build"
+  fi
   (cd "$root/flutter_app" && flutter build linux --release >/dev/null)
   mkdir -p "$bundle/bin"
   rm -f -- "$bundle/maprisma-manager" "$bundle/bin/maprisma-manager-"*
-  (cd "$root/packages/maprisma_manager_core" && dart compile exe bin/maprisma_manager_core.dart -o "$bundle/bin/maprisma-settings-core" >/dev/null)
+  (cd "$root/packages/maprisma_manager_core" && (dart pub get --offline >/dev/null 2>&1 || dart pub get >/dev/null) && dart compile exe bin/maprisma_manager_core.dart -o "$bundle/bin/maprisma-settings-core" >/dev/null)
   # The bar icon (COSMIC applet, tray): Rust; without cargo there is no bar icon.
   if command -v cargo >/dev/null; then
     (cd "$root/bar" && cargo build --release -q)

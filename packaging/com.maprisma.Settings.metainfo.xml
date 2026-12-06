@@ -20,6 +20,15 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.6" date="2026-12-06">
+      <description>
+        <ul>
+          <li>App updates: package refresh now follows symlinked repo folders (such as ~/Projects/* pointing to another disk) so stale Dart/Flutter pub caches are detected and refreshed before building</li>
+          <li>App updates: clears stale `.dart_tool/flutter_build` caches when `build/native_assets/linux` is missing so Flutter Linux builds do not fail in CMake install</li>
+          <li>Self-update / install-local: ensures `maprisma_manager_core` dependencies are resolved before `dart compile exe`</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.5" date="2026-12-05">
       <description>
         <ul>

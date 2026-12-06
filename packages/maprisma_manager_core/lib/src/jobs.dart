@@ -1417,11 +1417,14 @@ final class JobEngine {
     final root = flutterRootOf(flutter);
     final dart = p.join(p.dirname(flutter), 'dart');
     for (final dir in dartPackages(folder)) {
+      final rel = dir == folder ? '.' : p.relative(dir, from: folder);
+      if (clearStaleFlutterBuildCache(dir)) {
+        r.log.note(trf('{0}: cleared stale Flutter build cache (missing build/native_assets/linux)', [rel]));
+      }
       if (isWorkspaceMember(dir)) continue;
       final why = stalePackageCache(dir, root);
       if (why == null) continue;
       _checkCancel(r);
-      final rel = dir == folder ? '.' : p.relative(dir, from: folder);
       final exe = usesFlutter(dir) || !File(dart).existsSync() ? flutter : dart;
       r.log.note(trf('{0}: the package cache doesn\'t fit ({1}); {2} pub get', [rel, why, p.basename(exe)]));
       final setsid = ctx.runner.which('setsid') ?? '/usr/bin/setsid';

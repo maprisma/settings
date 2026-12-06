@@ -101,4 +101,39 @@ void main() {
     expect(usesFlutter(pkg('fl', pubspec: 'name: f\ndependencies:\n  flutter:\n    sdk: flutter\n')), isTrue);
     expect(usesFlutter(pkg('dt')), isFalse);
   });
+
+  test('follows a symlink on the root repo folder but not symlinks inside it', () {
+    pkg('flutter_app');
+    pkg('packages/core');
+    final outside = p.join(tmp.path, 'outside');
+    File(p.join(outside, 'pubspec.yaml'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync('name: outside\n');
+    Link(p.join(tmp.path, 'app', 'linked_sub')).createSync(outside);
+    final rootLink = Link(p.join(tmp.path, 'app-link'))..createSync(p.join(tmp.path, 'app'));
+    expect(
+      dartPackages(rootLink.path).map((d) => p.relative(d, from: rootLink.path)),
+      ['flutter_app', 'packages/core'],
+    );
+  });
+
+  test('detects and clears stale Flutter build cache when build/native_assets/linux is missing', () {
+    final fl = pkg('fl_app');
+    File(p.join(fl, 'linux', 'CMakeLists.txt')).createSync(recursive: true);
+    final fb = Directory(p.join(fl, '.dart_tool', 'flutter_build', 'abc123'))..createSync(recursive: true);
+    File(p.join(fb.path, 'install_code_assets.stamp')).writeAsStringSync('{}');
+
+    // Missing build/native_assets/linux -> stale
+    expect(staleFlutterBuildCache(fl), isTrue);
+    expect(clearStaleFlutterBuildCache(fl), isTrue);
+    expect(Directory(p.join(fl, '.dart_tool', 'flutter_build')).existsSync(), isFalse);
+    expect(staleFlutterBuildCache(fl), isFalse);
+
+    // When build/native_assets/linux exists -> not stale
+    fb.createSync(recursive: true);
+    Directory(p.join(fl, 'build', 'native_assets', 'linux')).createSync(recursive: true);
+    expect(staleFlutterBuildCache(fl), isFalse);
+    expect(clearStaleFlutterBuildCache(fl), isFalse);
+    expect(fb.existsSync(), isTrue);
+  });
 }

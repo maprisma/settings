@@ -15,11 +15,13 @@ import 'translations.dart';
 const _skip = {'build', 'node_modules', 'target', 'linux', 'windows', 'macos', 'android', 'ios', 'web'};
 
 /// Folders with a pubspec.yaml under [root] (itself and up to 3 levels down), not in build
-/// output or hidden folders, sorted.
+/// output or hidden folders, sorted. Follows a symlink on [root] itself (e.g. `~/Projects/<repo>`
+/// pointing into another disk) while never following symlinks inside it.
 List<String> dartPackages(String root) {
   final out = <String>[];
+  if (FileSystemEntity.typeSync(root, followLinks: true) != FileSystemEntityType.directory) return out;
   void walk(String dir, int depth) {
-    if (FileSystemEntity.typeSync(dir, followLinks: false) != FileSystemEntityType.directory) return;
+    if (depth > 0 && FileSystemEntity.typeSync(dir, followLinks: false) != FileSystemEntityType.directory) return;
     if (File(p.join(dir, 'pubspec.yaml')).existsSync()) out.add(dir);
     if (depth >= 3) return;
     List<FileSystemEntity> children;
@@ -115,4 +117,24 @@ String? stalePackageCache(String dir, String? flutterRoot) {
     }
   }
   return null;
+}
+
+/// Whether a Linux Flutter app has a cached `.dart_tool/flutter_build` folder while
+/// `build/native_assets/linux` is missing. Flutter's `InstallCodeAssets` stamp does not
+/// track `build/native_assets/linux`, so the build skips recreating it and CMake fails.
+bool staleFlutterBuildCache(String dir) {
+  if (!File(p.join(dir, 'linux', 'CMakeLists.txt')).existsSync()) return false;
+  if (!Directory(p.join(dir, '.dart_tool', 'flutter_build')).existsSync()) return false;
+  return !Directory(p.join(dir, 'build', 'native_assets', 'linux')).existsSync();
+}
+
+/// Removes `.dart_tool/flutter_build` when [staleFlutterBuildCache] is true; returns true if removed.
+bool clearStaleFlutterBuildCache(String dir) {
+  if (!staleFlutterBuildCache(dir)) return false;
+  try {
+    Directory(p.join(dir, '.dart_tool', 'flutter_build')).deleteSync(recursive: true);
+    return true;
+  } on FileSystemException {
+    return false;
+  }
 }
