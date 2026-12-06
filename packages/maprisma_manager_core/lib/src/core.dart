@@ -44,7 +44,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.17.1';
+const coreVersion = '0.17.2';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -112,6 +112,8 @@ final class CoreService {
           // The sidebar's groups ({name, collapsed, pages}) as the user made them, null: the default
           // (or the older sidebar_order above, which the window turns into groups).
           'sidebar_groups': sidebarGroups(settings.values['sidebar_groups']),
+          // The sidebar's width as the user dragged it (160…520 px), null: the default.
+          'sidebar_width': sidebarWidth(settings.values['sidebar_width']),
           // The shortcut overlay dialog's saved [width, height], null when unset.
           'shortcut_dialog_size': shortcutDialogSize(settings.values['shortcut_dialog_size']),
         };
@@ -146,6 +148,8 @@ final class CoreService {
           'sidebar_order' => value == null || sidebarOrder(value) != null,
           // The sidebar's groups; null puts the default back (and drops an older sidebar_order).
           'sidebar_groups' => value == null || sidebarGroups(value) != null,
+          // The sidebar's width; null puts the default back.
+          'sidebar_width' => value == null || sidebarWidth(value) != null,
           // Resizable shortcut dialog dimensions [width, height].
           'shortcut_dialog_size' => shortcutDialogSize(value) != null,
           _ => false,
@@ -515,7 +519,7 @@ final class CoreService {
   /// One setting into settings.json; the others stay (written whole, then renamed into place).
   void _saveSetting(String key, Object? value) {
     final settings = Map<String, dynamic>.of(Settings.load(ctx.paths).values);
-    if ((key == 'skin' && value == 'native') || (key == 'sidebar_order' && value == null)) {
+    if ((key == 'skin' && value == 'native') || ((key == 'sidebar_order' || key == 'sidebar_width') && value == null)) {
       settings.remove(key);
     } else if (key == 'sidebar_groups') {
       // The groups replace the older flat order either way.
@@ -693,6 +697,9 @@ List<Map<String, Object>>? sidebarGroups(Object? value) {
   }
   return out;
 }
+
+/// The sidebar's width: a whole number of pixels, 160…520; else null.
+int? sidebarWidth(Object? value) => value is int && value >= 160 && value <= 520 ? value : null;
 
 List<int>? windowPosition(Object? value) => value is List &&
         value.length == 2 &&

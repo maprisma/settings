@@ -452,7 +452,7 @@ esac
 
       // Right-click on Settings (last item) disables "Add a separator below".
       final list = tester.state<ScrollableState>(
-        find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first,
+        find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first,
       );
       list.position.jumpTo(list.position.maxScrollExtent);
       await tester.pump();

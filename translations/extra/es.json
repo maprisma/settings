@@ -572,5 +572,6 @@
   "Input & Output": "Entrada y salida",
   "AI & Voice": "IA y voz",
   "Default groups by topic": "Grupos por tema (predeterminado)",
-  "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arrastra páginas y grupos en la barra lateral; clic derecho o ⋮ para nombrar, plegar, mover o eliminar un grupo. Restablecer vuelve a agrupar las páginas por tema."
+  "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arrastra páginas y grupos en la barra lateral; clic derecho o ⋮ para nombrar, plegar, mover o eliminar un grupo. Restablecer vuelve a agrupar las páginas por tema.",
+  "Drag to make the sidebar wider or narrower · double-click: default width": "Arrastra para ensanchar o estrechar la barra lateral · doble clic: ancho predeterminado"
 }

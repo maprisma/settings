@@ -78,7 +78,7 @@ esac
     final entry = find.byKey(ValueKey('nav-$page'));
     if (entry.evaluate().isEmpty) {
       // (a drag on the entries would move them: scroll the list itself)
-      final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first);
+      final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first);
       list.position.jumpTo(list.position.maxScrollExtent);
       await tester.pump();
     }
@@ -107,7 +107,38 @@ esac
     // The default groups by topic, named in the window's language; Settings last on its own.
     expect(find.text('Apps & Windows'), findsOneWidget);
     expect(find.text('Network'), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-group-icon-0')), findsOneWidget);
     if (shotsDir != null) await saveShot(tester, 'sidebar-topics-900');
+
+    // The sidebar's edge: dragged 60 px wider, saved; a double-click puts the default back.
+    final before = tester.getSize(find.byKey(const ValueKey('sidebar'))).width;
+    await tester.drag(find.byKey(const ValueKey('sidebar-resizer')), const Offset(60, 0));
+    await settle(tester, 2);
+    final wider = tester.getSize(find.byKey(const ValueKey('sidebar'))).width;
+    expect(wider, greaterThan(before + 30));
+    expect((jsonDecode(File(w.paths.settingsFile).readAsStringSync()) as Map)['sidebar_width'], (wider - 8).round()); // the size has the 8 px margin
+    if (shotsDir != null) await saveShot(tester, 'sidebar-wide-900');
+    // Wide enough: no sideways scrolling; narrowed to the least, the names scroll sideways.
+    expect(find.byKey(const ValueKey('sidebar-sideways')), findsNothing);
+    final narrow = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('sidebar-resizer'))));
+    for (var i = 0; i < 20; i++) {
+      await narrow.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await narrow.up();
+    await settle(tester, 2);
+    expect(find.byKey(const ValueKey('sidebar-sideways')), findsOneWidget);
+    final sideways = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right)));
+    expect(sideways.position.maxScrollExtent, greaterThan(0));
+    sideways.position.jumpTo(sideways.position.maxScrollExtent);
+    await tester.pump();
+    if (shotsDir != null) await saveShot(tester, 'sidebar-narrow-900');
+    await tester.tap(find.byKey(const ValueKey('sidebar-resizer')));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.byKey(const ValueKey('sidebar-resizer')));
+    await settle(tester, 2);
+    expect(tester.getSize(find.byKey(const ValueKey('sidebar'))).width, closeTo(before, 1));
+    expect(jsonDecode(File(w.paths.settingsFile).readAsStringSync()) as Map, isNot(contains('sidebar_width')));
 
     // Network below Bluetooth: drag it down past Bluetooth's middle (rows are 32 + 8).
     expect(y('nav-network'), lessThan(y('nav-bluetooth')));
@@ -150,7 +181,7 @@ esac
     expect(pages().first, ['apps', 'applications', 'notifications', 'shortcuts', 'systemApps']);
 
     // New group at the bottom: empty, a place to drop pages.
-    final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first);
+    final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first);
     list.position.jumpTo(list.position.maxScrollExtent);
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('nav-new-group')));
@@ -169,7 +200,7 @@ esac
     await settle(tester);
     expect(saved(), isEmpty);
     expect(find.text('Later'), findsNothing);
-    final top = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first);
+    final top = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first);
     top.position.jumpTo(0);
     await tester.pump();
     expect(find.text('Apps & Windows'), findsOneWidget);

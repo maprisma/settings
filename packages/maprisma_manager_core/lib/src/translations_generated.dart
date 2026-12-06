@@ -2116,7 +2116,8 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Input & Output",
     "AI & Voice": "AI & Voice",
     "Default groups by topic": "Default groups by topic",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Drag to make the sidebar wider or narrower · double-click: default width"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4234,7 +4235,8 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Eingabe & Ausgabe",
     "AI & Voice": "KI & Sprache",
     "Default groups by topic": "Standardgruppen nach Thema",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Seiten und Gruppen in der Seitenleiste ziehen; Rechtsklick oder ⋮, um eine Gruppe zu benennen, einzuklappen, zu verschieben oder zu löschen. Zurücksetzen gruppiert die Seiten wieder nach Thema."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Seiten und Gruppen in der Seitenleiste ziehen; Rechtsklick oder ⋮, um eine Gruppe zu benennen, einzuklappen, zu verschieben oder zu löschen. Zurücksetzen gruppiert die Seiten wieder nach Thema.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Ziehen, um die Seitenleiste breiter oder schmaler zu machen · Doppelklick: Standardbreite"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6352,7 +6354,8 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Entrée et sortie",
     "AI & Voice": "IA et voix",
     "Default groups by topic": "Groupes par thème (par défaut)",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Glissez pages et groupes dans la barre latérale ; clic droit ou ⋮ pour nommer, replier, déplacer ou supprimer un groupe. Réinitialiser regroupe à nouveau les pages par thème."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Glissez pages et groupes dans la barre latérale ; clic droit ou ⋮ pour nommer, replier, déplacer ou supprimer un groupe. Réinitialiser regroupe à nouveau les pages par thème.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Glisser pour élargir ou rétrécir la barre latérale · double-clic : largeur par défaut"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8470,7 +8473,8 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Entrada y salida",
     "AI & Voice": "IA y voz",
     "Default groups by topic": "Grupos por tema (predeterminado)",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arrastra páginas y grupos en la barra lateral; clic derecho o ⋮ para nombrar, plegar, mover o eliminar un grupo. Restablecer vuelve a agrupar las páginas por tema."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arrastra páginas y grupos en la barra lateral; clic derecho o ⋮ para nombrar, plegar, mover o eliminar un grupo. Restablecer vuelve a agrupar las páginas por tema.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Arrastra para ensanchar o estrechar la barra lateral · doble clic: ancho predeterminado"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10588,7 +10592,8 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Input e output",
     "AI & Voice": "IA e voce",
     "Default groups by topic": "Gruppi per argomento (predefinito)",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Trascina pagine e gruppi nella barra laterale; clic destro o ⋮ per nominare, comprimere, spostare o eliminare un gruppo. Ripristina raggruppa di nuovo le pagine per argomento."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Trascina pagine e gruppi nella barra laterale; clic destro o ⋮ per nominare, comprimere, spostare o eliminare un gruppo. Ripristina raggruppa di nuovo le pagine per argomento.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Trascina per allargare o restringere la barra laterale · doppio clic: larghezza predefinita"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -12706,7 +12711,8 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Entrada e saída",
     "AI & Voice": "IA e voz",
     "Default groups by topic": "Grupos por tema (padrão)",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arraste páginas e grupos na barra lateral; clique direito ou ⋮ para nomear, recolher, mover ou excluir um grupo. Redefinir agrupa de novo as páginas por tema."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arraste páginas e grupos na barra lateral; clique direito ou ⋮ para nomear, recolher, mover ou excluir um grupo. Redefinir agrupa de novo as páginas por tema.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Arraste para alargar ou estreitar a barra lateral · clique duplo: largura padrão"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -14824,7 +14830,8 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Invoer & uitvoer",
     "AI & Voice": "AI & spraak",
     "Default groups by topic": "Standaardgroepen per onderwerp",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Sleep pagina’s en groepen in de zijbalk; rechtsklik of ⋮ om een groep een naam te geven, in te klappen, te verplaatsen of te verwijderen. Herstellen groepeert de pagina’s weer per onderwerp."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Sleep pagina’s en groepen in de zijbalk; rechtsklik of ⋮ om een groep een naam te geven, in te klappen, te verplaatsen of te verwijderen. Herstellen groepeert de pagina’s weer per onderwerp.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Sleep om de zijbalk breder of smaller te maken · dubbelklik: standaardbreedte"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -16942,6 +16949,7 @@ const catalogs = <String, Map<String, String>>{
     "Input & Output": "Wejście i wyjście",
     "AI & Voice": "AI i głos",
     "Default groups by topic": "Domyślne grupy według tematu",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Przeciągaj strony i grupy na pasku bocznym; prawy klik lub ⋮, aby nazwać, zwinąć, przenieść lub usunąć grupę. Reset znowu grupuje strony według tematu."
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Przeciągaj strony i grupy na pasku bocznym; prawy klik lub ⋮, aby nazwać, zwinąć, przenieść lub usunąć grupę. Reset znowu grupuje strony według tematu.",
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Przeciągnij, aby poszerzyć lub zwęzić pasek boczny · dwuklik: domyślna szerokość"
   }
 };

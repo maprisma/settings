@@ -86,6 +86,20 @@ class ManagerHomeState extends State<ManagerHome> {
   /// The sidebar's groups ([defaultGroups] until the saved ones load).
   List<NavGroup> groups = defaultGroups();
 
+  /// The sidebar's width as the user dragged its edge ([Sidebar.defaultWidth] by default).
+  double sidebarWidth = Sidebar.defaultWidth;
+
+  /// The sidebar's edge was dragged by [dx] (kept within [Sidebar.minWidth]…[Sidebar.maxWidth]).
+  void resizeSidebar(double dx) => setState(() => sidebarWidth = (sidebarWidth + dx).clamp(Sidebar.minWidth, Sidebar.maxWidth));
+
+  /// The width is saved when the drag ends; [reset] (a double-click) puts the default back.
+  Future<void> saveSidebarWidth({bool reset = false}) async {
+    if (reset) setState(() => sidebarWidth = Sidebar.defaultWidth);
+    try {
+      await widget.core('settings.set', {'key': 'sidebar_width', 'value': reset ? null : sidebarWidth.round()});
+    } catch (_) {}
+  }
+
   /// A separator line in an older saved flat order (`sidebar_order`).
   static const separator = '-';
 
@@ -240,6 +254,7 @@ class ManagerHomeState extends State<ManagerHome> {
     try {
       final r = await widget.core('settings.get');
       if (!mounted) return;
+      if (r['sidebar_width'] is int) setState(() => sidebarWidth = (r['sidebar_width'] as int).toDouble().clamp(Sidebar.minWidth, Sidebar.maxWidth));
       if (r['sidebar_groups'] is List) {
         setState(() => groups = mergeGroups(r['sidebar_groups'] as List));
       } else if (r['sidebar_order'] is List) {
@@ -580,7 +595,8 @@ class ManagerHomeState extends State<ManagerHome> {
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch),
+            Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, width: sidebarWidth),
+            SidebarResizer(onDrag: resizeSidebar, onEnd: saveSidebarWidth, onReset: () => saveSidebarWidth(reset: true)),
             Expanded(child: pages),
           ],
         ),
@@ -660,8 +676,11 @@ class _PageDrag {
 /// on it to start a group with it). Right-click: rename, move, delete, new group, default order.
 /// Every change goes to [onChanged] as the whole new list.
 class Sidebar extends StatefulWidget {
-  const Sidebar({super.key, required this.groups, required this.selected, required this.onSelected, this.onChanged, this.onReset, this.onQuickSearch, this.full = false});
+  const Sidebar({super.key, required this.groups, required this.selected, required this.onSelected, this.onChanged, this.onReset, this.onQuickSearch, this.full = false, this.width = Sidebar.defaultWidth});
   final List<NavGroup> groups;
+
+  /// Its width beside the page (the user drags it with [SidebarResizer]).
+  final double width;
   final Section selected;
   final ValueChanged<Section> onSelected;
   final ValueChanged<List<NavGroup>>? onChanged;
@@ -670,10 +689,21 @@ class Sidebar extends StatefulWidget {
   final bool full;
 
   /// COSMIC's nav_bar: at most 280 wide, 8 padding, 32 px rows 8 apart, 16 px icons.
-  static const width = 240.0, itemHeight = 32.0, gap = 8.0;
+  static const defaultWidth = 240.0, itemHeight = 32.0, gap = 8.0, minWidth = 180.0, maxWidth = 480.0;
 
   /// A group without a name: a bar with room to grab it; with a name: its heading.
-  static const grabHeight = 12.0, headingHeight = 28.0;
+  static const grabHeight = 12.0, headingHeight = 36.0;
+
+  /// A group's symbol: a built-in group's by its topic, a group the user made a folder.
+  static IconData groupIcon(NavGroup g) => switch (g.topic) {
+    'apps' => Icons.apps_rounded,
+    'network' => Icons.lan_outlined,
+    'look' => Icons.palette_outlined,
+    'devices' => Icons.devices_other_outlined,
+    'ai' => Icons.auto_awesome_outlined,
+    'system' => Icons.memory_outlined,
+    _ => Icons.folder_outlined,
+  };
 
   static List<NavGroup> _copy(List<NavGroup> groups) => [for (final g in groups) g.copyWith()];
 
@@ -748,6 +778,58 @@ class _SidebarState extends State<Sidebar> {
   int? _hoverGroup;
 
   bool _overNewGroup = false;
+
+  /// Sideways scrolling when a name is longer than the sidebar is wide.
+  final _sideways = ScrollController();
+
+  @override
+  void dispose() {
+    _sideways.dispose();
+    super.dispose();
+  }
+
+  /// The width the longest page or group name needs (icon, paddings and the heading's controls
+  /// included), measured in the window's font and text size.
+  double _contentWidth(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double text(String s, TextStyle? style) {
+      final tp = TextPainter(text: TextSpan(text: s, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+      final w = tp.width;
+      tp.dispose();
+      return w;
+    }
+
+    final heading = theme.titleSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: .2);
+    final page = theme.bodyMedium?.copyWith(fontWeight: FontWeight.w600);
+    var need = 0.0;
+    for (final g in groups) {
+      if (g.shown.isNotEmpty) {
+        // symbol 10 + 24 + 10, count chip, fold arrow 20, ⋮ 28
+        need = max(need, 44 + text(g.shown, heading) + (g.collapsed || g.pages.isEmpty ? 34 : 0) + 20 + 28 + 30);
+      }
+      for (final p in g.pages) {
+        // padding 16, icon 16, gap 8, padding 16
+        need = max(need, 56 + text(ManagerHomeState.name(Section.values.byName(p)), page) + 2);
+      }
+    }
+    return need.ceilToDouble();
+  }
+
+  /// [list] in a sideways scroll view of [inner] width when that is wider than [width].
+  Widget _scrollSideways(Widget list, double width, double inner, double height) {
+    if (inner <= width) return list;
+    return Scrollbar(
+      key: const ValueKey('sidebar-sideways'),
+      controller: _sideways,
+      thumbVisibility: true,
+      child: SingleChildScrollView(
+        controller: _sideways,
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(width: inner, height: height, child: list),
+      ),
+    );
+  }
 
   List<NavGroup> get groups => widget.groups;
   bool get canMove => widget.onChanged != null;
@@ -952,22 +1034,34 @@ class _SidebarState extends State<Sidebar> {
             height: Sidebar.headingHeight,
             child: Row(
               children: [
-                const SizedBox(width: 6),
-                Icon(g.collapsed ? Icons.chevron_right : Icons.expand_more, size: 16, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 4),
+                const SizedBox(width: 10),
+                Container(
+                  key: ValueKey('nav-group-icon-$gi'),
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(color: scheme.primary.withValues(alpha: .16), borderRadius: BorderRadius.circular(min(r, 8.0))),
+                  child: Icon(Sidebar.groupIcon(g), size: 15, color: scheme.primary),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     g.shown,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w700, letterSpacing: .2),
                   ),
                 ),
                 if (g.collapsed || g.pages.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
+                  Container(
+                    margin: const EdgeInsets.only(left: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    decoration: BoxDecoration(color: scheme.onSurface.withValues(alpha: .08), borderRadius: BorderRadius.circular(10)),
                     child: Text('${g.pages.length}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Icon(g.collapsed ? Icons.chevron_right : Icons.expand_more, size: 18, color: scheme.onSurfaceVariant),
+                ),
                 if (canMove)
                   Builder(
                     builder: (context) => IconButton(
@@ -1122,7 +1216,7 @@ class _SidebarState extends State<Sidebar> {
 
     return Container(
       key: const ValueKey('sidebar'),
-      width: widget.full ? double.infinity : Sidebar.width,
+      width: widget.full ? double.infinity : widget.width,
       margin: EdgeInsets.fromLTRB(8, widget.full ? 4 : 8, widget.full ? 8 : 0, 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -1173,11 +1267,12 @@ class _SidebarState extends State<Sidebar> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final width = box.maxWidth;
+                  final inner = max(box.maxWidth, _contentWidth(context));
+                  final width = inner;
                   if (!canMove) {
-                    return ListView(children: [for (var gi = 0; gi < groups.length; gi++) _group(context, gi, r, width)]);
+                    return _scrollSideways(ListView(children: [for (var gi = 0; gi < groups.length; gi++) _group(context, gi, r, width)]), box.maxWidth, inner, box.maxHeight);
                   }
-                  return GestureDetector(
+                  return _scrollSideways(GestureDetector(
                     behavior: HitTestBehavior.translucent,
                     onSecondaryTapUp: (d) async {
                       final choice = await showMenu<String>(
@@ -1204,7 +1299,7 @@ class _SidebarState extends State<Sidebar> {
                         child: child,
                       ),
                     ),
-                  );
+                  ), box.maxWidth, inner, box.maxHeight);
                 },
               ),
             ),
@@ -1266,6 +1361,31 @@ class _GroupNameDialogState extends State<_GroupNameDialog> {
       TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
       FilledButton(key: const ValueKey('nav-group-name-ok'), onPressed: _ok, child: Text(tr('OK'))),
     ],
+  );
+}
+
+/// The sidebar's right edge: dragged sideways it makes the sidebar wider or narrower (saved when
+/// the drag ends); a double-click puts the default width back.
+class SidebarResizer extends StatelessWidget {
+  const SidebarResizer({super.key, required this.onDrag, required this.onEnd, required this.onReset});
+  final ValueChanged<double> onDrag;
+  final VoidCallback onEnd, onReset;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tr('Drag to make the sidebar wider or narrower · double-click: default width'),
+    waitDuration: const Duration(milliseconds: 800),
+    child: MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      child: GestureDetector(
+        key: const ValueKey('sidebar-resizer'),
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragUpdate: (d) => onDrag(d.delta.dx),
+        onHorizontalDragEnd: (_) => onEnd(),
+        onDoubleTap: onReset,
+        child: const SizedBox(width: 8),
+      ),
+    ),
   );
 }
 

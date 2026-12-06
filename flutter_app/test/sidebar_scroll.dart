@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 Future<void> showNavEntry(WidgetTester tester, String key) async {
   final entry = find.byKey(ValueKey(key));
   if (entry.evaluate().isEmpty) {
-    final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first);
+    final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first);
     list.position.jumpTo(list.position.maxScrollExtent);
     await tester.pump();
   }

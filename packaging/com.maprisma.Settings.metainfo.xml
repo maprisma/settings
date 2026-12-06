@@ -20,6 +20,15 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.17.2" date="2026-12-06">
+      <description>
+        <ul>
+          <li>Group headings easier to read: larger, bold, a symbol for each group and the fold arrow on the right</li>
+          <li>The sidebar's width: drag its right edge wider or narrower (saved); a double-click puts the default back</li>
+          <li>The sidebar scrolls sideways when it is narrower than its longest page or group name, so long names are never cut</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.17.1" date="2026-12-06">
       <description>
         <ul>

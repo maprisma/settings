@@ -221,6 +221,11 @@ printf 'Server = https://refl.example/$repo/os/$arch\n' > "$last"''');
     ]) {
       await expectLater(core.call('settings.set', {'key': 'sidebar_groups', 'value': bad}), throwsA(isA<RouteError>()), reason: '$bad');
     }
+    await core.call('settings.set', {'key': 'sidebar_width', 'value': 300});
+    expect((await core.call('settings.get'))['sidebar_width'], 300);
+    await expectLater(core.call('settings.set', {'key': 'sidebar_width', 'value': 5000}), throwsA(isA<RouteError>()));
+    await core.call('settings.set', {'key': 'sidebar_width', 'value': null});
+    expect((await core.call('settings.get'))['sidebar_width'], isNull);
     await core.call('settings.set', {'key': 'sidebar_groups', 'value': null});
     expect((await core.call('settings.get'))['sidebar_groups'], isNull);
     expect(jsonDecode(File(w.paths.settingsFile).readAsStringSync()), isNot(contains('sidebar_groups')));
