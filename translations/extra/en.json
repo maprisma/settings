@@ -526,5 +526,14 @@
   "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.",
   "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.",
   "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Saved apps for Workspace {0} changed. Review them again before enabling autostart.",
-  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)"
+  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)",
+  "1 skipped": "1 skipped",
+  "{0} skipped": "{0} skipped",
+  "1 update skipped — click to see why": "1 update skipped — click to see why",
+  "{0} updates skipped — click to see why": "{0} updates skipped — click to see why",
+  "Update all apps (Ctrl+U)": "Update all apps (Ctrl+U)",
+  "Update all apps (Ctrl+U) · 1 skipped": "Update all apps (Ctrl+U) · 1 skipped",
+  "Update all apps (Ctrl+U) · {0} skipped": "Update all apps (Ctrl+U) · {0} skipped",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped"
 }

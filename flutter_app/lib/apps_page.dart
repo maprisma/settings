@@ -256,7 +256,37 @@ class AppsPageState extends State<AppsPage> {
   Future<void> updateAll([List<App>? scope]) async {
     final plan = updateAllPlan(scope ?? apps);
     if (plan.steps.isEmpty) {
-      tell(plan.skipped.isEmpty ? tr('Everything is up to date') : tr('Nothing can be updated by "Update all"'));
+      if (plan.skipped.isEmpty) {
+        tell(tr('Everything is up to date'));
+        return;
+      }
+      final scheme = Theme.of(context).colorScheme;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr('Nothing can be updated by "Update all"')),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Left out:'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  for (final (a, why) in plan.skipped)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text('• ${a['name']}: $why', style: TextStyle(color: scheme.onSurfaceVariant)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Close'))),
+          ],
+        ),
+      );
       return;
     }
     final password = plan.steps.any((s) => needsPassword(s.app));
@@ -520,6 +550,8 @@ class AppsPageState extends State<AppsPage> {
     final scheme = Theme.of(context).colorScheme;
     final gh = n['github'] as Map?;
     final folder = n['folder'] as String?;
+    final rel = gh?['release'] as Map?;
+    final releaseTag = rel?['tag'] is String && (rel!['tag'] as String).isNotEmpty ? rel['tag'] as String : null;
     final about = [
       if (gh?['description'] is String && (gh!['description'] as String).isNotEmpty) gh['description'],
       folder ?? trf('on GitHub only: {0}', [gh?['url']]),
@@ -528,10 +560,14 @@ class AppsPageState extends State<AppsPage> {
       onSecondaryTapDown: (d) => _newMenu(n, d.globalPosition),
       child: ListTile(
         key: ValueKey('new-${n['name']}'),
-        leading: Icon(Icons.fiber_new_outlined, color: scheme.onSurfaceVariant),
+        leading: Icon(folder == null && gh != null ? Icons.cloud_download_outlined : Icons.fiber_new_outlined, color: scheme.onSurfaceVariant),
         title: Row(
           children: [
             Flexible(child: Text('${n['name']}', overflow: TextOverflow.ellipsis)),
+            if (releaseTag != null) ...[
+              const SizedBox(width: 8),
+              Text(releaseTag, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ],
             if (gh?['public'] == false) _sourceChip(tr('private')),
           ],
         ),
@@ -547,6 +583,12 @@ class AppsPageState extends State<AppsPage> {
           children: [
             if (folder == null && gh != null && n['cloneTo'] != null)
               TextButton(onPressed: cloning ? null : () => _clone(n), child: Text(tr('Clone'))),
+            if (folder == null && gh != null)
+              IconButton(
+                tooltip: tr('Open on GitHub'),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                onPressed: () => _do('links.open', {'url': gh['url']}),
+              ),
             Builder(
               builder: (context) => IconButton(
                 tooltip: tr('Actions'),
@@ -607,24 +649,38 @@ class AppsPageState extends State<AppsPage> {
   }
 
   /// A category line: its title, and on the right its own "Update all (N)" (only its apps), drawn
-  /// like the rows' update mark. Only while something in it can be updated.
+  /// like the rows' update mark. Also surfaces skipped updates so the user can see why.
   Widget _sectionLine(String title, List<App> items, {required bool narrow, required bool running}) {
-    final n = updateAllPlan(items).steps.length;
-    final color = markColors(context).update;
+    final plan = updateAllPlan(items);
+    final n = plan.steps.length;
+    final s = plan.skipped.length;
+    final show = n > 0 || s > 0;
+    final scheme = Theme.of(context).colorScheme;
+    final color = n > 0 ? markColors(context).update : scheme.onSurfaceVariant;
+    final tooltip = switch ((n > 0, s)) {
+      (true, 0) => trf('Update the apps of "{0}" (Ctrl+U: all)', [title]),
+      (true, 1) => trf('Update the apps of "{0}" (Ctrl+U: all) · 1 skipped', [title]),
+      (true, _) => trf('Update the apps of "{0}" (Ctrl+U: all) · {1} skipped', [title, s]),
+      (false, 1) => tr('1 update skipped — click to see why'),
+      (false, _) => trf('{0} updates skipped — click to see why', [s]),
+    };
+    final label = n > 0
+        ? (narrow ? '$n' : trf('Update all ({0})', [n]))
+        : (narrow ? '$s' : (s == 1 ? tr('1 skipped') : trf('{0} skipped', [s])));
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 12, n > 0 ? 4 : 12, n > 0 ? 0 : 4),
+      padding: EdgeInsets.fromLTRB(12, 12, show ? 4 : 12, show ? 0 : 4),
       child: Row(
         children: [
           Expanded(child: Text(title, style: TextStyle(fontWeight: FontWeight.w700))),
-          if (n > 0)
+          if (show)
             Tooltip(
-              message: trf('Update the apps of "{0}" (Ctrl+U: all)', [title]),
+              message: tooltip,
               child: TextButton.icon(
                 key: ValueKey('update-all-$title'),
                 style: TextButton.styleFrom(foregroundColor: color, visualDensity: VisualDensity.compact),
-                onPressed: running ? null : () => updateAll(items),
-                icon: Icon(Icons.arrow_circle_up, size: 16, color: running ? null : color),
-                label: Text(narrow ? '$n' : trf('Update all ({0})', [n])),
+                onPressed: running && n > 0 ? null : () => updateAll(items),
+                icon: Icon(n > 0 ? Icons.arrow_circle_up : Icons.info_outline, size: 16, color: (running && n > 0) ? null : color),
+                label: Text(label),
               ),
             ),
         ],
@@ -888,10 +944,39 @@ class AppsPageState extends State<AppsPage> {
     final compatHasBreaking = compatFindings.any((f) => f['severity'] == 'breaking');
     final showCompatBanner = compatFindings.isNotEmpty && compat['bannerDismissed'] != true;
     final q = query.trim().toLowerCase();
-    final shownNew = [for (final n in discovered) if (markFilter == null) if (q.isEmpty || '${n['name']}'.toLowerCase().contains(q)) n];
+    final shownNew = [
+      for (final n in discovered)
+        if (markFilter == null)
+          if (q.isEmpty || '${n['name']}'.toLowerCase().contains(q)) n,
+    ];
+    bool isReadyGithubApp(Map<String, dynamic> n) =>
+        n['folder'] == null && n['github'] is Map && (n['github'] as Map)['ready'] == true;
+    final shownGithubNotInstalled = [
+      for (final n in shownNew)
+        if (isReadyGithubApp(n)) n,
+    ]..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
+    final shownLocalNew = [
+      for (final n in shownNew)
+        if (!isReadyGithubApp(n)) n,
+    ];
     final secs = sections(shown, desktop);
+    final notInstalledTitle = tr('Not installed');
+    final allPlan = updateAllPlan(apps);
+    final allN = allPlan.steps.length;
+    final allS = allPlan.skipped.length;
     final running = widget.jobs.busy;
     final narrow = MediaQuery.sizeOf(context).width < 560;
+    final allColor = allN > 0 ? markColors(context).update : scheme.onSurfaceVariant;
+    final allTooltip = switch ((allN > 0, allS)) {
+      (true, 0) => tr('Update all apps (Ctrl+U)'),
+      (true, 1) => tr('Update all apps (Ctrl+U) · 1 skipped'),
+      (true, _) => trf('Update all apps (Ctrl+U) · {0} skipped', [allS]),
+      (false, 1) => tr('1 update skipped — click to see why'),
+      (false, _) => trf('{0} updates skipped — click to see why', [allS]),
+    };
+    final allLabel = allN > 0
+        ? (narrow ? '$allN' : trf('Update all ({0})', [allN]))
+        : (narrow ? '$allS' : (allS == 1 ? tr('1 skipped') : trf('{0} skipped', [allS])));
     return Scaffold(
       body: Focus(
         autofocus: true,
@@ -912,6 +997,17 @@ class AppsPageState extends State<AppsPage> {
                       style: pageTitleStyle(context),
                     ),
                   ),
+                  if (allN > 0 || allS > 0)
+                    Tooltip(
+                      message: allTooltip,
+                      child: TextButton.icon(
+                        key: const ValueKey('update-all'),
+                        style: TextButton.styleFrom(foregroundColor: allColor, visualDensity: VisualDensity.compact),
+                        onPressed: running && allN > 0 ? null : () => updateAll(),
+                        icon: Icon(allN > 0 ? Icons.arrow_circle_up : Icons.info_outline, size: 16, color: (running && allN > 0) ? null : allColor),
+                        label: Text(allLabel),
+                      ),
+                    ),
                   if (aiOn)
                     IconButton(
                       key: const ValueKey('ai-button'),
@@ -1036,11 +1132,13 @@ class AppsPageState extends State<AppsPage> {
                       padding: EdgeInsets.symmetric(horizontal: 8),
                       children: [
                         for (final (title, items) in secs)
-                          if (items.isNotEmpty) ...[
+                          if (items.isNotEmpty || (title == notInstalledTitle && shownGithubNotInstalled.isNotEmpty)) ...[
                             _sectionLine(title, items, narrow: narrow, running: running),
                             for (final x in items) _row(x),
+                            if (title == notInstalledTitle)
+                              for (final n in shownGithubNotInstalled) _newRow(n),
                           ],
-                        if (shownNew.isNotEmpty) ...[
+                        if (shownLocalNew.isNotEmpty) ...[
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                             child: Text(tr('New, not in the catalog'), style: TextStyle(fontWeight: FontWeight.w700)),
@@ -1052,7 +1150,7 @@ class AppsPageState extends State<AppsPage> {
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ),
-                          for (final n in shownNew) _newRow(n),
+                          for (final n in shownLocalNew) _newRow(n),
                         ],
                         if (shown.isEmpty && shownNew.isEmpty)
                           Padding(

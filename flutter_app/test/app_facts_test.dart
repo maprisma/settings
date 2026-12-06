@@ -82,4 +82,22 @@ void main() {
     final plan = updateAllPlan([radio]);
     expect([for (final s in plan.steps) '${s.app['id']}:${s.kind}'], ['radio:update']);
   });
+
+  test('Update all does not skip repos with only untracked files, but skips tracked changes', () {
+    App up(String id, {required bool dirty, required int dirtyTracked, required int untracked}) => {
+      ...app(id),
+      'supportedHere': true,
+      'repair': false,
+      'repos': [
+        {'repo': 'maprisma-$id', 'dirty': dirty, 'dirtyTracked': dirtyTracked, 'untracked': untracked},
+      ],
+      'updates': {'sourceDiffers': true, 'upstreamNew': 1},
+    };
+    final plan = updateAllPlan([
+      up('wlan', dirty: true, dirtyTracked: 0, untracked: 3),
+      up('hue', dirty: true, dirtyTracked: 1, untracked: 0),
+    ]);
+    expect([for (final s in plan.steps) '${s.app['id']}:${s.kind}'], ['wlan:update']);
+    expect([for (final (a, why) in plan.skipped) '${a['id']}: $why'], ['hue: uncommitted changes in maprisma-hue']);
+  });
 }

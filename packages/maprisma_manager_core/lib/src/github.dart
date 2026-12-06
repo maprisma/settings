@@ -30,6 +30,25 @@ const githubInterval = Duration(minutes: 30);
 /// The GitHub org whose repos are Maprisma apps (linked to catalog apps, or listed as new ones).
 const githubOrg = 'maprisma';
 
+const _nonAppRepos = {
+  githubOrg,
+  'website',
+  'maprisma-kit',
+  'maprisma-kit-rs',
+  'maprisma-addons',
+  'maprisma-de-redirect',
+  'maprisma-kwin-scripts',
+  'libcosmic',
+};
+
+/// Org repos and folders that are no apps of their own (or whose name can't be a folder name:
+/// the org's list comes from GitHub, and the name becomes a folder under the projects folder).
+bool notAnApp(String name) {
+  final n = name.toLowerCase();
+  if (!RegExp(r'^[a-z0-9][a-z0-9._-]*$').hasMatch(n) || n.contains('..')) return true;
+  return _nonAppRepos.contains(n) || n.startsWith('omarchy-') || n.startsWith('aur-') || n.startsWith('macos-');
+}
+
 /// The org repo names an input repo may have there: `maprisma-theme` → `maprisma-theme`, `theme`.
 List<String> orgNamesFor(String repo) {
   return [
@@ -328,6 +347,7 @@ final class GitHub {
               'url': r['html_url'] is String ? r['html_url'] : githubWebUrl('$githubOrg/${r['name']}'),
               'public': r['private'] is bool ? !(r['private'] as bool) : null,
               'description': r['description'] is String ? r['description'] : null,
+              if (r['default_branch'] is String) 'defaultBranch': r['default_branch'],
               'archived': r['archived'] == true,
               'fork': r['fork'] == true,
             },
@@ -351,6 +371,8 @@ final class GitHub {
     });
     return result;
   }
+
+  Map<String, dynamic> cacheSnapshot() => _load();
 
   Map<String, dynamic> _load() {
     try {
@@ -498,6 +520,61 @@ final class GitHub {
         stop = 'offline';
       }
     }
+    // Also read the latest release for uncataloged app repos in the org (1 request each, reusing
+    // the repo metadata refreshOrg already fetched, throttled by githubInterval and capped per run
+    // so unauthenticated REST stays within its hourly budget).
+    final discoveredResults = <Map<String, dynamic>>[];
+    if (only == null) {
+      final known = {for (final s in list) s.toLowerCase()};
+      var checkedDiscovered = 0;
+      for (final r in orgRepos()) {
+        final name = '${r['name']}';
+        final slug = '$githubOrg/$name'.toLowerCase();
+        if (r['archived'] == true || notAnApp(name) || known.contains(slug)) continue;
+        final e = (before['repos'] as Map)[slug];
+        final last = [
+          if (e is Map && e['checked'] is String) DateTime.tryParse(e['checked']),
+          if (e is Map && e['lastTry'] is String) DateTime.tryParse(e['lastTry']),
+          _tried[slug],
+        ].whereType<DateTime>().fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+        if (!force && last != null && now.difference(last) < githubInterval) {
+          discoveredResults.add({'repo': slug, 'checked': false, 'skipped': 'recent', 'at': last.toUtc().toIso8601String()});
+          continue;
+        }
+        if (stop != null) {
+          discoveredResults.add({'repo': slug, 'checked': false, 'skipped': stop});
+          continue;
+        }
+        api ??= await chooseApi();
+        final limit = api.via == 'rest' ? 6 : 25;
+        if (checkedDiscovered >= limit) {
+          discoveredResults.add({'repo': slug, 'checked': false, 'skipped': 'budget'});
+          continue;
+        }
+        checkedDiscovered++;
+        _tried[slug] = now;
+        try {
+          final latest = await api.get('repos/$slug/releases/latest');
+          final f = {
+            'url': r['url'] is String ? r['url'] : githubWebUrl(slug),
+            'public': r['public'],
+            'defaultBranch': r['defaultBranch'],
+            'release': latest.status == 200 && latest.json is Map ? releaseFacts(latest.json as Map) : null,
+          };
+          updates[slug] = {'checked': now.toUtc().toIso8601String(), 'via': api.via, 'facts': f};
+          discoveredResults.add({'repo': slug, 'checked': true, 'via': api.via, 'release': (f['release'] as Map?)?['tag']});
+        } on GitHubError catch (err) {
+          updates[slug] = {'lastTry': now.toUtc().toIso8601String(), 'error': err.message, 'via': api.via};
+          discoveredResults.add({'repo': slug, 'checked': false, 'error': err.message});
+          if (err.rateLimited) stop = err.message;
+        } on Object catch (err) {
+          final why = 'offline: ${err is SocketException ? err.message : err}';
+          updates[slug] = {'lastTry': now.toUtc().toIso8601String(), 'error': why, 'via': api.via};
+          discoveredResults.add({'repo': slug, 'checked': false, 'error': why});
+          stop = 'offline';
+        }
+      }
+    }
     if (updates.isNotEmpty) {
       await withStateLock(ctx.paths, () async {
         final data = _load(); // again: another Manager may have written meanwhile
@@ -519,6 +596,7 @@ final class GitHub {
       'via': api?.via,
       'org': ?org,
       'repos': results,
+      if (only == null) 'discovered': discoveredResults,
       'facts': {for (final s in list) s: facts(s)},
     };
   }

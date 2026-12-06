@@ -526,5 +526,14 @@
   "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper convierte la voz en texto usando el modelo instalado; En línea envía el audio a OpenAI o Groq; Voxtype, Superwhisper y Omarchy escriben el texto ellos mismos.",
   "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Mientras escucha, el micrófono queda abierto. Solo fragmentos cortos de voz se convierten en texto usando el modelo Whisper instalado; Maprisma Settings no sube ni guarda tus grabaciones.",
   "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Las aplicaciones guardadas del espacio {0} han cambiado. Revísalas de nuevo antes de activar el inicio automático.",
-  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: caché de compilación de Flutter obsoleta eliminada (faltaba build/native_assets/linux)"
+  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: caché de compilación de Flutter obsoleta eliminada (faltaba build/native_assets/linux)",
+  "1 skipped": "1 omitida",
+  "{0} skipped": "{0} omitidas",
+  "1 update skipped — click to see why": "1 actualización omitida — haz clic para ver por qué",
+  "{0} updates skipped — click to see why": "{0} actualizaciones omitidas — haz clic para ver por qué",
+  "Update all apps (Ctrl+U)": "Actualizar todas las apps (Ctrl+U)",
+  "Update all apps (Ctrl+U) · 1 skipped": "Actualizar todas las apps (Ctrl+U) · 1 omitida",
+  "Update all apps (Ctrl+U) · {0} skipped": "Actualizar todas las apps (Ctrl+U) · {0} omitidas",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Actualizar las apps de «{0}» (Ctrl+U: todas) · 1 omitida",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Actualizar las apps de «{0}» (Ctrl+U: todas) · {1} omitidas"
 }

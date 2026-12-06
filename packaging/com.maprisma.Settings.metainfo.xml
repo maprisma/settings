@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.16.7" date="2026-12-06">
+      <description>
+        <ul>
+          <li>Maprisma Apps: added top-level Update all (N) toolbar button across all sections, surfaced skipped counts and reasons, and stopped untracked Python bytecode caches from blocking Update all or fast-forward pulls</li>
+          <li>Maprisma Apps: ready public GitHub apps from the maprisma org (with a published release) now appear directly in the Not installed section with release tag, Clone, and Open on GitHub actions</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.16.6" date="2026-12-06">
       <description>
         <ul>

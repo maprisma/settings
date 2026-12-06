@@ -16,13 +16,7 @@ import 'context.dart';
 import 'github.dart';
 import 'jobs.dart' show cloneInGroup;
 
-/// Org repos and folders that are no apps of their own (or whose name can't be a folder name:
-/// the org's list comes from GitHub, and the name becomes a folder under the projects folder).
-bool notAnApp(String name) {
-  final n = name.toLowerCase();
-  if (!RegExp(r'^[a-z0-9][a-z0-9._-]*$').hasMatch(n) || n.contains('..')) return true;
-  return n.startsWith('omarchy-') || n.startsWith('aur-') || n == githubOrg;
-}
+export 'github.dart' show notAnApp;
 
 /// The folder a GitHub-only repo is cloned into: `<projects>/maprisma-<name>` (or its own name
 /// when that starts with maprisma).
@@ -38,7 +32,21 @@ Future<Map<String, dynamic>> discover(Ctx ctx) async {
       for (final i in a.inputs) ...[i.repo.toLowerCase(), for (final alias in repoFolderAliases[i.repo] ?? const <String>[]) alias.toLowerCase()],
   };
   final knownSlugs = {for (final a in catalog) for (final i in a.inputs) ?gh.slugOf(i)?.toLowerCase()};
+  final cache = gh.cacheSnapshot();
   final found = <String, Map<String, dynamic>>{};
+
+  Map<String, dynamic> releaseInfo(String slug, [Map<String, dynamic>? orgEntry]) {
+    final cached = gh.facts(slug, cache: cache);
+    final raw = cached['release'] ?? orgEntry?['release'];
+    final release = raw is Map ? Map<String, dynamic>.from(raw) : null;
+    final hasRelease = release != null && release['tag'] is String && (release['tag'] as String).isNotEmpty;
+    final ready = hasRelease && release['prerelease'] != true;
+    return {
+      'release': ?release,
+      'hasRelease': hasRelease,
+      'ready': ready,
+    };
+  }
 
   // Folders: maprisma* git repos that are no catalog input (nor a copy of one).
   final dir = Directory(ctx.projectsDir);
@@ -53,16 +61,22 @@ Future<Map<String, dynamic>> discover(Ctx ctx) async {
     found[lower] = {
       'name': name,
       'folder': d.path,
-      'github': slug == null ? null : {'repo': slug, 'url': githubWebUrl(slug), 'linkedBy': 'remote'},
+      'github': slug == null ? null : {'repo': slug, 'url': githubWebUrl(slug), 'linkedBy': 'remote', ...releaseInfo(slug)},
     };
   }
 
   // The org's repos that no catalog input is (nor a folder above already has as its remote).
-  for (final r in gh.orgRepos()) {
+  for (final r in gh.orgRepos(cache: cache)) {
     final name = '${r['name']}';
     final slug = '$githubOrg/$name'.toLowerCase();
     if (r['archived'] == true || notAnApp(name) || knownSlugs.contains(slug)) continue;
-    final facts = {'repo': slug, 'url': r['url'] ?? githubWebUrl(slug), 'public': r['public'], 'description': r['description']};
+    final facts = {
+      'repo': slug,
+      'url': r['url'] ?? githubWebUrl(slug),
+      'public': r['public'],
+      'description': r['description'],
+      ...releaseInfo(slug, r),
+    };
     final byRemote = found.values.where((f) => (f['github'] as Map?)?['repo'] == slug).firstOrNull;
     if (byRemote != null) {
       byRemote['github'] = {...facts, 'linkedBy': 'remote'};

@@ -252,18 +252,21 @@ void main() {
     expect(a['sources']['inputs'][0]['remote']['name'], 'public');
     expect(a['sources']['inputs'][0]['newSinceBuild'], 1);
 
-    // dirty: no fast-forward, the reason told
-    File(p.join(folder(), 'LOCAL')).writeAsStringSync('x');
+    // tracked modification: no fast-forward, the reason told
+    final sh = File(p.join(folder(), 'install.sh'));
+    final origSh = sh.readAsStringSync();
+    sh.writeAsStringSync('$origSh# local edit\n');
     var job = await run(c, 'update');
     expect(job['state'], 'succeeded', reason: log(job));
     expect(log(job), contains('no fast-forward to public/main: uncommitted changes'));
     expect((job['result'] as Map)['sources'], [
       {'repo': 'mm-gh', 'remote': 'public', 'ref': 'public/main', 'fastForward': false, 'why': 'uncommitted changes'},
     ]);
-    File(p.join(folder(), 'LOCAL')).deleteSync();
+    sh.writeAsStringSync(origSh);
 
-    // clean and behind: fetched and fast-forwarded to the exact commit (a local branch named
-    // public/main, which a short ref name would resolve to, doesn't interfere), then built
+    // untracked-only cache file (e.g. __pycache__) does NOT block fast-forward, and a local
+    // branch named public/main (which a short ref name would resolve to) doesn't interfere
+    w.writeFile(p.join(folder(), 'tools/__pycache__/x.pyc'), 'bytecode');
     w.git(folder(), ['branch', 'public/main', 'HEAD']);
     job = await run(c, 'update');
     expect(job['state'], 'succeeded', reason: log(job));
@@ -273,6 +276,7 @@ void main() {
     expect(jsonDecode(File(receiptFile()).readAsStringSync())['inputs'][0]['commit'], ghHead);
     a = appOf(await c.call('apps.list'), 'ghfake');
     expect(a['updates']['githubNew'], 0);
+    expect(a['updates']['sourceDiffers'], isFalse);
 
     // a local commit and a new one on GitHub: diverged, no fast-forward
     File(p.join(folder(), 'MINE')).writeAsStringSync('x');

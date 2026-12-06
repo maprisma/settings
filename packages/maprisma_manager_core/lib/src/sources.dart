@@ -67,6 +67,7 @@ Future<Map<String, dynamic>> inputSource(
       'branch': g.branch,
       'head': g.head,
       'dirty': g.dirty,
+      'dirtyTracked': g.dirtyTracked,
     },
     'github': f == null ? null : {...f, 'linkedBy': ctx.github.linkVia(input)},
     'remote': null,

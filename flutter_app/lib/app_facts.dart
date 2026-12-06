@@ -210,9 +210,15 @@ typedef UpdateStep = ({App app, String kind, Map<String, dynamic> options});
 /// Whether the job asks for the password (pkexec): Maprisma's pacman package.
 bool needsPassword(App a) => a['id'] == 'maprisma' || '${a['kind']}'.contains('pacman');
 
+bool _hasTrackedChanges(Map repo) {
+  final tracked = repo['dirtyTracked'];
+  if (tracked is int) return tracked > 0;
+  return repo['dirty'] == true;
+}
+
 /// "Update all": every installed app of this desktop with an update mark (Update) or only a newer
-/// release (that release), and the ones left out with why. Uncommitted changes in a folder are
-/// never built by it (someone works there), an interrupted job needs Repair first. The password
+/// release (that release), and the ones left out with why. Tracked uncommitted changes in a folder
+/// are never built by it (someone works there), an interrupted job needs Repair first. The password
 /// apps come first (the dialog shows while you are still there), Maprisma Settings itself last
 /// (its update restarts this window when the others have ended).
 ({List<UpdateStep> steps, List<(App, String)> skipped}) updateAllPlan(List<App> apps) {
@@ -227,7 +233,7 @@ bool needsPassword(App a) => a['id'] == 'maprisma' || '${a['kind']}'.contains('p
       skipped.add((a, tr('needs Repair first')));
       continue;
     }
-    final dirty = [for (final r in (a['repos'] as List?) ?? const []) if ((r as Map)['dirty'] == true) '${r['repo'] ?? r['name'] ?? ''}'];
+    final dirty = [for (final r in (a['repos'] as List?) ?? const []) if (_hasTrackedChanges(r as Map)) '${r['repo'] ?? r['name'] ?? ''}'];
     if (update && dirty.isNotEmpty) {
       skipped.add((a, trf('uncommitted changes in {0}', [dirty.where((d) => d.isNotEmpty).join(', ')])));
       continue;

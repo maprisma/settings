@@ -526,5 +526,14 @@
   "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "O Whisper converte a fala em texto usando o modelo instalado; Online envia o áudio para a OpenAI ou a Groq; Voxtype, Superwhisper e Omarchy escrevem o texto eles próprios.",
   "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Enquanto ouve, o microfone fica aberto. Só pequenos trechos de fala são convertidos em texto usando o modelo Whisper instalado; o Maprisma Settings não envia nem guarda as suas gravações.",
   "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "As aplicações guardadas da área de trabalho {0} foram alteradas. Reveja-as novamente antes de ativar o início automático.",
-  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilação do Flutter desatualizado limpo (build/native_assets/linux em falta)"
+  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilação do Flutter desatualizado limpo (build/native_assets/linux em falta)",
+  "1 skipped": "1 ignorada",
+  "{0} skipped": "{0} ignoradas",
+  "1 update skipped — click to see why": "1 atualização ignorada — clique para ver o motivo",
+  "{0} updates skipped — click to see why": "{0} atualizações ignoradas — clique para ver o motivo",
+  "Update all apps (Ctrl+U)": "Atualizar todas as apps (Ctrl+U)",
+  "Update all apps (Ctrl+U) · 1 skipped": "Atualizar todas as apps (Ctrl+U) · 1 ignorada",
+  "Update all apps (Ctrl+U) · {0} skipped": "Atualizar todas as apps (Ctrl+U) · {0} ignoradas",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Atualizar as apps de «{0}» (Ctrl+U: todas) · 1 ignorada",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Atualizar as apps de «{0}» (Ctrl+U: todas) · {1} ignoradas"
 }

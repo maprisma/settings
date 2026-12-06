@@ -343,6 +343,16 @@ void main() {
         {'name': 'sky', 'url': 'https://github.com/maprisma/sky', 'public': true, 'description': 'Sky', 'archived': false, 'fork': false},
       ],
     };
+    (data['repos'] as Map)['maprisma/clock'] = {
+      'checked': DateTime.now().toUtc().toIso8601String(),
+      'via': 'gh',
+      'facts': {
+        'url': 'https://github.com/maprisma/clock',
+        'public': false,
+        'defaultBranch': 'main',
+        'release': {'tag': 'v0.2.0', 'name': 'v0.2.0', 'published': '2026-11-10T10:00:00Z', 'url': 'https://github.com/maprisma/clock/releases/tag/v0.2.0', 'prerelease': false, 'assets': []},
+      },
+    };
     w.writeFile(cache, jsonEncode(data));
 
     await open(tester, 900, height: 2200);
@@ -351,10 +361,18 @@ void main() {
       200,
       scrollable: find.descendant(of: find.byKey(const ValueKey('app-list')), matching: find.byType(Scrollable)).first,
     );
+    expect(find.text('Not installed'), findsOneWidget);
     expect(find.text('New, not in the catalog'), findsOneWidget);
     expect(find.byKey(const ValueKey('new-maprisma-sky')), findsOneWidget);
     expect(find.byKey(const ValueKey('new-clock')), findsOneWidget);
+    // GitHub-only discovered app is shown inside "Not installed" (above "New, not in the catalog").
+    expect(tester.getTopLeft(find.byKey(const ValueKey('new-clock'))).dy,
+        greaterThan(tester.getTopLeft(find.text('Not installed')).dy));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('new-clock'))).dy,
+        lessThan(tester.getTopLeft(find.text('New, not in the catalog')).dy));
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('v0.2.0')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('private')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.byTooltip('Open on GitHub')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('new-maprisma-sky')), matching: find.text('Clone')), findsNothing);
     expect(tester.takeException(), isNull);
     await shot(tester, 'new-apps');
@@ -584,12 +602,13 @@ void main() {
     });
   }
 
-  testWidgets('Update all: per category line with its count, only its apps to confirm, Cancel, Ctrl+U: all, one job per app in order', (tester) async {
+  testWidgets('Update all: toolbar total and per category line, Cancel, Ctrl+U: all, one job per app in order', (tester) async {
     final jobs = await open(tester, 900, height: 1250);
     final list = [for (final x in (await tester.runAsync(() => call()('apps.list')))!['apps'] as List) Map<String, dynamic>.from(x as Map)];
     final plan = updateAllPlan(list);
     expect(plan.steps, isNotEmpty);
-    expect(find.byKey(const ValueKey('update-all')), findsNothing); // not in the header any more
+    // Top-level toolbar button shows the total count across all sections.
+    expect(find.descendant(of: find.byKey(const ValueKey('update-all')), matching: find.text('Update all (${plan.steps.length})')), findsOneWidget);
     final secs = sections(list, '${(await tester.runAsync(() => call()('apps.list')))!['desktop']}');
     final withUpdates = [for (final (t, items) in secs) if (updateAllPlan(items).steps.isNotEmpty) (t, updateAllPlan(items))];
     expect(withUpdates, isNotEmpty);
@@ -617,6 +636,96 @@ void main() {
     for (var i = 0; i < 60 && jobs.busy; i++) {
       await settle(tester, 1);
     }
+  });
+
+  testWidgets('Update all surfaces skipped updates and shows Left out dialog when only skipped updates exist', (tester) async {
+    Future<Map<String, dynamic>> fakeCore(String method, [Map<String, dynamic> params = const {}]) async => switch (method) {
+      'settings.get' => {'language': 'en'},
+      'apps.list' => {
+        'desktop': 'cosmic',
+        'apps': [
+          {
+            'id': 'wlan',
+            'name': 'Maprisma WLAN Monitor',
+            'kind': 'rust',
+            'state': 'installed',
+            'supportedHere': true,
+            'repair': false,
+            'bar': {'has': true, 'state': 'in', 'zone': 'center'},
+            'repos': [{'repo': 'maprisma-wlan-monitor', 'dirty': true, 'dirtyTracked': 1, 'untracked': 0}],
+            'updates': {'sourceDiffers': true, 'upstreamNew': 2},
+            'sources': {'inputs': []},
+          },
+        ],
+        'discovered': {
+          'apps': [
+            {
+              'name': 'clock',
+              'folder': null,
+              'cloneTo': '/tmp/maprisma-clock',
+              'github': {
+                'repo': 'maprisma/clock',
+                'url': 'https://github.com/maprisma/clock',
+                'public': true,
+                'description': 'Ready desktop clock',
+                'linkedBy': 'org',
+                'hasRelease': true,
+                'ready': true,
+                'release': {'tag': 'v1.0.0', 'prerelease': false},
+              },
+            },
+            {
+              'name': 'draft-notes',
+              'folder': null,
+              'cloneTo': '/tmp/maprisma-draft-notes',
+              'github': {
+                'repo': 'maprisma/draft-notes',
+                'url': 'https://github.com/maprisma/draft-notes',
+                'public': true,
+                'description': 'Unreleased work in progress',
+                'linkedBy': 'org',
+                'hasRelease': false,
+                'ready': false,
+              },
+            },
+          ],
+        },
+      },
+      _ => {},
+    };
+
+    tester.view.physicalSize = const Size(900, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final jobs = JobsModel(fakeCore, every: const Duration(milliseconds: 200));
+    addTearDown(jobs.dispose);
+    await tester.pumpWidget(ManagerApp(core: fakeCore, checkOnStart: false, jobs: jobs, page: 'apps'));
+    await tester.pumpAndSettle();
+
+    // Even when every catalog app is installed, "Not installed" appears for ready GitHub Maprisma apps,
+    // while unreleased GitHub-only repos stay under "New, not in the catalog".
+    expect(find.text('Not installed'), findsOneWidget);
+    expect(find.text('New, not in the catalog'), findsOneWidget);
+    expect(find.byKey(const ValueKey('new-clock')), findsOneWidget);
+    expect(find.byKey(const ValueKey('new-draft-notes')), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('new-clock'))).dy,
+        lessThan(tester.getTopLeft(find.text('New, not in the catalog')).dy));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('new-draft-notes'))).dy,
+        greaterThan(tester.getTopLeft(find.text('New, not in the catalog')).dy));
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('v1.0.0')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.textContaining('Ready desktop clock')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.text('Clone')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('new-clock')), matching: find.byTooltip('Open on GitHub')), findsOneWidget);
+
+    // Skipped-only update still shows the toolbar button and opens the "Left out:" dialog on click.
+    expect(find.descendant(of: find.byKey(const ValueKey('update-all')), matching: find.text('1 skipped')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('update-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing can be updated by "Update all"'), findsOneWidget);
+    expect(find.text('Left out:'), findsOneWidget);
+    expect(find.textContaining('Maprisma WLAN Monitor: uncommitted changes in maprisma-wlan-monitor'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Let AI do the updates: off without a helper; on, the AI button, the helper row and its steps', (tester) async {

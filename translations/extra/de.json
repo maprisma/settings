@@ -526,5 +526,14 @@
   "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper wandelt Sprache mit dem installierten Modell in Text um; Online schickt den Ton an OpenAI oder Groq; Voxtype, Superwhisper und Omarchy tippen den Text selbst.",
   "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Während es zuhört, bleibt das Mikrofon offen. Nur kurze Sprachabschnitte werden mit dem installierten Whisper-Modell in Text umgewandelt; Maprisma Settings lädt deine Aufnahmen weder hoch noch speichert es sie.",
   "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Die gespeicherten Apps für Arbeitsbereich {0} haben sich geändert. Prüfe sie erneut, bevor du Autostart einschaltest.",
-  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: veralteten Flutter-Build-Cache gelöscht (build/native_assets/linux fehlte)"
+  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: veralteten Flutter-Build-Cache gelöscht (build/native_assets/linux fehlte)",
+  "1 skipped": "1 übersprungen",
+  "{0} skipped": "{0} übersprungen",
+  "1 update skipped — click to see why": "1 Update übersprungen — klicken für Details",
+  "{0} updates skipped — click to see why": "{0} Updates übersprungen — klicken für Details",
+  "Update all apps (Ctrl+U)": "Alle Apps aktualisieren (Strg+U)",
+  "Update all apps (Ctrl+U) · 1 skipped": "Alle Apps aktualisieren (Strg+U) · 1 übersprungen",
+  "Update all apps (Ctrl+U) · {0} skipped": "Alle Apps aktualisieren (Strg+U) · {0} übersprungen",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Die Apps von „{0}“ aktualisieren (Strg+U: alle) · 1 übersprungen",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Die Apps von „{0}“ aktualisieren (Strg+U: alle) · {1} übersprungen"
 }

@@ -526,5 +526,14 @@
   "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper transcrit la parole en texte à l’aide du modèle installé ; En ligne envoie le son à OpenAI ou Groq ; Voxtype, Superwhisper et Omarchy tapent le texte eux-mêmes.",
   "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Pendant l’écoute, le microphone reste ouvert. Seuls de courts passages de parole sont transcrits à l’aide du modèle Whisper installé ; Maprisma Settings ne téléverse ni ne conserve vos enregistrements.",
   "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Les applications enregistrées de l’espace {0} ont changé. Vérifiez-les à nouveau avant d’activer le démarrage automatique.",
-  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilation Flutter obsolète effacé (build/native_assets/linux manquant)"
+  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilation Flutter obsolète effacé (build/native_assets/linux manquant)",
+  "1 skipped": "1 ignorée",
+  "{0} skipped": "{0} ignorées",
+  "1 update skipped — click to see why": "1 mise à jour ignorée — cliquer pour voir pourquoi",
+  "{0} updates skipped — click to see why": "{0} mises à jour ignorées — cliquer pour voir pourquoi",
+  "Update all apps (Ctrl+U)": "Mettre à jour toutes les apps (Ctrl+U)",
+  "Update all apps (Ctrl+U) · 1 skipped": "Mettre à jour toutes les apps (Ctrl+U) · 1 ignorée",
+  "Update all apps (Ctrl+U) · {0} skipped": "Mettre à jour toutes les apps (Ctrl+U) · {0} ignorées",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Mettre à jour les apps de « {0} » (Ctrl+U : toutes) · 1 ignorée",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Mettre à jour les apps de « {0} » (Ctrl+U : toutes) · {1} ignorées"
 }

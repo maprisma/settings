@@ -2070,7 +2070,16 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Saved apps for Workspace {0} changed. Review them again before enabling autostart.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)",
+    "1 skipped": "1 skipped",
+    "{0} skipped": "{0} skipped",
+    "1 update skipped — click to see why": "1 update skipped — click to see why",
+    "{0} updates skipped — click to see why": "{0} updates skipped — click to see why",
+    "Update all apps (Ctrl+U)": "Update all apps (Ctrl+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Update all apps (Ctrl+U) · 1 skipped",
+    "Update all apps (Ctrl+U) · {0} skipped": "Update all apps (Ctrl+U) · {0} skipped",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4142,7 +4151,16 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper wandelt Sprache mit dem installierten Modell in Text um; Online schickt den Ton an OpenAI oder Groq; Voxtype, Superwhisper und Omarchy tippen den Text selbst.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Während es zuhört, bleibt das Mikrofon offen. Nur kurze Sprachabschnitte werden mit dem installierten Whisper-Modell in Text umgewandelt; Maprisma Settings lädt deine Aufnahmen weder hoch noch speichert es sie.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Die gespeicherten Apps für Arbeitsbereich {0} haben sich geändert. Prüfe sie erneut, bevor du Autostart einschaltest.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: veralteten Flutter-Build-Cache gelöscht (build/native_assets/linux fehlte)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: veralteten Flutter-Build-Cache gelöscht (build/native_assets/linux fehlte)",
+    "1 skipped": "1 übersprungen",
+    "{0} skipped": "{0} übersprungen",
+    "1 update skipped — click to see why": "1 Update übersprungen — klicken für Details",
+    "{0} updates skipped — click to see why": "{0} Updates übersprungen — klicken für Details",
+    "Update all apps (Ctrl+U)": "Alle Apps aktualisieren (Strg+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Alle Apps aktualisieren (Strg+U) · 1 übersprungen",
+    "Update all apps (Ctrl+U) · {0} skipped": "Alle Apps aktualisieren (Strg+U) · {0} übersprungen",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Die Apps von „{0}“ aktualisieren (Strg+U: alle) · 1 übersprungen",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Die Apps von „{0}“ aktualisieren (Strg+U: alle) · {1} übersprungen"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6214,7 +6232,16 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper transcrit la parole en texte à l’aide du modèle installé ; En ligne envoie le son à OpenAI ou Groq ; Voxtype, Superwhisper et Omarchy tapent le texte eux-mêmes.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Pendant l’écoute, le microphone reste ouvert. Seuls de courts passages de parole sont transcrits à l’aide du modèle Whisper installé ; Maprisma Settings ne téléverse ni ne conserve vos enregistrements.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Les applications enregistrées de l’espace {0} ont changé. Vérifiez-les à nouveau avant d’activer le démarrage automatique.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilation Flutter obsolète effacé (build/native_assets/linux manquant)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilation Flutter obsolète effacé (build/native_assets/linux manquant)",
+    "1 skipped": "1 ignorée",
+    "{0} skipped": "{0} ignorées",
+    "1 update skipped — click to see why": "1 mise à jour ignorée — cliquer pour voir pourquoi",
+    "{0} updates skipped — click to see why": "{0} mises à jour ignorées — cliquer pour voir pourquoi",
+    "Update all apps (Ctrl+U)": "Mettre à jour toutes les apps (Ctrl+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Mettre à jour toutes les apps (Ctrl+U) · 1 ignorée",
+    "Update all apps (Ctrl+U) · {0} skipped": "Mettre à jour toutes les apps (Ctrl+U) · {0} ignorées",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Mettre à jour les apps de « {0} » (Ctrl+U : toutes) · 1 ignorée",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Mettre à jour les apps de « {0} » (Ctrl+U : toutes) · {1} ignorées"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8286,7 +8313,16 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper convierte la voz en texto usando el modelo instalado; En línea envía el audio a OpenAI o Groq; Voxtype, Superwhisper y Omarchy escriben el texto ellos mismos.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Mientras escucha, el micrófono queda abierto. Solo fragmentos cortos de voz se convierten en texto usando el modelo Whisper instalado; Maprisma Settings no sube ni guarda tus grabaciones.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Las aplicaciones guardadas del espacio {0} han cambiado. Revísalas de nuevo antes de activar el inicio automático.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: caché de compilación de Flutter obsoleta eliminada (faltaba build/native_assets/linux)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: caché de compilación de Flutter obsoleta eliminada (faltaba build/native_assets/linux)",
+    "1 skipped": "1 omitida",
+    "{0} skipped": "{0} omitidas",
+    "1 update skipped — click to see why": "1 actualización omitida — haz clic para ver por qué",
+    "{0} updates skipped — click to see why": "{0} actualizaciones omitidas — haz clic para ver por qué",
+    "Update all apps (Ctrl+U)": "Actualizar todas las apps (Ctrl+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Actualizar todas las apps (Ctrl+U) · 1 omitida",
+    "Update all apps (Ctrl+U) · {0} skipped": "Actualizar todas las apps (Ctrl+U) · {0} omitidas",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Actualizar las apps de «{0}» (Ctrl+U: todas) · 1 omitida",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Actualizar las apps de «{0}» (Ctrl+U: todas) · {1} omitidas"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10358,7 +10394,16 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper trasforma la voce in testo usando il modello installato; Online invia l’audio a OpenAI o Groq; Voxtype, Superwhisper e Omarchy scrivono il testo da sé.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Mentre ascolta, il microfono resta aperto. Solo brevi tratti di voce vengono trascritti usando il modello Whisper installato; Maprisma Settings non carica né salva le tue registrazioni.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Le app salvate per lo spazio {0} sono cambiate. Controllale di nuovo prima di attivare l’avvio automatico.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache di compilazione Flutter obsoleta rimossa (build/native_assets/linux mancante)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache di compilazione Flutter obsoleta rimossa (build/native_assets/linux mancante)",
+    "1 skipped": "1 saltata",
+    "{0} skipped": "{0} saltate",
+    "1 update skipped — click to see why": "1 aggiornamento saltato — fai clic per vedere perché",
+    "{0} updates skipped — click to see why": "{0} aggiornamenti saltati — fai clic per vedere perché",
+    "Update all apps (Ctrl+U)": "Aggiorna tutte le app (Ctrl+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Aggiorna tutte le app (Ctrl+U) · 1 saltata",
+    "Update all apps (Ctrl+U) · {0} skipped": "Aggiorna tutte le app (Ctrl+U) · {0} saltate",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Aggiorna le app di «{0}» (Ctrl+U: tutte) · 1 saltata",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Aggiorna le app di «{0}» (Ctrl+U: tutte) · {1} saltate"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -12430,7 +12475,16 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "O Whisper converte a fala em texto usando o modelo instalado; Online envia o áudio para a OpenAI ou a Groq; Voxtype, Superwhisper e Omarchy escrevem o texto eles próprios.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Enquanto ouve, o microfone fica aberto. Só pequenos trechos de fala são convertidos em texto usando o modelo Whisper instalado; o Maprisma Settings não envia nem guarda as suas gravações.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "As aplicações guardadas da área de trabalho {0} foram alteradas. Reveja-as novamente antes de ativar o início automático.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilação do Flutter desatualizado limpo (build/native_assets/linux em falta)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: cache de compilação do Flutter desatualizado limpo (build/native_assets/linux em falta)",
+    "1 skipped": "1 ignorada",
+    "{0} skipped": "{0} ignoradas",
+    "1 update skipped — click to see why": "1 atualização ignorada — clique para ver o motivo",
+    "{0} updates skipped — click to see why": "{0} atualizações ignoradas — clique para ver o motivo",
+    "Update all apps (Ctrl+U)": "Atualizar todas as apps (Ctrl+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Atualizar todas as apps (Ctrl+U) · 1 ignorada",
+    "Update all apps (Ctrl+U) · {0} skipped": "Atualizar todas as apps (Ctrl+U) · {0} ignoradas",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Atualizar as apps de «{0}» (Ctrl+U: todas) · 1 ignorada",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Atualizar as apps de «{0}» (Ctrl+U: todas) · {1} ignoradas"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -14502,7 +14556,16 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper zet spraak om in tekst met het geïnstalleerde model; Online stuurt de audio naar OpenAI of Groq; Voxtype, Superwhisper en Omarchy typen de tekst zelf.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Terwijl het luistert, blijft de microfoon open. Alleen korte stukjes spraak worden omgezet in tekst met het geïnstalleerde Whisper-model; Maprisma Settings uploadt of bewaart je opnamen niet.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "De opgeslagen apps voor werkblad {0} zijn gewijzigd. Bekijk ze opnieuw voordat je automatisch starten inschakelt.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: verouderde Flutter-buildcache gewist (build/native_assets/linux ontbrak)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: verouderde Flutter-buildcache gewist (build/native_assets/linux ontbrak)",
+    "1 skipped": "1 overgeslagen",
+    "{0} skipped": "{0} overgeslagen",
+    "1 update skipped — click to see why": "1 update overgeslagen — klik om te zien waarom",
+    "{0} updates skipped — click to see why": "{0} updates overgeslagen — klik om te zien waarom",
+    "Update all apps (Ctrl+U)": "Alle apps bijwerken (Ctrl+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Alle apps bijwerken (Ctrl+U) · 1 overgeslagen",
+    "Update all apps (Ctrl+U) · {0} skipped": "Alle apps bijwerken (Ctrl+U) · {0} overgeslagen",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · 1 overgeslagen",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "De apps van ‘{0}’ bijwerken (Ctrl+U: alle) · {1} overgeslagen"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -16574,6 +16637,15 @@ const catalogs = <String, Map<String, String>>{
     "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper zamienia mowę na tekst przy użyciu zainstalowanego modelu; Online wysyła dźwięk do OpenAI lub Groq; Voxtype, Superwhisper i Omarchy same wpisują tekst.",
     "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Podczas nasłuchiwania mikrofon pozostaje otwarty. Tylko krótkie fragmenty mowy są zamieniane na tekst przy użyciu zainstalowanego modelu Whisper; Maprisma Settings nie wysyła ani nie zapisuje Twoich nagrań.",
     "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Zapisane aplikacje dla obszaru {0} zmieniły się. Sprawdź je ponownie przed włączeniem autostartu.",
-    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: wyczyszczono przestarzałą pamięć podręczną kompilacji Flutter (brak build/native_assets/linux)"
+    "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: wyczyszczono przestarzałą pamięć podręczną kompilacji Flutter (brak build/native_assets/linux)",
+    "1 skipped": "1 pominięta",
+    "{0} skipped": "{0} pominiętych",
+    "1 update skipped — click to see why": "1 aktualizacja pominięta — kliknij, aby zobaczyć dlaczego",
+    "{0} updates skipped — click to see why": "{0} aktualizacji pominiętych — kliknij, aby zobaczyć dlaczego",
+    "Update all apps (Ctrl+U)": "Aktualizuj wszystkie aplikacje (Ctrl+U)",
+    "Update all apps (Ctrl+U) · 1 skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · 1 pominięta",
+    "Update all apps (Ctrl+U) · {0} skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · {0} pominiętych",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · 1 pominięta",
+    "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · {1} pominiętych"
   }
 };

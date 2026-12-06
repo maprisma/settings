@@ -466,6 +466,60 @@ exit 0''');
     expect(File(p.join(repo, 'NEW')).existsSync(), isTrue);
   });
 
+  test('update pulls when behind with only untracked files, but skips pull when tracked files are modified', () async {
+    final c = core();
+    expect((await run(c, 'install'))['state'], 'succeeded');
+    final repo = p.join(w.projects, 'fake-app');
+    final bare = p.join(w.dir, 'remotes', 'fake-app.git');
+    Directory(p.dirname(bare)).createSync(recursive: true);
+    w.git(w.dir, ['init', '-q', '--bare', bare]);
+    w.git(repo, ['remote', 'add', 'origin', bare]);
+    w.git(repo, ['push', '-q', '-u', 'origin', 'main']);
+
+    // Untracked-only cache file (e.g. tools/__pycache__/x.pyc) must NOT block git pull --ff-only
+    // and mutating it afterward must NOT trigger sourceDiffers or a repeated rebuild.
+    w.writeFile(p.join(repo, 'tools/__pycache__/x.pyc'), 'bytecode');
+    w.pushUpstreamCommit('fake-app');
+    await c.call('git.fetch', {'id': 'fake', 'force': true});
+    var job = await run(c, 'update');
+    expect(job['state'], 'succeeded', reason: log(job));
+    expect(log(job), contains('git pull --ff-only'));
+    expect(File(p.join(repo, 'NEW')).existsSync(), isTrue);
+    w.writeFile(p.join(repo, 'tools/__pycache__/x.pyc'), 'bytecode-updated');
+    var st = appOf(await c.call('apps.list'), 'fake');
+    expect(st['updates']['sourceDiffers'], isFalse);
+    // The optional icon makes it fully installed so the up-to-date short-cut applies.
+    w.writeFile(p.join(w.paths.icons, 'io.test.Fake-symbolic.svg'), '<svg/>');
+    var noop = await run(c, 'update');
+    expect(noop['state'], 'succeeded', reason: log(noop));
+    expect((noop['result'] as Map)['up_to_date'], isTrue);
+
+    // Colliding untracked file: git pull --ff-only fails safely without overwriting it.
+    final other = p.join(w.dir, 'other-fake-2');
+    w.git(w.dir, ['clone', '-q', bare, other]);
+    File(p.join(other, 'COLLIDE')).writeAsStringSync('from-upstream\n');
+    w.git(other, ['add', '.']);
+    w.git(other, ['commit', '-q', '-m', 'upstream 2']);
+    w.git(other, ['push', '-q', 'origin', 'main']);
+    final localCollide = File(p.join(repo, 'COLLIDE'))..writeAsStringSync('keep-local\n');
+    await c.call('git.fetch', {'id': 'fake', 'force': true});
+    final headBeforeCollide = w.head('fake-app');
+    job = await run(c, 'update');
+    expect(job['state'], 'failed', reason: log(job));
+    expect((job['result'] as Map)['code'], 'pull_failed');
+    expect(localCollide.readAsStringSync(), 'keep-local\n');
+    expect(w.head('fake-app'), headBeforeCollide);
+    localCollide.deleteSync();
+
+    // Modifying a tracked file MUST still block git pull --ff-only.
+    File(p.join(repo, 'README')).writeAsStringSync('local edit\n');
+    final headBefore = w.head('fake-app');
+    job = await run(c, 'update');
+    expect(job['state'], 'succeeded', reason: log(job));
+    expect(log(job), contains('uncommitted changes, no pull'));
+    expect(w.head('fake-app'), headBefore);
+  });
+
   test('remove: plan first; a changed and a foreign file stay, settings only when asked, shared never', () async {
     final c = core();
     expect((await run(c, 'install'))['state'], 'succeeded');

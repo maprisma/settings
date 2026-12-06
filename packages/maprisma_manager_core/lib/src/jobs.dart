@@ -786,7 +786,7 @@ final class JobEngine {
       final g2 = gh == null ? g : await ctx.git.inspect(repo, folder);
       if (g2.upstream == null) {
         r.log.note(trf('{0}: no upstream, built as it is', [repo]));
-      } else if (g2.dirty != false) {
+      } else if (g2.hasTrackedChanges != false) {
         r.log.note(trf('{0}: uncommitted changes, no pull; built as it is', [repo]));
       } else if (g2.relation == Relation.behind) {
         r.log.note(trf('{0}: git pull --ff-only ({1} new from {2})', [repo, g2.behind, g2.upstream]));
@@ -1140,7 +1140,7 @@ final class JobEngine {
         final now = await ctx.git.inspect(repo, folder);
         if (now.branch == null) {
           why = tr('detached HEAD');
-        } else if (now.dirty != false) {
+        } else if (now.hasTrackedChanges != false) {
           why = tr('uncommitted changes');
         } else if (now.head != g.head || now.branch != g.branch) {
           why = tr('the folder changed while checking');

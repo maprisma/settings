@@ -301,7 +301,7 @@ final class StatusReader {
       }
       upstreamNew = (upstreamNew ?? 0) + n;
       if (g.relation == Relation.diverged) upstreamNotes.add(trf('{0}: diverged from {1}', [input.repo, g.upstream]));
-      if (n > 0 && g.dirty != false) upstreamNotes.add(trf('{0}: uncommitted changes, no pull', [input.repo]));
+      if (n > 0 && g.hasTrackedChanges != false) upstreamNotes.add(trf('{0}: uncommitted changes, no pull', [input.repo]));
     }
 
     // Where it exists, and what GitHub has (as of the last fetch / github.refresh).
@@ -333,7 +333,10 @@ final class StatusReader {
       if (n == null) continue;
       githubNew = (githubNew ?? 0) + n;
       if (cmp['relation'] == 'diverged') githubNotes.add(trf('{0}: diverged from {1}: no fast-forward', [src['repo'], cmp['ref']]));
-      if (n > 0 && folder['dirty'] != false) githubNotes.add(trf('{0}: uncommitted changes: no fast-forward', [src['repo']]));
+      final g = gitInfos[src['repo']];
+      if (n > 0 && (g == null ? folder['dirty'] != false : g.hasTrackedChanges != false)) {
+        githubNotes.add(trf('{0}: uncommitted changes: no fast-forward', [src['repo']]));
+      }
     }
     final pkgVersion = components.map((c) => c.packageVersion).whereType<String>().firstOrNull;
     final installedVersion = pkgVersion ?? bundleVersion(app);

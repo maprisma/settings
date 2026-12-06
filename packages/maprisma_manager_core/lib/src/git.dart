@@ -49,6 +49,10 @@ final class GitInfo {
   final int? untracked;
   bool? get dirty => dirtyTracked == null || untracked == null ? null : dirtyTracked! > 0 || untracked! > 0;
 
+  /// Whether tracked files have uncommitted changes (null when git status failed).
+  /// Untracked-only files (e.g. build/bytecode caches) do not block fast-forward pulls or "Update all".
+  bool? get hasTrackedChanges => dirtyTracked == null ? null : dirtyTracked! > 0;
+
   /// e.g. `origin/main`; null = none configured.
   final String? upstream;
   final String? upstreamRemote;
@@ -152,8 +156,18 @@ final class Git {
     final errors = <String>[];
     if (results[2].ok) {
       final lines = [for (final l in results[2].stdout.split('\n')) if (l.length >= 3) l];
-      untracked = lines.where((l) => l.startsWith('??')).length;
-      tracked = lines.length - untracked;
+      var trackedCount = 0;
+      var untrackedCount = 0;
+      for (final l in lines) {
+        if (l.startsWith('??')) {
+          final rel = l.substring(3).trim();
+          if (!_isCachePath(rel)) untrackedCount++;
+        } else {
+          trackedCount++;
+        }
+      }
+      tracked = trackedCount;
+      untracked = untrackedCount;
     } else {
       errors.add(tr('git status failed'));
     }
@@ -237,7 +251,9 @@ final class Git {
     for (var i = 0; i < fields.length; i++) {
       final f = fields[i];
       if (f.length < 4) continue;
-      changed.add(f.substring(3));
+      final rel = f.substring(3);
+      if (f.startsWith('??') && _isCachePath(rel)) continue;
+      changed.add(rel);
       if (f[0] == 'R' || f[0] == 'C') i++; // the original path follows
     }
     if (changed.isEmpty) return 'tree:${tree.stdout.trim()}';
@@ -334,6 +350,12 @@ final class Git {
     extraEnv: _gitEnv,
     timeout: const Duration(seconds: 60),
   );
+}
+
+bool _isCachePath(String rel) {
+  final clean = rel.endsWith('/') ? rel.substring(0, rel.length - 1) : rel;
+  if (clean.split('/').any((part) => part == '__pycache__')) return true;
+  return clean.endsWith('.pyc') || clean.endsWith('.pyo');
 }
 
 bool _same(String a, String b) {

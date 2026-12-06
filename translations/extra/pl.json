@@ -526,5 +526,14 @@
   "Whisper turns speech into text using the installed model; Online sends the audio to OpenAI or Groq; Voxtype, Superwhisper and Omarchy type the text themselves.": "Whisper zamienia mowę na tekst przy użyciu zainstalowanego modelu; Online wysyła dźwięk do OpenAI lub Groq; Voxtype, Superwhisper i Omarchy same wpisują tekst.",
   "While it listens, the microphone stays open. Only short stretches of speech are turned into text using the installed Whisper model; Maprisma Settings does not upload or store your recordings.": "Podczas nasłuchiwania mikrofon pozostaje otwarty. Tylko krótkie fragmenty mowy są zamieniane na tekst przy użyciu zainstalowanego modelu Whisper; Maprisma Settings nie wysyła ani nie zapisuje Twoich nagrań.",
   "Saved apps for Workspace {0} changed. Review them again before enabling autostart.": "Zapisane aplikacje dla obszaru {0} zmieniły się. Sprawdź je ponownie przed włączeniem autostartu.",
-  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: wyczyszczono przestarzałą pamięć podręczną kompilacji Flutter (brak build/native_assets/linux)"
+  "{0}: cleared stale Flutter build cache (missing build/native_assets/linux)": "{0}: wyczyszczono przestarzałą pamięć podręczną kompilacji Flutter (brak build/native_assets/linux)",
+  "1 skipped": "1 pominięta",
+  "{0} skipped": "{0} pominiętych",
+  "1 update skipped — click to see why": "1 aktualizacja pominięta — kliknij, aby zobaczyć dlaczego",
+  "{0} updates skipped — click to see why": "{0} aktualizacji pominiętych — kliknij, aby zobaczyć dlaczego",
+  "Update all apps (Ctrl+U)": "Aktualizuj wszystkie aplikacje (Ctrl+U)",
+  "Update all apps (Ctrl+U) · 1 skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · 1 pominięta",
+  "Update all apps (Ctrl+U) · {0} skipped": "Aktualizuj wszystkie aplikacje (Ctrl+U) · {0} pominiętych",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · 1 skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · 1 pominięta",
+  "Update the apps of \"{0}\" (Ctrl+U: all) · {1} skipped": "Zaktualizuj aplikacje z „{0}” (Ctrl+U: wszystkie) · {1} pominiętych"
 }

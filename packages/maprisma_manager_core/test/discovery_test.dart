@@ -207,4 +207,130 @@ void main() {
         throwsA(isA<RouteError>().having((e) => e.code, 'code', 'exists')));
     expect(Directory(p.join(w.projects, 'maprisma-launcher')).existsSync(), isFalse);
   });
+
+  test('notAnApp excludes non-app org repos and prefixes', () async {
+    for (final name in [
+      'website',
+      'maprisma-kit',
+      'maprisma-kit-rs',
+      'maprisma-addons',
+      'maprisma-de-redirect',
+      'maprisma-kwin-scripts',
+      'libcosmic',
+      'macos-theme',
+      'omarchy-maprisma',
+      'aur-maprisma-bin',
+      'maprisma',
+    ]) {
+      expect(notAnApp(name), isTrue, reason: name);
+    }
+    expect(notAnApp('clock'), isFalse);
+    expect(notAnApp('maprisma-notes'), isFalse);
+
+    final core = w.core();
+    core.ctx.github.http = org([
+      orgRepo('website'),
+      orgRepo('maprisma-kit'),
+      orgRepo('maprisma-kit-rs'),
+      orgRepo('maprisma-addons'),
+      orgRepo('maprisma-de-redirect'),
+      orgRepo('maprisma-kwin-scripts'),
+      orgRepo('libcosmic'),
+      orgRepo('macos-launcher'),
+      orgRepo('aur-maprisma'),
+      orgRepo('clock', description: 'Ready clock app'),
+    ], <String>[]);
+    await core.call('github.refresh', {'force': true});
+    final apps = ((await core.call('discovered.list'))['apps'] as List).cast<Map<String, dynamic>>();
+    expect([for (final a in apps) a['name']], ['clock']);
+  });
+
+  test('discovered org apps include release readiness info fetched by github.refresh', () async {
+    final core = w.core();
+    final calls = <String>[];
+    core.ctx.github.http = restFixture({
+      'orgs/maprisma/repos': (200, [
+        orgRepo('clock', description: 'Ready clock'),
+        orgRepo('draft-app', description: 'No release yet'),
+        orgRepo('beta-app', description: 'Prerelease only'),
+        orgRepo('website', description: 'Not an app'),
+      ]),
+      'repos/maprisma/clock/releases/latest': (200, {
+        'tag_name': 'v0.3.0',
+        'name': 'v0.3.0',
+        'published_at': '2026-11-10T10:00:00Z',
+        'html_url': 'https://github.com/maprisma/clock/releases/tag/v0.3.0',
+        'prerelease': false,
+        'assets': const [],
+      }),
+      'repos/maprisma/beta-app/releases/latest': (200, {
+        'tag_name': 'v0.1.0-beta.1',
+        'name': 'v0.1.0-beta.1',
+        'published_at': '2026-11-10T10:00:00Z',
+        'html_url': 'https://github.com/maprisma/beta-app/releases/tag/v0.1.0-beta.1',
+        'prerelease': true,
+        'assets': const [],
+      }),
+    }, calls);
+    await core.call('github.refresh', {'force': true});
+    expect(calls, contains('repos/maprisma/clock/releases/latest'));
+    expect(calls, isNot(contains('repos/maprisma/website/releases/latest')));
+
+    final apps = ((await core.call('discovered.list'))['apps'] as List).cast<Map<String, dynamic>>();
+    Map<String, dynamic> named(String n) => apps.firstWhere((a) => a['name'] == n);
+
+    final clockGh = named('clock')['github'] as Map;
+    expect(clockGh['hasRelease'], isTrue);
+    expect(clockGh['ready'], isTrue);
+    expect((clockGh['release'] as Map)['tag'], 'v0.3.0');
+
+    final draftGh = named('draft-app')['github'] as Map;
+    expect(draftGh['hasRelease'], isFalse);
+    expect(draftGh['ready'], isFalse);
+    expect(draftGh['release'], isNull);
+
+    final betaGh = named('beta-app')['github'] as Map;
+    expect(betaGh['hasRelease'], isTrue);
+    expect(betaGh['ready'], isFalse);
+    expect((betaGh['release'] as Map)['tag'], 'v0.1.0-beta.1');
+  });
+
+  test('discovered release checks respect throttle, REST budget cap, and rate-limit/offline stop', () async {
+    var now = DateTime.utc(2026, 11, 10, 12);
+    final core = w.core(clock: () => now);
+    final calls = <String>[];
+    final many = [for (var i = 0; i < 8; i++) orgRepo('newapp$i')];
+    core.ctx.github.http = restFixture({
+      'orgs/maprisma/repos': (200, many),
+      for (final s in core.ctx.github.slugs()) 'repos/$s': (200, {'html_url': 'https://github.com/$s', 'private': false, 'default_branch': 'main'}),
+    }, calls);
+    var r = await core.call('github.refresh', {'force': true});
+    final disc = (r['discovered'] as List).cast<Map>();
+    expect(disc, hasLength(8));
+    // REST budget cap is 6 per refresh; the remaining 2 are skipped with 'budget'.
+    expect(disc.where((e) => e['checked'] == true), hasLength(6));
+    expect(disc.where((e) => e['skipped'] == 'budget'), hasLength(2));
+
+    // A non-forced refresh within githubInterval skips the 6 recently checked repos without extra calls.
+    calls.clear();
+    now = now.add(const Duration(minutes: 5));
+    r = await core.call('github.refresh');
+    final disc2 = (r['discovered'] as List).cast<Map>();
+    expect(disc2.where((e) => e['skipped'] == 'recent'), hasLength(6));
+    expect(disc2.where((e) => e['checked'] == true), hasLength(2));
+
+    // Rate limit during discovered loop stops immediately and reports the rest as skipped.
+    now = now.add(const Duration(hours: 1));
+    calls.clear();
+    core.ctx.github.http = restFixture({
+      'orgs/maprisma/repos': (200, [orgRepo('newapp0'), orgRepo('newapp1')]),
+      for (final s in core.ctx.github.slugs()) 'repos/$s': (200, {'html_url': 'https://github.com/$s', 'private': false, 'default_branch': 'main'}),
+      'repos/maprisma/newapp0/releases/latest': (403, {'message': 'API rate limit exceeded'}),
+    }, calls, headers: {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1794225600'});
+    r = await core.call('github.refresh', {'force': true});
+    final disc3 = (r['discovered'] as List).cast<Map>();
+    expect(disc3[0]['error'], startsWith('rate limited'));
+    expect(disc3[1]['skipped'], startsWith('rate limited'));
+    expect(calls, isNot(contains('repos/maprisma/newapp1/releases/latest')));
+  });
 }
