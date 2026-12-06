@@ -10,7 +10,7 @@ import 'page_shots.dart';
 
 const _dark = {'background': '#1a2234', 'foreground': '#cdd6ee', 'accent': '#4dd6c8', 'muted': '#a0a9c0'};
 
-Map<String, dynamic> _item(String kind, String section, String id, String name, {String version = '', String description = '', String source = 'user', String? state, String path = '/p', List<String> agents = const []}) => {
+Map<String, dynamic> _item(String kind, String section, String id, String name, {String version = '', String description = '', String source = 'user', String? state, String path = '/p', List<String> agents = const [], List<String> actions = const []}) => {
   'key': '$kind:$id',
   'kind': kind,
   'section': section,
@@ -24,15 +24,16 @@ Map<String, dynamic> _item(String kind, String section, String id, String name, 
   'path': path,
   'agents': agents,
   'detail': '',
+  'actions': actions,
 };
 
 final _items = [
-  _item('kde_widget', 'desktop', 'com.maprisma.panel', 'Maprisma Icons', version: '1.0', description: 'The Maprisma apps in one row', state: 'in_use'),
+  _item('kde_widget', 'desktop', 'com.maprisma.panel', 'Maprisma Icons', version: '1.0', description: 'The Maprisma apps in one row', state: 'in_use', actions: ['remove']),
   _item('kde_widget', 'desktop', 'org.kde.plasma.folder', 'Folder', source: 'system', state: 'not_used'),
-  _item('kwin_script', 'desktop', 'maprisma-tiling', 'Maprisma Tiling', version: '1.0', description: 'Omarchy-style tiling', state: 'on'),
+  _item('kwin_script', 'desktop', 'maprisma-tiling', 'Maprisma Tiling', version: '1.0', description: 'Omarchy-style tiling', state: 'on', actions: ['disable', 'remove']),
   _item('kwin_effect', 'desktop', 'cube', 'Cube', source: 'system', state: 'off'),
   _item('maprisma_addon', 'maprisma', 'agent-claude', 'Claude Code', version: '2', description: 'Watches Claude Code', source: 'system', state: 'on'),
-  _item('maprisma_addon', 'maprisma', 'agent-codex', 'Codex', version: '1', source: 'system', state: 'off'),
+  _item('maprisma_addon', 'maprisma', 'agent-codex', 'Codex', version: '1', source: 'system', state: 'off', actions: ['enable']),
   _item('skill', 'ai', 'pdf', 'pdf', description: 'Work with PDF files', agents: ['claude', 'codex', 'shared']),
   _item('mcp', 'ai', 'ai-monitor', 'ai-monitor', description: 'maprisma-ai-monitor-mcp', path: '', agents: ['claude', 'gemini']),
 ];
@@ -53,6 +54,7 @@ void main() {
         'apps.list' => {'apps': <Object>[], 'desktop': 'kde'},
         'plugins.list' => {'desktop': 'kde', 'items': _items},
         'plugins.open_folder' => {'opened': true},
+        'plugins.act' => {'key': params['key'], 'action': params['action']},
         'jobs.list' => {'jobs': <Object>[]},
         _ => {},
       };
@@ -108,5 +110,40 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('plugins-filter')), 'nothing like this');
     await tester.pumpAndSettle();
     expect(find.text('No plugin matches "nothing like this"'), findsOneWidget);
+  });
+
+  testWidgets('actions from the menu: switch off, an add-on on, uninstall only after asking', (tester) async {
+    final calls = await open(tester);
+    Future<void> pick(String key, String action) async {
+      await tester.tap(find.descendant(of: find.byKey(ValueKey('plugin-$key')), matching: find.byIcon(Icons.more_vert)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('plugin-menu-$action')));
+      await tester.pumpAndSettle();
+    }
+
+    List<Map<String, dynamic>> acts() => [for (final c in calls) if (c.$1 == 'plugins.act') c.$2];
+    final loads = calls.where((c) => c.$1 == 'plugins.list').length;
+
+    await pick('kwin_script:maprisma-tiling', 'disable');
+    expect(acts(), [{'key': 'kwin_script:maprisma-tiling', 'action': 'disable'}]);
+    expect(find.text('"Maprisma Tiling" is off'), findsOneWidget);
+    expect(calls.where((c) => c.$1 == 'plugins.list').length, loads + 1, reason: 'the list is read again');
+
+    await pick('maprisma_addon:agent-codex', 'enable');
+    expect(acts().last, {'key': 'maprisma_addon:agent-codex', 'action': 'enable'});
+    expect(find.text('Saved. Maprisma uses it from its next start.'), findsOneWidget);
+
+    // Uninstall asks first (the widget is on a panel: the question says so); Cancel does nothing
+    await pick('kde_widget:com.maprisma.panel', 'remove');
+    expect(find.byKey(const ValueKey('plugin-remove-dialog')), findsOneWidget);
+    expect(find.textContaining('on a panel or the desktop'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(acts(), hasLength(2));
+    await pick('kde_widget:com.maprisma.panel', 'remove');
+    await tester.tap(find.byKey(const ValueKey('plugin-remove-confirm')));
+    await tester.pumpAndSettle();
+    expect(acts().last, {'key': 'kde_widget:com.maprisma.panel', 'action': 'remove'});
+    expect(find.text('"Maprisma Icons" is uninstalled'), findsOneWidget);
   });
 }

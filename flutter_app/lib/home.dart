@@ -519,7 +519,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.applications => ApplicationsPage(key: const ValueKey('applications-page'), core: widget.core),
     Section.time => TimePage(key: const ValueKey('time-page'), core: widget.core),
     Section.about => AboutPage(key: const ValueKey('about-page'), core: widget.core),
-    Section.plugins => PluginsPage(key: const ValueKey('plugins-page'), core: widget.core),
+    Section.plugins => PluginsPage(key: const ValueKey('plugins-page'), core: widget.core, onOpenBar: () => open(Section.bar)),
     Section.settings => ManagerSettingsPage(
       key: const ValueKey('settings-page'),
       core: widget.core,

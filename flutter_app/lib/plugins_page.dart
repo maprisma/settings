@@ -17,10 +17,14 @@ typedef PluginItem = Map<String, dynamic>;
 /// desktop's own (KDE widgets and KWin scripts and effects, COSMIC applets, Hyprland plugins),
 /// Maprisma's add-ons, the AI agents' plugins, skills and MCP servers, and Omarchy's plugins.
 /// The desktop's built-in plugins are hidden until "Show built-in plugins". A row's ⋮ (or a
-/// right-click) shows its details, opens its folder or copies its name.
+/// right-click) switches it on or off, updates or removes it (what `plugins.list` offers for it;
+/// removing asks first), shows its details, opens its folder or copies its name.
 class PluginsPage extends StatefulWidget {
-  const PluginsPage({super.key, required this.core});
+  const PluginsPage({super.key, required this.core, this.onOpenBar});
   final CoreCall core;
+
+  /// Opens the Bar page (a COSMIC applet is put in or taken out of the panel there).
+  final VoidCallback? onOpenBar;
   @override
   State<PluginsPage> createState() => PluginsPageState();
 }
@@ -35,6 +39,9 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
   final filterFocus = FocusNode();
   String query = '';
   bool builtIn = false;
+
+  /// The plugin an action runs on (its row shows a spinner).
+  String? busy;
 
   @override
   void dispose() {
@@ -171,18 +178,104 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
     },
   );
 
+  static List<String> actionsOf(PluginItem i) => [for (final a in (i['actions'] as List?) ?? const []) '$a'];
+
+  static String actionName(String action, PluginItem i) => switch (action) {
+    'enable' => i['kind'] == 'omarchy_plugin' ? tr('Put in the bar') : tr('Switch on'),
+    'disable' => i['kind'] == 'omarchy_plugin' ? tr('Take out of the bar') : tr('Switch off'),
+    'update' => tr('Update'),
+    'remove' => i['kind'] == 'mcp' ? tr('Remove from Claude…') : tr('Uninstall…'),
+    'bar' => tr('Arrange on the Bar page'),
+    _ => action,
+  };
+
+  static IconData actionIcon(String action) => switch (action) {
+    'enable' => Icons.toggle_on_outlined,
+    'disable' => Icons.toggle_off_outlined,
+    'update' => Icons.arrow_circle_up,
+    'remove' => Icons.delete_outline,
+    'bar' => Icons.view_week_outlined,
+    _ => Icons.play_arrow_outlined,
+  };
+
+  /// What removing [i] does, for the question before it.
+  static String removeNote(PluginItem i) => switch (i['kind']) {
+    'kde_widget' => i['state'] == 'in_use'
+        ? tr('It is on a panel or the desktop now; Plasma shows a note in its place until you take it off.')
+        : tr('Its files are deleted.'),
+    'kwin_script' || 'kwin_effect' => tr('KWin stops using it and its files are deleted.'),
+    'claude_plugin' => tr('Claude Code uninstalls it; you can install it again from its marketplace.'),
+    'mcp' => tr("Claude Code forgets this server; the program itself and other agents' settings stay."),
+    'omarchy_plugin' => tr('Omarchy takes it out of the bar and deletes its folder.'),
+    _ => '',
+  };
+
+  Future<void> run(PluginItem i, String action) async {
+    if (action == 'bar') {
+      widget.onOpenBar?.call();
+      return;
+    }
+    if (action == 'remove') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const ValueKey('plugin-remove-dialog'),
+          title: Text(trf('Uninstall "{0}"?', [i['name']])),
+          content: Text(removeNote(i)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+            FilledButton(
+              key: const ValueKey('plugin-remove-confirm'),
+              style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error, foregroundColor: Theme.of(context).colorScheme.onError),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(tr('Uninstall')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => busy = '${i['key']}');
+    try {
+      await core('plugins.act', {'key': i['key'], 'action': action});
+      if (!mounted) return;
+      tellOn(this, switch (action) {
+        'remove' => trf('"{0}" is uninstalled', [i['name']]),
+        'update' => trf('"{0}" is up to date', [i['name']]),
+        _ when i['kind'] == 'maprisma_addon' => tr('Saved. Maprisma uses it from its next start.'),
+        'enable' => trf('"{0}" is on', [i['name']]),
+        _ => trf('"{0}" is off', [i['name']]),
+      });
+    } on ServiceError catch (e) {
+      tellOn(this, failure(e));
+    } finally {
+      if (mounted) setState(() => busy = null);
+    }
+    await load();
+  }
+
   Future<void> menu(PluginItem i, Offset at) async {
     final hasPath = '${i['path'] ?? ''}'.isNotEmpty;
+    final actions = actionsOf(i);
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
       items: [
+        for (final a in actions)
+          PopupMenuItem(
+            key: ValueKey('plugin-menu-$a'),
+            value: 'act:$a',
+            enabled: busy == null,
+            child: _menuLine(actionIcon(a), actionName(a, i)),
+          ),
+        if (actions.isNotEmpty) const PopupMenuDivider(),
         PopupMenuItem(value: 'details', child: _menuLine(Icons.info_outline, tr('Details…'))),
         if (hasPath) PopupMenuItem(value: 'folder', child: _menuLine(Icons.folder_open_outlined, tr('Open folder'))),
         PopupMenuItem(value: 'copy', child: _menuLine(Icons.copy, tr('Copy the name'))),
       ],
     );
     if (!mounted) return;
+    if (choice != null && choice.startsWith('act:')) return run(i, choice.substring(4));
     switch (choice) {
       case 'details':
         await showDetails(i);
@@ -280,6 +373,8 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
                   Text(version, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
                 _state(i['state'] as String?),
+                if (busy == i['key'])
+                  const Padding(padding: EdgeInsets.only(left: 8), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))),
               ],
             ),
             subtitle: Row(

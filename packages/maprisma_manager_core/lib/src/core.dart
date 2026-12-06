@@ -390,6 +390,12 @@ final class CoreService {
       'about.get': (_) => about.get(),
       // The Plugins page: desktop plugins, Maprisma add-ons, AI agent plugins, Omarchy plugins.
       'plugins.list': (_) => plugins.list(),
+      // Switches, updates or removes a plugin: one of the actions plugins.list gave it.
+      'plugins.act': (params) {
+        final key = params['key'], action = params['action'];
+        if (key is! String || action is! String) throw RouteError('bad_params', 'key, action');
+        return plugins.act(key, action);
+      },
       // A plugin's folder (one plugins.list found), opened with xdg-open.
       'plugins.open_folder': (params) async {
         final key = params['key'];

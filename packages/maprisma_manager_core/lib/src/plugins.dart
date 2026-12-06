@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:maprisma_core_kit/files.dart' show withFileLock;
 import 'package:path/path.dart' as p;
 
 import 'bar_cosmic.dart';
 import 'catalog_model.dart';
 import 'context.dart';
+import 'translations.dart';
 
 /// The Plugins page (read side): everything that plugs into something on this PC, in four
 /// sections.
@@ -148,7 +150,115 @@ final class PluginsService {
       ..addAll(skills())
       ..addAll(mcpServers())
       ..addAll(await omarchyPlugins());
+    for (final i in items) {
+      i['actions'] = actionsFor(i);
+    }
     return {'desktop': ctx.desktop.name, 'items': items};
+  }
+
+  // ---- Actions ----
+
+  bool _has(String tool) => ctx.runner.which(tool) != null;
+
+  /// What can be done to [i] here: `enable` / `disable` (the one that changes its state),
+  /// `update`, `remove` (only what the user installed, never the desktop's or a package's own),
+  /// and `bar` (a COSMIC applet: placed on the Bar page). Each only when its tool is there.
+  List<String> actionsFor(Map<String, Object?> i) {
+    final state = i['state'], user = i['source'] == 'user';
+    final toggle = [if (state == 'off') 'enable', if (state == 'on') 'disable'];
+    return switch (i['kind']) {
+      'kwin_script' || 'kwin_effect' => [
+        if (_has('kwriteconfig6')) ...toggle,
+        if (user && _has('kpackagetool6')) 'remove',
+      ],
+      'kde_widget' => [if (user && _has('kpackagetool6')) 'remove'],
+      'cosmic_applet' => ['bar'],
+      'maprisma_addon' => toggle,
+      'claude_plugin' => [if (_has('claude')) ...[...toggle, 'update', 'remove']],
+      'mcp' => [if (_has('claude') && (i['agents'] as List).contains('claude')) 'remove'],
+      'omarchy_plugin' => [
+        if (_has('omarchy')) ...[...toggle, 'update', if (user) 'remove'],
+      ],
+      _ => const <String>[],
+    };
+  }
+
+  /// Runs [action] on the plugin [key] (as plugins.list gave it); the action must be one of its
+  /// `actions`. Returns the plugin as it is afterwards (null: gone).
+  Future<Map<String, Object?>> act(String key, String action) async {
+    final before = ((await list())['items'] as List).cast<Map<String, Object?>>();
+    final i = before.where((x) => x['key'] == key).firstOrNull;
+    if (i == null) throw RouteError('not_found', trf('no plugin {0}', [key]));
+    if (!(i['actions'] as List).contains(action) || action == 'bar') {
+      throw RouteError('bad_params', trf('{0} can not do "{1}" here', [i['name'], action]));
+    }
+    final id = i['id'] as String, on = action == 'enable';
+    switch ('${i['kind']}:$action') {
+      case 'kwin_script:enable' || 'kwin_script:disable' || 'kwin_effect:enable' || 'kwin_effect:disable':
+        await _run(['kwriteconfig6', '--file', 'kwinrc', '--group', 'Plugins', '--key', '${id}Enabled', '$on']);
+        // KWin loads or unloads it now; without a running KWin it does so at the next start.
+        if (_has('qdbus6')) await ctx.runner.run(['qdbus6', 'org.kde.KWin', '/KWin', 'reconfigure'], timeout: const Duration(seconds: 8));
+      case 'kwin_script:remove':
+        await _run(['kpackagetool6', '--type', 'KWin/Script', '--remove', id]);
+      case 'kwin_effect:remove':
+        await _run(['kpackagetool6', '--type', 'KWin/Effect', '--remove', id]);
+      case 'kde_widget:remove':
+        await _run(['kpackagetool6', '--type', 'Plasma/Applet', '--remove', id]);
+      case 'maprisma_addon:enable' || 'maprisma_addon:disable':
+        _setAddon(id, on);
+      case 'claude_plugin:enable' || 'claude_plugin:disable' || 'claude_plugin:update':
+        await _run(['claude', 'plugin', action, id], timeout: const Duration(minutes: 2));
+      case 'claude_plugin:remove':
+        await _run(['claude', 'plugin', 'uninstall', id], timeout: const Duration(minutes: 2));
+      case 'mcp:remove':
+        await _run(['claude', 'mcp', 'remove', id, '--scope', 'user']);
+      case 'omarchy_plugin:enable' || 'omarchy_plugin:disable':
+        await _run(['omarchy', 'plugin', action, id]);
+      case 'omarchy_plugin:update':
+        await _run(['omarchy', 'plugin', 'update', id, '--yes'], timeout: const Duration(minutes: 3));
+      case 'omarchy_plugin:remove':
+        await _run(['omarchy', 'plugin', 'remove', id, '--yes'], timeout: const Duration(minutes: 2));
+      default:
+        throw RouteError('bad_params', action);
+    }
+    final after = ((await list())['items'] as List).cast<Map<String, Object?>>();
+    return {'key': key, 'action': action, 'item': after.where((x) => x['key'] == key).firstOrNull};
+  }
+
+  Future<void> _run(List<String> argv, {Duration timeout = const Duration(seconds: 30)}) async {
+    final r = await ctx.runner.run(argv, timeout: timeout);
+    if (r.ok) return;
+    final lines = '${r.stderr}\n${r.stdout}'.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+    throw RouteError('failed', lines.isEmpty ? trf('{0} ended with code {1}', [argv.first, r.code]) : lines.last);
+  }
+
+  /// Maprisma's add-on switch: `addons_enabled` and `addons_off` in ~/.config/maprisma/settings.json,
+  /// under the lock Maprisma takes for it (flock on settings.json.lock), every other key kept.
+  void _setAddon(String id, bool on) {
+    final file = p.join(_config, 'maprisma/settings.json');
+    withFileLock('$file.lock', () {
+      Object? saved;
+      try {
+        saved = jsonDecode(File(file).readAsStringSync());
+      } on PathNotFoundException {
+        saved = <String, Object?>{};
+      } on FormatException {
+        throw RouteError('failed', tr("Maprisma's settings file is not readable"));
+      }
+      if (saved is! Map) throw RouteError('failed', tr("Maprisma's settings file is not readable"));
+      final m = Map<String, Object?>.from(saved);
+      List<String> ids(String k) => [...((m[k] as List?) ?? const []).whereType<String>()];
+      final enabled = ids('addons_enabled')..remove(id);
+      final off = ids('addons_off')..remove(id);
+      if (on) {
+        enabled.add(id);
+      } else {
+        off.add(id);
+      }
+      m['addons_enabled'] = enabled..sort();
+      m['addons_off'] = off..sort();
+      atomicWrite(file, '${const JsonEncoder.withIndent('  ').convert(m)}\n');
+    });
   }
 
   // ---- KDE ----

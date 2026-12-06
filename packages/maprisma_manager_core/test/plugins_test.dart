@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
 import 'package:path/path.dart' as p;
@@ -112,6 +113,93 @@ void main() {
     final all = await items('Hyprland');
     expect(one(all, 'omarchy_plugin:ubruckhaus.wlan-monitor'), allOf(containsPair('name', 'WLAN Monitor'), containsPair('state', 'on'), containsPair('section', 'omarchy')));
     expect(one(all, 'omarchy_plugin:ubruckhaus.hue')['state'], 'off');
+  });
+
+  group('actions', () {
+    // A fake tool: its arguments go to $HOME/calls, one line per call; FAIL=1 makes it fail.
+    void tool(String name) => w.fake(name, r'''
+echo "${0##*/} $*" >> "$HOME/calls"
+if [ -n "$FAIL" ]; then echo "it broke" >&2; exit 3; fi''');
+    List<String> calls() {
+      final f = File(home('calls'));
+      return f.existsSync() ? f.readAsLinesSync() : const [];
+    }
+
+    Future<Map<String, dynamic>> act(String desktop, String key, String action, {Map<String, String> extra = const {}}) =>
+        w.core(desktop: desktop, extra: extra).call('plugins.act', {'key': key, 'action': action});
+
+    test('KDE: KWin scripts switched with kwriteconfig6 and reloaded; only the user\'s own can be removed', () async {
+      kpackage(home('.local/share/kwin/scripts'), 'maprisma-tiling', 'Maprisma Tiling');
+      kpackage(sys('/usr/share/kwin/scripts'), 'minimizeall', 'Minimize all');
+      kpackage(home('.local/share/plasma/plasmoids'), 'com.maprisma.panel', 'Maprisma Icons');
+      w.writeFile(home('.config/kwinrc'), '[Plugins]\nmaprisma-tilingEnabled=true\n');
+      for (final t in ['kwriteconfig6', 'qdbus6', 'kpackagetool6']) {
+        tool(t);
+      }
+      final all = await items('KDE');
+      expect(one(all, 'kwin_script:maprisma-tiling')['actions'], ['disable', 'remove']);
+      expect(one(all, 'kwin_script:minimizeall')['actions'], ['enable']);
+      expect(one(all, 'kde_widget:com.maprisma.panel')['actions'], ['remove']);
+
+      await act('KDE', 'kwin_script:maprisma-tiling', 'disable');
+      expect(calls(), ['kwriteconfig6 --file kwinrc --group Plugins --key maprisma-tilingEnabled false', 'qdbus6 org.kde.KWin /KWin reconfigure']);
+      await act('KDE', 'kde_widget:com.maprisma.panel', 'remove');
+      expect(calls().last, 'kpackagetool6 --type Plasma/Applet --remove com.maprisma.panel');
+      await expectLater(act('KDE', 'kwin_script:minimizeall', 'remove'), throwsA(isA<RouteError>()));
+      await expectLater(act('KDE', 'kwin_script:minimizeall', 'disable'), throwsA(isA<RouteError>()), reason: 'already off');
+    });
+
+    test('a failing tool reports its last line', () async {
+      kpackage(home('.local/share/kwin/scripts'), 'maprisma-tiling', 'Maprisma Tiling');
+      tool('kpackagetool6');
+      await expectLater(
+        act('KDE', 'kwin_script:maprisma-tiling', 'remove', extra: {'FAIL': '1'}),
+        throwsA(isA<RouteError>().having((e) => e.message, 'message', 'it broke')),
+      );
+    });
+
+    test('Maprisma add-ons: on/off written to Maprisma\'s settings, other keys kept', () async {
+      json(sys('/usr/lib/maprisma/addons/agent-codex/addon.json'), {'id': 'agent-codex', 'name': 'Codex'});
+      json(sys('/usr/lib/maprisma/addons/agent-claude/addon.json'), {'id': 'agent-claude', 'name': 'Claude'});
+      json(home('.config/maprisma/settings.json'), {'language': 'de', 'addons_enabled': ['agent-claude', 'agent-codex'], 'addons_off': ['agent-codex']});
+      final on = await act('COSMIC', 'maprisma_addon:agent-codex', 'enable');
+      expect((on['item'] as Map)['state'], 'on');
+      var saved = jsonDecode(File(home('.config/maprisma/settings.json')).readAsStringSync()) as Map;
+      expect(saved, {'language': 'de', 'addons_enabled': ['agent-claude', 'agent-codex'], 'addons_off': <String>[]});
+      await act('COSMIC', 'maprisma_addon:agent-claude', 'disable');
+      saved = jsonDecode(File(home('.config/maprisma/settings.json')).readAsStringSync()) as Map;
+      expect(saved['addons_off'], ['agent-claude']);
+      expect(saved['addons_enabled'], ['agent-codex']);
+    });
+
+    test('Claude plugins and MCP servers through the claude command; COSMIC applets go to the Bar page', () async {
+      json(home('.claude/plugins/installed_plugins.json'), {'plugins': {'easel@official': [{'version': '1'}]}});
+      json(home('.claude.json'), {'mcpServers': {'ai-monitor': {'command': 'x'}}});
+      json(home('.gemini/config/mcp_config.json'), {'mcpServers': {'only-gemini': {'command': 'y'}}});
+      w.writeFile(home('.local/share/applications/io.maprisma.Radio.desktop'), '[Desktop Entry]\nName=Radio\nX-CosmicApplet=true\n');
+      var all = await items('COSMIC');
+      expect(one(all, 'claude_plugin:easel@official')['actions'], isEmpty, reason: 'no claude command');
+      tool('claude');
+      all = await items('COSMIC');
+      expect(one(all, 'claude_plugin:easel@official')['actions'], ['disable', 'update', 'remove']);
+      expect(one(all, 'mcp:ai-monitor')['actions'], ['remove']);
+      expect(one(all, 'mcp:only-gemini')['actions'], isEmpty);
+      expect(one(all, 'cosmic_applet:io.maprisma.Radio')['actions'], ['bar']);
+      await act('COSMIC', 'claude_plugin:easel@official', 'remove');
+      await act('COSMIC', 'mcp:ai-monitor', 'remove');
+      expect(calls(), ['claude plugin uninstall easel@official', 'claude mcp remove ai-monitor --scope user']);
+      await expectLater(act('COSMIC', 'cosmic_applet:io.maprisma.Radio', 'bar'), throwsA(isA<RouteError>()));
+    });
+
+    test('Omarchy plugins through the omarchy command; the system\'s own are not removed', () async {
+      json(home('.config/omarchy/plugins/wlan/manifest.json'), {'id': 'ubruckhaus.wlan-monitor', 'name': 'WLAN Monitor'});
+      w.fake('omarchy-shell', 'echo \'[{"id":"ubruckhaus.wlan-monitor","enabled":true}]\'');
+      tool('omarchy');
+      expect(one(await items('Hyprland'), 'omarchy_plugin:ubruckhaus.wlan-monitor')['actions'], ['disable', 'update', 'remove']);
+      await act('Hyprland', 'omarchy_plugin:ubruckhaus.wlan-monitor', 'update');
+      await act('Hyprland', 'omarchy_plugin:ubruckhaus.wlan-monitor', 'remove');
+      expect(calls(), ['omarchy plugin update ubruckhaus.wlan-monitor --yes', 'omarchy plugin remove ubruckhaus.wlan-monitor --yes']);
+    });
   });
 
   test('an empty home lists nothing and fails nowhere', () async {
