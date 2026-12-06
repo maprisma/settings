@@ -104,6 +104,11 @@ esac
       await settle(tester);
     }
 
+    // The default groups by topic, named in the window's language; Settings last on its own.
+    expect(find.text('Apps & Windows'), findsOneWidget);
+    expect(find.text('Network'), findsOneWidget);
+    if (shotsDir != null) await saveShot(tester, 'sidebar-topics-900');
+
     // Network below Bluetooth: drag it down past Bluetooth's middle (rows are 32 + 8).
     expect(y('nav-network'), lessThan(y('nav-bluetooth')));
     final drag = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('nav-network'))));
@@ -115,12 +120,13 @@ esac
     await drag.up();
     await settle(tester);
     expect(y('nav-network'), greaterThan(y('nav-bluetooth')));
-    expect(pages().first.take(4), ['systemApps', 'apps', 'bluetooth', 'network']);
+    expect(pages()[1], ['bluetooth', 'network']);
+    expect(saved()[1]['topic'], 'network');
 
     // A new group below Apps (the page menu), then it gets a name and folds.
     await menu('nav-systemApps', 'nav-menu-add');
     expect(pages().first, ['systemApps']);
-    expect(pages()[1].first, 'apps');
+    expect(pages()[1], ['apps', 'applications', 'notifications', 'shortcuts']);
     await menu('nav-group-1', 'nav-menu-rename');
     await name('My pages');
     expect(saved()[1]['name'], 'My pages');
@@ -140,9 +146,8 @@ esac
     await menu('nav-group-0', 'nav-menu-delete');
     await tester.tap(find.byKey(const ValueKey('nav-delete-confirm')));
     await settle(tester);
-    expect(saved().length, 2);
-    expect(pages().first.take(2), ['apps', 'bluetooth']);
-    expect(pages().first, contains('systemApps'));
+    expect(saved().length, 7);
+    expect(pages().first, ['apps', 'applications', 'notifications', 'shortcuts', 'systemApps']);
 
     // New group at the bottom: empty, a place to drop pages.
     final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first);
@@ -154,7 +159,7 @@ esac
     expect(saved().last, {'name': 'Later', 'collapsed': false, 'pages': <String>[]});
     list.position.jumpTo(list.position.maxScrollExtent);
     await tester.pump();
-    expect(find.byKey(const ValueKey('nav-group-empty-2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-group-empty-7')), findsOneWidget);
 
     // Settings › Sidebar › Reset to default: the saved groups are removed.
     await nav(tester, 'settings');
@@ -164,7 +169,23 @@ esac
     await settle(tester);
     expect(saved(), isEmpty);
     expect(find.text('Later'), findsNothing);
+    final top = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first);
+    top.position.jumpTo(0);
+    await tester.pump();
+    expect(find.text('Apps & Windows'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('sidebar groups: the default groups by topic hold every page once', () {
+    final groups = ManagerHomeState.defaultGroups();
+    final all = [for (final g in groups) ...g.pages];
+    expect(all.toSet(), {for (final s in Section.values) s.name});
+    expect(all.length, Section.values.length);
+    expect(groups.last.pages, ['settings']);
+    expect(groups.last.shown, '');
+    expect([for (final g in groups.take(groups.length - 1)) g.shown].every((n) => n.isNotEmpty), isTrue);
+    expect(groups.first.toJson()['topic'], 'apps');
+    expect(ManagerHomeState.mergeGroups([for (final g in groups) g.toJson()]).map((g) => g.shown), groups.map((g) => g.shown));
   });
 
   test('sidebar groups: an older flat order becomes groups, new pages come in, pages move between groups', () {
@@ -229,7 +250,7 @@ esac""");
     final merged = ManagerHomeState.mergeOrder(['settings', '-', '-', 'gone', 'power', 'systemApps']);
     expect(merged.take(4), ['settings', '-', 'power', 'optimize']);
     expect(merged.where((e) => e != '-').toSet(), {for (final s in Section.values) s.name});
-    expect(ManagerHomeState.mergeOrder(null), [...Section.values.where((s) => s != Section.settings).map((s) => s.name), '-', 'settings']);
+    expect(ManagerHomeState.groupsFromOrder(ManagerHomeState.mergeOrder(null)).map((g) => g.pages), ManagerHomeState.defaultGroups().map((g) => g.pages));
   });
 
   for (final width in [900.0, 600.0]) {

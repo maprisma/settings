@@ -201,14 +201,14 @@ printf 'Server = https://refl.example/$repo/os/$arch\n' > "$last"''');
       'value': [
         {'name': '  My\ttools ', 'collapsed': true, 'pages': ['apps', 'optimize']},
         {'name': '', 'pages': <String>[]},
-        {'pages': ['settings']},
+        {'topic': 'system', 'pages': ['settings']},
       ],
     });
     final got = await core.call('settings.get');
     expect(got['sidebar_groups'], [
       {'name': 'My tools', 'collapsed': true, 'pages': ['apps', 'optimize']},
       {'name': '', 'collapsed': false, 'pages': <String>[]},
-      {'name': '', 'collapsed': false, 'pages': ['settings']},
+      {'name': '', 'topic': 'system', 'collapsed': false, 'pages': ['settings']},
     ]);
     expect(got['sidebar_order'], isNull);
     for (final bad in [
@@ -216,6 +216,7 @@ printf 'Server = https://refl.example/$repo/os/$arch\n' > "$last"''');
       [{'name': 'a', 'pages': ['apps']}, {'name': 'b', 'pages': ['apps']}],
       [{'name': 'a', 'pages': ['../x']}],
       [{'name': 1, 'pages': <String>[]}],
+      [{'topic': '../x', 'pages': <String>[]}],
       ['apps'],
     ]) {
       await expectLater(core.call('settings.set', {'key': 'sidebar_groups', 'value': bad}), throwsA(isA<RouteError>()), reason: '$bad');

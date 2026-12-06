@@ -20,6 +20,13 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.17.1" date="2026-12-06">
+      <description>
+        <ul>
+          <li>The sidebar is grouped by topic by default, as KDE, macOS and Windows group their settings: Apps &amp; Windows, Network, Appearance &amp; Style, Input &amp; Output, AI &amp; Voice, System, then Settings; the group names follow the language until renamed</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.17.0" date="2026-12-06">
       <description>
         <ul>

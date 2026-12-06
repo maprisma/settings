@@ -542,7 +542,6 @@
   "Click to fold · drag to move the group · right-click for its menu": "Klicken zum Einklappen · ziehen, um die Gruppe zu verschieben · Rechtsklick für ihr Menü",
   "Delete group": "Gruppe löschen",
   "Delete “{0}”?": "„{0}“ löschen?",
-  "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Seiten und Gruppen in der Seitenleiste ziehen; Rechtsklick oder ⋮, um eine Gruppe zu benennen, einzuklappen, zu verschieben oder zu löschen. Zurücksetzen stellt den Standard wieder her.",
   "Drag pages here": "Seiten hierher ziehen",
   "Drag to move the group · right-click for its menu": "Ziehen, um die Gruppe zu verschieben · Rechtsklick für ihr Menü",
   "Fold": "Einklappen",
@@ -567,5 +566,11 @@
   "Reset to default": "Auf Standard zurücksetzen",
   "Sidebar": "Seitenleiste",
   "Start a new group below": "Darunter eine neue Gruppe beginnen",
-  "The sidebar is back to its default groups and order.": "Die Seitenleiste hat wieder ihre Standardgruppen und -reihenfolge."
+  "The sidebar is back to its default groups and order.": "Die Seitenleiste hat wieder ihre Standardgruppen und -reihenfolge.",
+  "Apps & Windows": "Apps & Fenster",
+  "Appearance & Style": "Erscheinungsbild & Stil",
+  "Input & Output": "Eingabe & Ausgabe",
+  "AI & Voice": "KI & Sprache",
+  "Default groups by topic": "Standardgruppen nach Thema",
+  "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Seiten und Gruppen in der Seitenleiste ziehen; Rechtsklick oder ⋮, um eine Gruppe zu benennen, einzuklappen, zu verschieben oder zu löschen. Zurücksetzen gruppiert die Seiten wieder nach Thema."
 }

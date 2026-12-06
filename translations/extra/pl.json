@@ -542,7 +542,6 @@
   "Click to fold · drag to move the group · right-click for its menu": "Kliknij, aby zwinąć · przeciągnij, aby przenieść grupę · prawy klik otwiera menu",
   "Delete group": "Usuń grupę",
   "Delete “{0}”?": "Usunąć „{0}”?",
-  "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Przeciągaj strony i grupy na pasku bocznym; prawy klik lub ⋮, aby nazwać, zwinąć, przenieść lub usunąć grupę. Reset przywraca domyślne.",
   "Drag pages here": "Przeciągnij tu strony",
   "Drag to move the group · right-click for its menu": "Przeciągnij, aby przenieść grupę · prawy klik otwiera menu",
   "Fold": "Zwiń",
@@ -567,5 +566,11 @@
   "Reset to default": "Przywróć domyślne",
   "Sidebar": "Pasek boczny",
   "Start a new group below": "Zacznij nową grupę poniżej",
-  "The sidebar is back to its default groups and order.": "Pasek boczny ma znowu domyślne grupy i kolejność."
+  "The sidebar is back to its default groups and order.": "Pasek boczny ma znowu domyślne grupy i kolejność.",
+  "Apps & Windows": "Aplikacje i okna",
+  "Appearance & Style": "Wygląd i styl",
+  "Input & Output": "Wejście i wyjście",
+  "AI & Voice": "AI i głos",
+  "Default groups by topic": "Domyślne grupy według tematu",
+  "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Przeciągaj strony i grupy na pasku bocznym; prawy klik lub ⋮, aby nazwać, zwinąć, przenieść lub usunąć grupę. Reset znowu grupuje strony według tematu."
 }

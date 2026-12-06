@@ -157,7 +157,7 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                 title: Text(tr('Groups and order of the pages')),
-                subtitle: Text(tr('Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.')),
+                subtitle: Text(tr('Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.')),
                 trailing: OutlinedButton(
                   key: const ValueKey('settings-sidebar-reset'),
                   onPressed: () {

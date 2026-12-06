@@ -2086,7 +2086,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Click to fold · drag to move the group · right-click for its menu",
     "Delete group": "Delete group",
     "Delete “{0}”?": "Delete “{0}”?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.",
     "Drag pages here": "Drag pages here",
     "Drag to move the group · right-click for its menu": "Drag to move the group · right-click for its menu",
     "Fold": "Fold",
@@ -2111,7 +2110,13 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Reset to default",
     "Sidebar": "Sidebar",
     "Start a new group below": "Start a new group below",
-    "The sidebar is back to its default groups and order.": "The sidebar is back to its default groups and order."
+    "The sidebar is back to its default groups and order.": "The sidebar is back to its default groups and order.",
+    "Apps & Windows": "Apps & Windows",
+    "Appearance & Style": "Appearance & Style",
+    "Input & Output": "Input & Output",
+    "AI & Voice": "AI & Voice",
+    "Default groups by topic": "Default groups by topic",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again."
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4199,7 +4204,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Klicken zum Einklappen · ziehen, um die Gruppe zu verschieben · Rechtsklick für ihr Menü",
     "Delete group": "Gruppe löschen",
     "Delete “{0}”?": "„{0}“ löschen?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Seiten und Gruppen in der Seitenleiste ziehen; Rechtsklick oder ⋮, um eine Gruppe zu benennen, einzuklappen, zu verschieben oder zu löschen. Zurücksetzen stellt den Standard wieder her.",
     "Drag pages here": "Seiten hierher ziehen",
     "Drag to move the group · right-click for its menu": "Ziehen, um die Gruppe zu verschieben · Rechtsklick für ihr Menü",
     "Fold": "Einklappen",
@@ -4224,7 +4228,13 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Auf Standard zurücksetzen",
     "Sidebar": "Seitenleiste",
     "Start a new group below": "Darunter eine neue Gruppe beginnen",
-    "The sidebar is back to its default groups and order.": "Die Seitenleiste hat wieder ihre Standardgruppen und -reihenfolge."
+    "The sidebar is back to its default groups and order.": "Die Seitenleiste hat wieder ihre Standardgruppen und -reihenfolge.",
+    "Apps & Windows": "Apps & Fenster",
+    "Appearance & Style": "Erscheinungsbild & Stil",
+    "Input & Output": "Eingabe & Ausgabe",
+    "AI & Voice": "KI & Sprache",
+    "Default groups by topic": "Standardgruppen nach Thema",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Seiten und Gruppen in der Seitenleiste ziehen; Rechtsklick oder ⋮, um eine Gruppe zu benennen, einzuklappen, zu verschieben oder zu löschen. Zurücksetzen gruppiert die Seiten wieder nach Thema."
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6312,7 +6322,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Cliquer pour replier · glisser pour déplacer le groupe · clic droit pour son menu",
     "Delete group": "Supprimer le groupe",
     "Delete “{0}”?": "Supprimer « {0} » ?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Glissez pages et groupes dans la barre latérale ; clic droit ou ⋮ pour nommer, replier, déplacer ou supprimer un groupe. Réinitialiser rétablit l’ordre par défaut.",
     "Drag pages here": "Glissez des pages ici",
     "Drag to move the group · right-click for its menu": "Glisser pour déplacer le groupe · clic droit pour son menu",
     "Fold": "Replier",
@@ -6337,7 +6346,13 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Rétablir par défaut",
     "Sidebar": "Barre latérale",
     "Start a new group below": "Commencer un nouveau groupe en dessous",
-    "The sidebar is back to its default groups and order.": "La barre latérale a retrouvé ses groupes et son ordre par défaut."
+    "The sidebar is back to its default groups and order.": "La barre latérale a retrouvé ses groupes et son ordre par défaut.",
+    "Apps & Windows": "Applications et fenêtres",
+    "Appearance & Style": "Apparence et style",
+    "Input & Output": "Entrée et sortie",
+    "AI & Voice": "IA et voix",
+    "Default groups by topic": "Groupes par thème (par défaut)",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Glissez pages et groupes dans la barre latérale ; clic droit ou ⋮ pour nommer, replier, déplacer ou supprimer un groupe. Réinitialiser regroupe à nouveau les pages par thème."
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8425,7 +8440,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Clic para plegar · arrastra para mover el grupo · clic derecho para su menú",
     "Delete group": "Eliminar grupo",
     "Delete “{0}”?": "¿Eliminar «{0}»?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Arrastra páginas y grupos en la barra lateral; clic derecho o ⋮ para nombrar, plegar, mover o eliminar un grupo. Restablecer vuelve a lo predeterminado.",
     "Drag pages here": "Arrastra páginas aquí",
     "Drag to move the group · right-click for its menu": "Arrastra para mover el grupo · clic derecho para su menú",
     "Fold": "Plegar",
@@ -8450,7 +8464,13 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Restablecer",
     "Sidebar": "Barra lateral",
     "Start a new group below": "Empezar un grupo nuevo debajo",
-    "The sidebar is back to its default groups and order.": "La barra lateral vuelve a sus grupos y orden predeterminados."
+    "The sidebar is back to its default groups and order.": "La barra lateral vuelve a sus grupos y orden predeterminados.",
+    "Apps & Windows": "Aplicaciones y ventanas",
+    "Appearance & Style": "Apariencia y estilo",
+    "Input & Output": "Entrada y salida",
+    "AI & Voice": "IA y voz",
+    "Default groups by topic": "Grupos por tema (predeterminado)",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arrastra páginas y grupos en la barra lateral; clic derecho o ⋮ para nombrar, plegar, mover o eliminar un grupo. Restablecer vuelve a agrupar las páginas por tema."
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10538,7 +10558,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Clic per comprimere · trascina per spostare il gruppo · clic destro per il suo menu",
     "Delete group": "Elimina gruppo",
     "Delete “{0}”?": "Eliminare «{0}»?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Trascina pagine e gruppi nella barra laterale; clic destro o ⋮ per nominare, comprimere, spostare o eliminare un gruppo. Ripristina riporta l’impostazione predefinita.",
     "Drag pages here": "Trascina qui le pagine",
     "Drag to move the group · right-click for its menu": "Trascina per spostare il gruppo · clic destro per il suo menu",
     "Fold": "Comprimi",
@@ -10563,7 +10582,13 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Ripristina predefinito",
     "Sidebar": "Barra laterale",
     "Start a new group below": "Inizia un nuovo gruppo sotto",
-    "The sidebar is back to its default groups and order.": "La barra laterale ha di nuovo gruppi e ordine predefiniti."
+    "The sidebar is back to its default groups and order.": "La barra laterale ha di nuovo gruppi e ordine predefiniti.",
+    "Apps & Windows": "App e finestre",
+    "Appearance & Style": "Aspetto e stile",
+    "Input & Output": "Input e output",
+    "AI & Voice": "IA e voce",
+    "Default groups by topic": "Gruppi per argomento (predefinito)",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Trascina pagine e gruppi nella barra laterale; clic destro o ⋮ per nominare, comprimere, spostare o eliminare un gruppo. Ripristina raggruppa di nuovo le pagine per argomento."
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -12651,7 +12676,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Clique para recolher · arraste para mover o grupo · clique direito para o menu",
     "Delete group": "Excluir grupo",
     "Delete “{0}”?": "Excluir “{0}”?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Arraste páginas e grupos na barra lateral; clique direito ou ⋮ para nomear, recolher, mover ou excluir um grupo. Redefinir volta ao padrão.",
     "Drag pages here": "Arraste páginas para cá",
     "Drag to move the group · right-click for its menu": "Arraste para mover o grupo · clique direito para o menu",
     "Fold": "Recolher",
@@ -12676,7 +12700,13 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Redefinir padrão",
     "Sidebar": "Barra lateral",
     "Start a new group below": "Começar um novo grupo abaixo",
-    "The sidebar is back to its default groups and order.": "A barra lateral voltou aos grupos e à ordem padrão."
+    "The sidebar is back to its default groups and order.": "A barra lateral voltou aos grupos e à ordem padrão.",
+    "Apps & Windows": "Apps e janelas",
+    "Appearance & Style": "Aparência e estilo",
+    "Input & Output": "Entrada e saída",
+    "AI & Voice": "IA e voz",
+    "Default groups by topic": "Grupos por tema (padrão)",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Arraste páginas e grupos na barra lateral; clique direito ou ⋮ para nomear, recolher, mover ou excluir um grupo. Redefinir agrupa de novo as páginas por tema."
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -14764,7 +14794,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Klik om in te klappen · sleep om de groep te verplaatsen · rechtsklik voor het menu",
     "Delete group": "Groep verwijderen",
     "Delete “{0}”?": "„{0}” verwijderen?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Sleep pagina’s en groepen in de zijbalk; rechtsklik of ⋮ om een groep een naam te geven, in te klappen, te verplaatsen of te verwijderen. Herstellen zet de standaard terug.",
     "Drag pages here": "Sleep pagina’s hierheen",
     "Drag to move the group · right-click for its menu": "Sleep om de groep te verplaatsen · rechtsklik voor het menu",
     "Fold": "Inklappen",
@@ -14789,7 +14818,13 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Standaard herstellen",
     "Sidebar": "Zijbalk",
     "Start a new group below": "Hieronder een nieuwe groep beginnen",
-    "The sidebar is back to its default groups and order.": "De zijbalk heeft weer de standaardgroepen en -volgorde."
+    "The sidebar is back to its default groups and order.": "De zijbalk heeft weer de standaardgroepen en -volgorde.",
+    "Apps & Windows": "Apps & vensters",
+    "Appearance & Style": "Uiterlijk & stijl",
+    "Input & Output": "Invoer & uitvoer",
+    "AI & Voice": "AI & spraak",
+    "Default groups by topic": "Standaardgroepen per onderwerp",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Sleep pagina’s en groepen in de zijbalk; rechtsklik of ⋮ om een groep een naam te geven, in te klappen, te verplaatsen of te verwijderen. Herstellen groepeert de pagina’s weer per onderwerp."
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -16877,7 +16912,6 @@ const catalogs = <String, Map<String, String>>{
     "Click to fold · drag to move the group · right-click for its menu": "Kliknij, aby zwinąć · przeciągnij, aby przenieść grupę · prawy klik otwiera menu",
     "Delete group": "Usuń grupę",
     "Delete “{0}”?": "Usunąć „{0}”?",
-    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.": "Przeciągaj strony i grupy na pasku bocznym; prawy klik lub ⋮, aby nazwać, zwinąć, przenieść lub usunąć grupę. Reset przywraca domyślne.",
     "Drag pages here": "Przeciągnij tu strony",
     "Drag to move the group · right-click for its menu": "Przeciągnij, aby przenieść grupę · prawy klik otwiera menu",
     "Fold": "Zwiń",
@@ -16902,6 +16936,12 @@ const catalogs = <String, Map<String, String>>{
     "Reset to default": "Przywróć domyślne",
     "Sidebar": "Pasek boczny",
     "Start a new group below": "Zacznij nową grupę poniżej",
-    "The sidebar is back to its default groups and order.": "Pasek boczny ma znowu domyślne grupy i kolejność."
+    "The sidebar is back to its default groups and order.": "Pasek boczny ma znowu domyślne grupy i kolejność.",
+    "Apps & Windows": "Aplikacje i okna",
+    "Appearance & Style": "Wygląd i styl",
+    "Input & Output": "Wejście i wyjście",
+    "AI & Voice": "AI i głos",
+    "Default groups by topic": "Domyślne grupy według tematu",
+    "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Przeciągaj strony i grupy na pasku bocznym; prawy klik lub ⋮, aby nazwać, zwinąć, przenieść lub usunąć grupę. Reset znowu grupuje strony według tematu."
   }
 };

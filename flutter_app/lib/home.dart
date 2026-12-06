@@ -89,11 +89,36 @@ class ManagerHomeState extends State<ManagerHome> {
   /// A separator line in an older saved flat order (`sidebar_order`).
   static const separator = '-';
 
-  /// Two groups without a name: every page in enum order, then Settings (as COSMIC Settings has it).
-  static List<NavGroup> defaultGroups() => [
-    NavGroup(pages: [for (final s in Section.values) if (s != Section.settings) s.name]),
-    NavGroup(pages: [Section.settings.name]),
+  /// The default groups, by topic (as KDE's System Settings, macOS and Windows group theirs), each
+  /// named by [topicName] in the window's language; Settings last on its own (as COSMIC Settings).
+  static const topics = <(String, List<Section>)>[
+    ('apps', [Section.systemApps, Section.apps, Section.applications, Section.notifications, Section.shortcuts]),
+    ('network', [Section.network, Section.bluetooth]),
+    ('look', [Section.appearance, Section.theme, Section.presets, Section.bar]),
+    ('devices', [Section.displays, Section.sound, Section.input]),
+    ('ai', [Section.ai, Section.voice]),
+    ('system', [Section.power, Section.optimize, Section.time, Section.about]),
+    ('', [Section.settings]),
   ];
+
+  static List<NavGroup> defaultGroups() {
+    final groups = [for (final (topic, pages) in topics) NavGroup(topic: topic, pages: [for (final s in pages) s.name])];
+    // a page no topic has yet goes into System
+    final placed = {for (final g in groups) ...g.pages};
+    groups[groups.length - 2].pages.addAll([for (final s in Section.values) if (!placed.contains(s.name)) s.name]);
+    return groups;
+  }
+
+  /// A built-in group's name (its topic) in the window's language.
+  static String topicName(String topic) => switch (topic) {
+    'apps' => tr('Apps & Windows'),
+    'network' => tr('Network'),
+    'look' => tr('Appearance & Style'),
+    'devices' => tr('Input & Output'),
+    'ai' => tr('AI & Voice'),
+    'system' => tr('System'),
+    _ => '',
+  };
 
   /// Strips leading, trailing, and consecutive [separator] entries.
   static List<String> normalizeSeparators(List<String> list) {
@@ -154,6 +179,7 @@ class ManagerHomeState extends State<ManagerHome> {
       if (g is! Map) continue;
       out.add(NavGroup(
         name: g['name'] is String ? g['name'] as String : '',
+        topic: g['topic'] is String ? g['topic'] as String : '',
         collapsed: g['collapsed'] == true,
         pages: [for (final p in (g['pages'] as List?) ?? const []) if (p is String && known.contains(p) && seen.add(p)) p],
       ));
@@ -596,17 +622,25 @@ class ManagerHomeState extends State<ManagerHome> {
 /// A group of the sidebar: an optional name, folded or not, and its pages (Section names).
 /// [id] only tells groups apart while the window runs (it isn't saved).
 class NavGroup {
-  NavGroup({this.name = '', this.collapsed = false, List<String>? pages, int? id}) : pages = pages ?? [], id = id ?? _next++;
+  NavGroup({this.name = '', this.topic = '', this.collapsed = false, List<String>? pages, int? id}) : pages = pages ?? [], id = id ?? _next++;
   static int _next = 0;
   final int id;
+
+  /// The name the user gave it ('' none: a built-in group shows its [topic]'s name).
   final String name;
+
+  /// A built-in group's id ([ManagerHomeState.topics]), '' for one the user made.
+  final String topic;
   final bool collapsed;
   final List<String> pages;
 
   NavGroup copyWith({String? name, bool? collapsed, List<String>? pages}) =>
-      NavGroup(name: name ?? this.name, collapsed: collapsed ?? this.collapsed, pages: pages ?? List.of(this.pages), id: id);
+      NavGroup(name: name ?? this.name, topic: topic, collapsed: collapsed ?? this.collapsed, pages: pages ?? List.of(this.pages), id: id);
 
-  Map<String, Object> toJson() => {'name': name, 'collapsed': collapsed, 'pages': pages};
+  /// What the sidebar shows as its name ('' none: a grab bar).
+  String get shown => name.isNotEmpty ? name : ManagerHomeState.topicName(topic);
+
+  Map<String, Object> toJson() => {'name': name, if (topic.isNotEmpty) 'topic': topic, 'collapsed': collapsed, 'pages': pages};
 
   @override
   String toString() => 'NavGroup($name, $pages${collapsed ? ', folded' : ''})';
@@ -700,7 +734,7 @@ class Sidebar extends StatefulWidget {
   }
 
   /// A group's name as the user sees it (a group without one by its place).
-  static String label(List<NavGroup> groups, int i) => groups[i].name.isNotEmpty ? groups[i].name : trf('Group {0}', [i + 1]);
+  static String label(List<NavGroup> groups, int i) => groups[i].shown.isNotEmpty ? groups[i].shown : trf('Group {0}', [i + 1]);
 
   @override
   State<Sidebar> createState() => _SidebarState();
@@ -739,7 +773,7 @@ class _SidebarState extends State<Sidebar> {
   }
 
   Future<void> _rename(int gi) async {
-    final name = await _askName(tr('Rename group'), initial: groups[gi].name);
+    final name = await _askName(tr('Rename group'), initial: groups[gi].shown);
     if (name == null || !mounted || gi >= groups.length) return;
     _change([for (final (i, g) in groups.indexed) i == gi ? g.copyWith(name: name) : g.copyWith()]);
   }
@@ -771,7 +805,7 @@ class _SidebarState extends State<Sidebar> {
 
   /// A group's menu (its heading's ⋮ or a right-click on it).
   Future<void> _groupMenu(Offset at, int gi) async {
-    final named = groups[gi].name.isNotEmpty;
+    final named = groups[gi].shown.isNotEmpty;
     final choice = await showMenu<String>(
       context: context,
       position: _at(at),
@@ -783,7 +817,7 @@ class _SidebarState extends State<Sidebar> {
         PopupMenuItem(key: const ValueKey('nav-menu-delete'), value: 'delete', enabled: groups.length > 1, child: _MenuLine(Icons.delete_outline, tr('Delete group'))),
         const PopupMenuDivider(),
         PopupMenuItem(key: const ValueKey('nav-menu-new'), value: 'new', child: _MenuLine(Icons.add, tr('New group…'))),
-        PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default order'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default groups by topic'))),
       ],
     );
     if (!mounted || gi >= groups.length) return;
@@ -817,7 +851,7 @@ class _SidebarState extends State<Sidebar> {
         PopupMenuItem(key: const ValueKey('nav-menu-add'), value: 'split', enabled: index < groups[gi].pages.length - 1, child: _MenuLine(Icons.horizontal_rule, tr('Start a new group below'))),
         PopupMenuItem(key: const ValueKey('nav-menu-new-with'), value: 'new', child: _MenuLine(Icons.create_new_folder_outlined, tr('New group with this page…'))),
         const PopupMenuDivider(),
-        PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default order'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default groups by topic'))),
       ],
     );
     if (!mounted || choice == null) return;
@@ -911,7 +945,7 @@ class _SidebarState extends State<Sidebar> {
   Widget _heading(BuildContext context, int gi, double r) {
     final scheme = Theme.of(context).colorScheme;
     final g = groups[gi];
-    final named = g.name.isNotEmpty;
+    final named = g.shown.isNotEmpty;
     final dropHere = _hoverGroup == gi;
     Widget head = named
         ? SizedBox(
@@ -923,7 +957,7 @@ class _SidebarState extends State<Sidebar> {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    g.name,
+                    g.shown,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
@@ -1151,7 +1185,7 @@ class _SidebarState extends State<Sidebar> {
                         position: _at(d.globalPosition),
                         items: [
                           PopupMenuItem(key: const ValueKey('nav-menu-new'), value: 'new', child: _MenuLine(Icons.add, tr('New group…'))),
-                          PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default order'))),
+                          PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default groups by topic'))),
                         ],
                       );
                       if (choice == 'new') await _newGroup();

@@ -44,7 +44,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.17.0';
+const coreVersion = '0.17.1';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -670,7 +670,8 @@ List<String>? sidebarOrder(Object? value) {
   return names;
 }
 
-/// The sidebar's groups: at most 32 of `{name, collapsed, pages}`; a name of at most 40 characters
+/// The sidebar's groups: at most 32 of `{name, topic, collapsed, pages}` (topic: a built-in group's
+/// id, lower-case letters, shown by its translated name while name is empty); a name of at most 40 characters
 /// (control characters out, spaces folded, "" for a group without a name), pages as in
 /// [sidebarOrder] and in one group only. Null when it isn't such a list.
 List<Map<String, Object>>? sidebarGroups(Object? value) {
@@ -679,15 +680,16 @@ List<Map<String, Object>>? sidebarGroups(Object? value) {
   final out = <Map<String, Object>>[];
   for (final g in value) {
     if (g is! Map) return null;
-    final name = g['name'] ?? '', collapsed = g['collapsed'] ?? false, pages = g['pages'];
+    final name = g['name'] ?? '', collapsed = g['collapsed'] ?? false, pages = g['pages'], topic = g['topic'] ?? '';
     if (name is! String || name.length > 200 || collapsed is! bool || pages is! List || pages.length > 64) return null;
+    if (topic is! String || !(topic.isEmpty || RegExp(r'^[a-z]{1,32}$').hasMatch(topic))) return null;
     final clean = name.replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]'), ' ').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
     final names = <String>[];
     for (final p in pages) {
       if (p is! String || !RegExp(r'^[A-Za-z]{1,32}$').hasMatch(p) || !seen.add(p)) return null;
       names.add(p);
     }
-    out.add({'name': clean.length > 40 ? clean.substring(0, 40).trim() : clean, 'collapsed': collapsed, 'pages': names});
+    out.add({'name': clean.length > 40 ? clean.substring(0, 40).trim() : clean, if (topic.isNotEmpty) 'topic': topic, 'collapsed': collapsed, 'pages': names});
   }
   return out;
 }
