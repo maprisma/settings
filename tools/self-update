@@ -42,7 +42,7 @@ while (( $# )); do
   shift
 done
 [[ -n $job && -n $stage && -n $lib && -n $state ]] || { echo "self-update: --job, --stage, --lib and --state are needed" >&2; exit 2; }
-[[ $job =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+-[a-z]+(-[0-9]+)?$ ]] || { echo "self-update: bad job id" >&2; exit 2; }
+[[ $job =~ ^[0-9]{8}T[0-9]{6}Z-[a-z0-9]([a-z0-9_-]{0,62}[a-z0-9])?-[a-z]+(-[0-9]+)?$ ]] || { echo "self-update: bad job id" >&2; exit 2; }
 [[ $lib == /* && $stage == /* && $state == /* ]] || { echo "self-update: paths must be absolute" >&2; exit 2; }
 
 log="$state/$job.log"

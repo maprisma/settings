@@ -2149,7 +2149,7 @@ bool isExecutableFileOrLink(String path) {
 /// A release tag that can be a folder name and a URL segment.
 bool validTag(String tag) => RegExp(r'^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$').hasMatch(tag) && !tag.contains('..');
 
-bool validJobId(String id) => RegExp(r'^[0-9]{8}T[0-9]{6}Z-[a-z0-9]+-[a-z]+(-[0-9]+)?$').hasMatch(id);
+bool validJobId(String id) => RegExp(r'^[0-9]{8}T[0-9]{6}Z-[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?-[a-z]+(-[0-9]+)?$').hasMatch(id);
 
 String _jobsDir(Paths paths) => p.join(paths.managerState, 'jobs');
 

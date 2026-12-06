@@ -748,6 +748,64 @@ exit 0''');
     a = appOf(await c.call('apps.list'), 'fake');
     expect(a['updates']['sourceDiffers'], isTrue);
   });
+
+  test('validJobId accepts every built-in catalog app (including hyphenated ids) and rejects malformed ids', () {
+    for (final app in builtinCatalog) {
+      for (final kind in JobKind.values) {
+        expect(validJobId('20261206T111448Z-${app.id}-${kind.name}'), isTrue, reason: '${app.id}/${kind.name}');
+        expect(validJobId('20261206T111448Z-${app.id}-${kind.name}-2'), isTrue, reason: '${app.id}/${kind.name}-2');
+      }
+    }
+    expect(validJobId('20261206T111448Z-ai-monitor-install'), isTrue);
+    expect(validJobId('20261206T111448Z-my_local-app-reinstall-3'), isTrue);
+    expect(validJobId('20261206T111448Z-a-install'), isTrue);
+
+    expect(validJobId('20261206T111448Z--install'), isFalse);
+    expect(validJobId('20261206T111448Z-ai-monitor--install'), isFalse);
+    expect(validJobId('20261206T111448Z-../etc-install'), isFalse);
+    expect(validJobId('20261206T111448Z-a/b-install'), isFalse);
+    expect(validJobId('../20261206T111448Z-fake-install'), isFalse);
+  });
+
+  test('hyphenated app id: jobs.start, jobs.get, jobs.log and jobs.list all work end to end', () async {
+    const hyphenApp = AppEntry(
+      id: 'fake-monitor',
+      name: 'Fake Monitor',
+      kind: 'test',
+      inputs: [Input('fake-app')],
+      components: [
+        Component(
+          id: 'main',
+          name: 'Fake Monitor',
+          repo: 'fake-app',
+          install: ['./install.sh'],
+          prerequisites: [Prerequisite('sh')],
+          paths: [
+            InstalledPath('{bin}/mm-fake-daemon', PathKind.executable, key: true),
+            InstalledPath('{data}/mm-fake/scripts/helper.sh', PathKind.executable),
+            InstalledPath('{apps}/io.test.Fake.desktop', PathKind.file),
+            InstalledPath('{autostart}/io.test.Fake.Tray.desktop', PathKind.file),
+          ],
+        ),
+      ],
+      bar: BarIcon(),
+    );
+    catalogOverride = [hyphenApp];
+    final c = core();
+    final started = await c.call('jobs.start', {'app': 'fake-monitor', 'kind': 'install'});
+    final id = started['id'] as String;
+    expect(id, contains('-fake-monitor-install'));
+    final job = await c.jobs.done(id)!;
+    expect(job['state'], 'succeeded', reason: log(job));
+
+    final fetched = await c.call('jobs.get', {'id': id});
+    expect(fetched['state'], 'succeeded');
+    final logResp = await c.call('jobs.log', {'id': id, 'from': 0});
+    expect(logResp['text'], contains('building'));
+    expect(logResp['finished'], isTrue);
+    final listed = await c.call('jobs.list', {'app': 'fake-monitor'});
+    expect([for (final j in listed['jobs'] as List) j['id']], contains(id));
+  });
 }
 
 final class _Capture implements IOSink {

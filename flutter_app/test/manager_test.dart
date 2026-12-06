@@ -922,6 +922,29 @@ void main() {
     expect(restarted, isTrue);
     await settle(tester, 2);
   });
+
+  test('JobsModel fails instead of hanging forever on permanent poll errors', () async {
+    var finishedCount = 0;
+    Future<Map<String, dynamic>> fakeCore(String method, [Map<String, dynamic> params = const {}]) async {
+      return switch (method) {
+        'jobs.start' => {'id': 'bad-id', 'state': 'running', 'phase': 'prepare'},
+        'jobs.get' => throw ServiceError('bad_params', 'id'),
+        _ => throw ServiceError('unknown', method),
+      };
+    }
+
+    final jobs = JobsModel(fakeCore, every: const Duration(milliseconds: 50))
+      ..onFinished = (_) => finishedCount++;
+    addTearDown(jobs.dispose);
+
+    final started = await jobs.start(app: 'ai-monitor', name: 'Maprisma AI Monitor', kind: 'install');
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(started.finished, isTrue);
+    expect(started.state, 'failed');
+    expect(started.result['code'], 'bad_params');
+    expect(jobs.busy, isFalse);
+    expect(finishedCount, 1);
+  });
 }
 
 final class _Failed {

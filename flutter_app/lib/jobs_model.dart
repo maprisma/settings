@@ -83,8 +83,19 @@ class JobsModel extends ChangeNotifier {
             if (l['finished'] == true && text.isEmpty) j.logDone = j.finished;
             if (text.isEmpty) break;
           }
-        } on ServiceError {
-          // try again next tick
+        } on ServiceError catch (e) {
+          if (e.code == 'bad_params' || e.code == 'not_found') {
+            if (!j.finished) {
+              j.data = {
+                ...j.data,
+                'state': 'failed',
+                'result': {'ok': false, 'code': e.code, 'message': e.reason ?? e.code},
+              };
+            }
+            j.logDone = true;
+            changed = true;
+          }
+          // transient errors: try again next tick
         }
         if (j.finished && ++j.ticksAfterEnd > 10) j.logDone = true;
         if (j.finished && !j.reported) {
