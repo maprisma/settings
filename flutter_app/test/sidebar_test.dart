@@ -86,45 +86,106 @@ esac
     await settle(tester);
   }
 
-  testWidgets('the sidebar: entries and the separator are dragged into another order, saved, and reset', (tester) async {
+  testWidgets('the sidebar groups: pages dragged, a group split, named, folded, moved, deleted, a new one, reset in Settings', (tester) async {
     await open(tester, 'Hyprland', 900);
-    List<String> saved() => ((jsonDecode(File(w.paths.settingsFile).readAsStringSync()) as Map)['sidebar_order'] as List?)?.cast<String>() ?? const [];
+    List<Map> saved() => ((jsonDecode(File(w.paths.settingsFile).readAsStringSync()) as Map)['sidebar_groups'] as List?)?.cast<Map>() ?? const [];
+    List<List<String>> pages() => [for (final g in saved()) (g['pages'] as List).cast<String>()];
     double y(String key) => tester.getCenter(find.byKey(ValueKey(key))).dy;
-    // Network below Bluetooth: drag it down one row (32 + 8).
+    Future<void> menu(String target, String item) async {
+      await tester.tap(find.byKey(ValueKey(target)), buttons: kSecondaryButton);
+      await settle(tester, 2);
+      await tester.tap(find.byKey(ValueKey(item)));
+      await settle(tester);
+    }
+
+    Future<void> name(String text) async {
+      await tester.enterText(find.byKey(const ValueKey('nav-group-name')), text);
+      await tester.tap(find.byKey(const ValueKey('nav-group-name-ok')));
+      await settle(tester);
+    }
+
+    // Network below Bluetooth: drag it down past Bluetooth's middle (rows are 32 + 8).
     expect(y('nav-network'), lessThan(y('nav-bluetooth')));
     final drag = await tester.startGesture(tester.getCenter(find.byKey(const ValueKey('nav-network'))));
     await tester.pump(const Duration(milliseconds: 50));
     for (var i = 0; i < 10; i++) {
-      await drag.moveBy(const Offset(0, 6));
+      await drag.moveBy(const Offset(0, 5));
       await tester.pump(const Duration(milliseconds: 30));
     }
     await drag.up();
     await settle(tester);
     expect(y('nav-network'), greaterThan(y('nav-bluetooth')));
-    expect(saved().indexOf('network'), greaterThan(saved().indexOf('bluetooth')));
-    // Ctrl+2 follows the order: Bluetooth is the third page now (Apps, Maprisma Apps, Bluetooth).
-    expect(saved().take(3), ['systemApps', 'apps', 'bluetooth']);
+    expect(pages().first.take(4), ['systemApps', 'apps', 'bluetooth', 'network']);
 
-    // A separator below Apps through the right-click menu, then it goes again.
-    await tester.tap(find.byKey(const ValueKey('nav-systemApps')), buttons: kSecondaryButton);
-    await settle(tester, 2);
-    await tester.tap(find.byKey(const ValueKey('nav-menu-add')));
+    // A new group below Apps (the page menu), then it gets a name and folds.
+    await menu('nav-systemApps', 'nav-menu-add');
+    expect(pages().first, ['systemApps']);
+    expect(pages()[1].first, 'apps');
+    await menu('nav-group-1', 'nav-menu-rename');
+    await name('My pages');
+    expect(saved()[1]['name'], 'My pages');
+    expect(find.text('My pages'), findsOneWidget);
+    if (shotsDir != null) await saveShot(tester, 'sidebar-groups-900');
+    await tester.tap(find.byKey(const ValueKey('nav-group-fold-1')));
     await settle(tester);
-    expect(saved().take(3), ['systemApps', '-', 'apps']);
-    expect(find.byKey(const ValueKey('nav-separator-0')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('nav-separator-0')), buttons: kSecondaryButton);
-    await settle(tester, 2);
-    await tester.tap(find.byKey(const ValueKey('nav-menu-remove')));
+    expect(saved()[1]['collapsed'], isTrue);
+    expect(find.byKey(const ValueKey('nav-apps')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('nav-group-fold-1')));
     await settle(tester);
-    expect(saved().take(2), ['systemApps', 'apps']);
+    expect(find.byKey(const ValueKey('nav-apps')), findsOneWidget);
 
-    // Default order: the saved one is removed.
-    await tester.tap(find.byKey(const ValueKey('nav-apps')), buttons: kSecondaryButton);
+    // Moved up above the first group, then deleted: its pages go to the group below.
+    await menu('nav-group-1', 'nav-menu-up');
+    expect(saved().first['name'], 'My pages');
+    await menu('nav-group-0', 'nav-menu-delete');
+    await tester.tap(find.byKey(const ValueKey('nav-delete-confirm')));
+    await settle(tester);
+    expect(saved().length, 2);
+    expect(pages().first.take(2), ['apps', 'bluetooth']);
+    expect(pages().first, contains('systemApps'));
+
+    // New group at the bottom: empty, a place to drop pages.
+    final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byType(Scrollable)).first);
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('nav-new-group')));
     await settle(tester, 2);
-    await tester.tap(find.byKey(const ValueKey('nav-menu-reset')));
+    await name('Later');
+    expect(saved().last, {'name': 'Later', 'collapsed': false, 'pages': <String>[]});
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('nav-group-empty-2')), findsOneWidget);
+
+    // Settings › Sidebar › Reset to default: the saved groups are removed.
+    await nav(tester, 'settings');
+    await tester.ensureVisible(find.byKey(const ValueKey('settings-sidebar-reset')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('settings-sidebar-reset')));
     await settle(tester);
     expect(saved(), isEmpty);
-    expect(y('nav-network'), lessThan(y('nav-bluetooth')));
+    expect(find.text('Later'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('sidebar groups: an older flat order becomes groups, new pages come in, pages move between groups', () {
+    final legacy = ManagerHomeState.groupsFromOrder(ManagerHomeState.mergeOrder(['apps', '-', 'settings']));
+    expect(legacy.length, 2);
+    expect(legacy.last.pages, ['settings']);
+    final merged = ManagerHomeState.mergeGroups([
+      {'name': 'A', 'pages': ['settings', 'gone', 'power']},
+      {'name': '', 'collapsed': true, 'pages': ['systemApps', 'settings']},
+    ]);
+    expect(merged.first.pages.take(3), ['settings', 'power', 'optimize']);
+    expect(merged.last.collapsed, isTrue);
+    expect(merged.expand((g) => g.pages).toSet(), {for (final s in Section.values) s.name});
+    final g = [NavGroup(pages: ['a', 'b', 'c']), NavGroup(pages: ['d'])];
+    expect(Sidebar.movedPage(g, 'a', 0, 2).first.pages, ['b', 'a', 'c']);
+    expect(Sidebar.movedPage(g, 'a', 1, 1).last.pages, ['d', 'a']);
+    expect(Sidebar.split(g, 0, 0).map((x) => x.pages), [['a'], ['b', 'c'], ['d']]);
+    expect(Sidebar.deleted(g, 0).single.pages, ['a', 'b', 'c', 'd']);
+    expect(Sidebar.deleted(g, 1).single.pages, ['a', 'b', 'c', 'd']);
+    expect(Sidebar.withNewGroup(g, 'N', page: 'd').map((x) => x.pages), [['a', 'b', 'c'], <String>[], ['d']]);
+    expect(g.first.pages, ['a', 'b', 'c'], reason: 'the input is never changed');
   });
 
   testWidgets('Optimize: the Mirrors, Network and Bluetooth cards', (tester) async {
@@ -168,7 +229,7 @@ esac""");
     final merged = ManagerHomeState.mergeOrder(['settings', '-', '-', 'gone', 'power', 'systemApps']);
     expect(merged.take(4), ['settings', '-', 'power', 'optimize']);
     expect(merged.where((e) => e != '-').toSet(), {for (final s in Section.values) s.name});
-    expect(ManagerHomeState.mergeOrder(null), ManagerHomeState.defaultOrder());
+    expect(ManagerHomeState.mergeOrder(null), [...Section.values.where((s) => s != Section.settings).map((s) => s.name), '-', 'settings']);
   });
 
   for (final width in [900.0, 600.0]) {

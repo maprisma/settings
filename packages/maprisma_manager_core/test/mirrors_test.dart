@@ -192,4 +192,36 @@ printf 'Server = https://refl.example/$repo/os/$arch\n' > "$last"''');
     expect((await core.call('settings.get'))['sidebar_order'], isNull);
     expect(jsonDecode(File(w.paths.settingsFile).readAsStringSync()), isNot(contains('sidebar_order')));
   });
+
+  test('settings: the sidebar groups are checked, cleaned, replace the flat order and are reset', () async {
+    final core = w.core();
+    await core.call('settings.set', {'key': 'sidebar_order', 'value': ['apps', '-', 'settings']});
+    await core.call('settings.set', {
+      'key': 'sidebar_groups',
+      'value': [
+        {'name': '  My\ttools ', 'collapsed': true, 'pages': ['apps', 'optimize']},
+        {'name': '', 'pages': <String>[]},
+        {'pages': ['settings']},
+      ],
+    });
+    final got = await core.call('settings.get');
+    expect(got['sidebar_groups'], [
+      {'name': 'My tools', 'collapsed': true, 'pages': ['apps', 'optimize']},
+      {'name': '', 'collapsed': false, 'pages': <String>[]},
+      {'name': '', 'collapsed': false, 'pages': ['settings']},
+    ]);
+    expect(got['sidebar_order'], isNull);
+    for (final bad in [
+      [],
+      [{'name': 'a', 'pages': ['apps']}, {'name': 'b', 'pages': ['apps']}],
+      [{'name': 'a', 'pages': ['../x']}],
+      [{'name': 1, 'pages': <String>[]}],
+      ['apps'],
+    ]) {
+      await expectLater(core.call('settings.set', {'key': 'sidebar_groups', 'value': bad}), throwsA(isA<RouteError>()), reason: '$bad');
+    }
+    await core.call('settings.set', {'key': 'sidebar_groups', 'value': null});
+    expect((await core.call('settings.get'))['sidebar_groups'], isNull);
+    expect(jsonDecode(File(w.paths.settingsFile).readAsStringSync()), isNot(contains('sidebar_groups')));
+  });
 }

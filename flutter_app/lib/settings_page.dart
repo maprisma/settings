@@ -23,12 +23,16 @@ class ManagerSettingsPage extends StatefulWidget {
     this.compatBackground = true,
     this.onLanguageChanged,
     this.onSettingsChanged,
+    this.onResetSidebar,
   });
   final CoreCall core;
   final String languageSetting, cornersSetting, skinSetting;
   final bool screenshotKey;
   final bool compatBackground;
   final Future<void> Function()? onLanguageChanged, onSettingsChanged;
+
+  /// Settings › Sidebar: the default groups and order back.
+  final VoidCallback? onResetSidebar;
   @override
   State<ManagerSettingsPage> createState() => ManagerSettingsPageState();
 }
@@ -146,6 +150,25 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
             ),
           ],
         ),
+        if (widget.onResetSidebar != null)
+          SettingsSection(
+            title: tr('Sidebar'),
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                title: Text(tr('Groups and order of the pages')),
+                subtitle: Text(tr('Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset puts the default back.')),
+                trailing: OutlinedButton(
+                  key: const ValueKey('settings-sidebar-reset'),
+                  onPressed: () {
+                    widget.onResetSidebar!();
+                    _tell(tr('The sidebar is back to its default groups and order.'));
+                  },
+                  child: Text(tr('Reset to default')),
+                ),
+              ),
+            ],
+          ),
         SettingsSection(
           title: tr('Desktop compatibility'),
           children: [

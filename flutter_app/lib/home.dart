@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
 
 import 'ai_page.dart';
 import 'apps_page.dart';
@@ -30,9 +30,9 @@ enum Section { systemApps, apps, network, bluetooth, appearance, theme, presets,
 /// The window as COSMIC Settings lays it out: a sidebar of pages left (icon and name, the open
 /// one highlighted), the page right. Below [condensedBelow] the sidebar hides behind a toggle
 /// that shows it over the whole window until a page is chosen. Ctrl+1…9 open a page, Ctrl+B the
-/// bar, Ctrl+, the settings, Ctrl+F the list's filter. The sidebar's entries and separators are
-/// dragged into the order the user likes (settings `sidebar_order`; right-click adds or removes
-/// a separator or puts the default order back).
+/// bar, Ctrl+, the settings, Ctrl+F the list's filter. The sidebar's pages sit in groups the user
+/// makes, names, folds, deletes and drags into the order they like (settings `sidebar_groups`;
+/// Settings › Sidebar or a right-click puts the default back).
 class ManagerHome extends StatefulWidget {
   const ManagerHome({
     super.key,
@@ -83,14 +83,17 @@ class ManagerHomeState extends State<ManagerHome> {
   /// The desktop as apps.list told it ('other': no bar of ours, so no Bar page).
   String desktop = 'cosmic';
 
-  /// The sidebar's order: page names and [separator]s ([defaultOrder] until the saved one loads).
-  List<String> order = defaultOrder();
+  /// The sidebar's groups ([defaultGroups] until the saved ones load).
+  List<NavGroup> groups = defaultGroups();
 
-  /// A separator line in [order].
+  /// A separator line in an older saved flat order (`sidebar_order`).
   static const separator = '-';
 
-  /// Enum order, one separator above Settings (as COSMIC Settings has it).
-  static List<String> defaultOrder() => [for (final s in Section.values) if (s != Section.settings) s.name, separator, Section.settings.name];
+  /// Two groups without a name: every page in enum order, then Settings (as COSMIC Settings has it).
+  static List<NavGroup> defaultGroups() => [
+    NavGroup(pages: [for (final s in Section.values) if (s != Section.settings) s.name]),
+    NavGroup(pages: [Section.settings.name]),
+  ];
 
   /// Strips leading, trailing, and consecutive [separator] entries.
   static List<String> normalizeSeparators(List<String> list) {
@@ -105,10 +108,10 @@ class ManagerHomeState extends State<ManagerHome> {
     return out;
   }
 
-  /// A saved order made fit: unknown names and doubled/leading/trailing separators go, pages
-  /// added since it was saved come in after the page they follow in [defaultOrder].
+  /// An older saved flat order made fit: unknown names and doubled/leading/trailing separators
+  /// go, pages added since it was saved come in after the page they follow.
   static List<String> mergeOrder(List? saved) {
-    if (saved == null || saved.isEmpty) return defaultOrder();
+    if (saved == null || saved.isEmpty) return [for (final (i, g) in defaultGroups().indexed) ...[if (i > 0) separator, ...g.pages]];
     final known = {for (final s in Section.values) s.name};
     final out = <String>[];
     for (final v in saved) {
@@ -127,43 +130,95 @@ class ManagerHomeState extends State<ManagerHome> {
     return normalizeSeparators(out);
   }
 
-  bool _shown(String entry) => entry == separator || (entry != Section.bar.name || desktop != 'other');
-
-  /// The sidebar's entries on this desktop (no Bar without a bar of ours).
-  List<String> get entries => [for (final e in order) if (_shown(e)) e];
-
-  List<Section> get sections => [for (final e in entries) if (e != separator) Section.values.byName(e)];
-
-  /// The sidebar was reordered to [shown]: hidden pages keep their place, consecutive/leading/
-  /// trailing separators are normalized, and the order is saved.
-  void reorder(List<String> shown) {
-    final next = List.of(shown);
-    for (final (i, e) in order.indexed) {
-      if (!_shown(e)) next.insert(min(i, next.length), e);
+  /// A flat order's separators become group boundaries.
+  static List<NavGroup> groupsFromOrder(List<String> order) {
+    final out = [NavGroup()];
+    for (final e in order) {
+      if (e == separator) {
+        out.add(NavGroup());
+      } else {
+        out.last.pages.add(e);
+      }
     }
-    final normalized = normalizeSeparators(next);
-    setState(() => order = normalized);
-    unawaited(_saveOrder(normalized));
+    return out;
   }
 
-  /// The default order back (the saved one is removed).
+  /// Saved groups made fit: unknown or doubled pages go, pages added since they were saved come
+  /// in after the page they follow in the enum (else at the start of the first group).
+  static List<NavGroup> mergeGroups(List? saved) {
+    if (saved == null || saved.isEmpty) return defaultGroups();
+    final known = {for (final s in Section.values) s.name};
+    final seen = <String>{};
+    final out = <NavGroup>[];
+    for (final g in saved) {
+      if (g is! Map) continue;
+      out.add(NavGroup(
+        name: g['name'] is String ? g['name'] as String : '',
+        collapsed: g['collapsed'] == true,
+        pages: [for (final p in (g['pages'] as List?) ?? const []) if (p is String && known.contains(p) && seen.add(p)) p],
+      ));
+    }
+    if (out.isEmpty) return defaultGroups();
+    for (final (i, s) in Section.values.indexed) {
+      if (seen.contains(s.name)) continue;
+      final before = i == 0 ? null : Section.values[i - 1].name;
+      final home = before == null ? null : out.where((g) => g.pages.contains(before)).firstOrNull;
+      if (home == null) {
+        out.first.pages.insert(0, s.name);
+      } else {
+        home.pages.insert(home.pages.indexOf(before!) + 1, s.name);
+      }
+      seen.add(s.name);
+    }
+    return out;
+  }
+
+  bool _shown(String page) => page != Section.bar.name || desktop != 'other';
+
+  /// The sidebar's groups on this desktop (no Bar without a bar of ours).
+  List<NavGroup> get shownGroups => [for (final g in groups) g.copyWith(pages: [for (final p in g.pages) if (_shown(p)) p])];
+
+  List<Section> get sections => [for (final g in shownGroups) for (final p in g.pages) Section.values.byName(p)];
+
+  /// The sidebar's groups were changed to [shown]: hidden pages stay in their group (or go to
+  /// the first one when it is gone), and the groups are saved.
+  void setGroups(List<NavGroup> shown) {
+    final next = [for (final g in shown) g.copyWith(pages: List.of(g.pages))];
+    if (next.isEmpty) next.add(NavGroup());
+    for (final old in groups) {
+      for (final (i, p) in old.pages.indexed) {
+        if (_shown(p)) continue;
+        final home = next.where((g) => g.id == old.id).firstOrNull ?? next.first;
+        home.pages.insert(min(i, home.pages.length), p);
+      }
+    }
+    setState(() => groups = next);
+    unawaited(_saveGroups(next));
+  }
+
+  /// The default groups and order back (the saved ones are removed).
   void resetOrder() {
-    setState(() => order = defaultOrder());
-    unawaited(_saveOrder(null));
+    setState(() => groups = defaultGroups());
+    unawaited(_saveGroups(null));
   }
 
-  Future<void> _saveOrder(List<String>? value) async {
+  Future<void> _saveGroups(List<NavGroup>? value) async {
     try {
-      await widget.core('settings.set', {'key': 'sidebar_order', 'value': value});
+      await widget.core('settings.set', {'key': 'sidebar_groups', 'value': value == null ? null : [for (final g in value) g.toJson()]});
     } catch (_) {
-      // Not saved: the order holds until the window closes.
+      // Not saved: the groups hold until the window closes.
     }
   }
 
   Future<void> _loadOrder() async {
     try {
       final r = await widget.core('settings.get');
-      if (mounted && r['sidebar_order'] is List) setState(() => order = mergeOrder(r['sidebar_order'] as List));
+      if (!mounted) return;
+      if (r['sidebar_groups'] is List) {
+        setState(() => groups = mergeGroups(r['sidebar_groups'] as List));
+      } else if (r['sidebar_order'] is List) {
+        setState(() => groups = groupsFromOrder(mergeOrder(r['sidebar_order'] as List)));
+      }
     } catch (_) {}
   }
 
@@ -427,6 +482,7 @@ class ManagerHomeState extends State<ManagerHome> {
       skinSetting: widget.skinSetting,
       screenshotKey: widget.screenshotKey,
       compatBackground: widget.compatBackground,
+      onResetSidebar: resetOrder,
       onLanguageChanged: () async {
         await widget.onLanguageChanged?.call();
         await Future.wait([
@@ -486,7 +542,7 @@ class ManagerHomeState extends State<ManagerHome> {
                 child: Container(
                   color: Theme.of(context).colorScheme.surface,
                   alignment: Alignment.topLeft,
-                  child: Sidebar(entries: entries, selected: section, onSelected: open, onReorder: reorder, onReset: resetOrder, onQuickSearch: openQuickSearch, full: true),
+                  child: Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, full: true),
                 ),
               ),
             ),
@@ -498,7 +554,7 @@ class ManagerHomeState extends State<ManagerHome> {
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Sidebar(entries: entries, selected: section, onSelected: open, onReorder: reorder, onReset: resetOrder, onQuickSearch: openQuickSearch),
+            Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch),
             Expanded(child: pages),
           ],
         ),
@@ -537,17 +593,44 @@ class ManagerHomeState extends State<ManagerHome> {
   }
 }
 
+/// A group of the sidebar: an optional name, folded or not, and its pages (Section names).
+/// [id] only tells groups apart while the window runs (it isn't saved).
+class NavGroup {
+  NavGroup({this.name = '', this.collapsed = false, List<String>? pages, int? id}) : pages = pages ?? [], id = id ?? _next++;
+  static int _next = 0;
+  final int id;
+  final String name;
+  final bool collapsed;
+  final List<String> pages;
+
+  NavGroup copyWith({String? name, bool? collapsed, List<String>? pages}) =>
+      NavGroup(name: name ?? this.name, collapsed: collapsed ?? this.collapsed, pages: pages ?? List.of(this.pages), id: id);
+
+  Map<String, Object> toJson() => {'name': name, 'collapsed': collapsed, 'pages': pages};
+
+  @override
+  String toString() => 'NavGroup($name, $pages${collapsed ? ', folded' : ''})';
+}
+
+/// A page being dragged in the sidebar.
+class _PageDrag {
+  const _PageDrag(this.page);
+  final String page;
+}
+
 /// COSMIC Settings' navigation: a rounded panel of entries, icon and name, the open one on a
 /// light pill in the accent's colour. [full]: the condensed window's, as wide as the window.
-/// The entries and the separator lines ([ManagerHomeState.separator]) are dragged into another
-/// order ([onReorder] gets the new list); right-click adds a separator below an entry, removes
-/// one, or puts the default order back ([onReset]).
-class Sidebar extends StatelessWidget {
-  const Sidebar({super.key, required this.entries, required this.selected, required this.onSelected, this.onReorder, this.onReset, this.onQuickSearch, this.full = false});
-  final List<String> entries;
+/// The pages sit in group cards (as the Launcher's groups): a group with a name has a heading
+/// (fold arrow, name, ⋮ menu), one without a thin grab bar. Groups are dragged by their heading
+/// into another order, pages into another place or group; New group at the bottom (drop a page
+/// on it to start a group with it). Right-click: rename, move, delete, new group, default order.
+/// Every change goes to [onChanged] as the whole new list.
+class Sidebar extends StatefulWidget {
+  const Sidebar({super.key, required this.groups, required this.selected, required this.onSelected, this.onChanged, this.onReset, this.onQuickSearch, this.full = false});
+  final List<NavGroup> groups;
   final Section selected;
   final ValueChanged<Section> onSelected;
-  final ValueChanged<List<String>>? onReorder;
+  final ValueChanged<List<NavGroup>>? onChanged;
   final VoidCallback? onReset;
   final VoidCallback? onQuickSearch;
   final bool full;
@@ -555,39 +638,445 @@ class Sidebar extends StatelessWidget {
   /// COSMIC's nav_bar: at most 280 wide, 8 padding, 32 px rows 8 apart, 16 px icons.
   static const width = 240.0, itemHeight = 32.0, gap = 8.0;
 
-  /// A separator's row: a line with room to grab it.
-  static const separatorHeight = 12.0;
+  /// A group without a name: a bar with room to grab it; with a name: its heading.
+  static const grabHeight = 12.0, headingHeight = 28.0;
 
-  static const _sep = ManagerHomeState.separator;
+  static List<NavGroup> _copy(List<NavGroup> groups) => [for (final g in groups) g.copyWith()];
 
-  /// [entries] with the entry at [from] moved to [to] (its index after the move).
-  static List<String> moved(List<String> entries, int from, int to) {
-    final next = List.of(entries);
+  /// [groups] with the group at [from] moved to [to] (its index after the move).
+  static List<NavGroup> movedGroup(List<NavGroup> groups, int from, int to) {
+    final next = _copy(groups);
     next.insert(to, next.removeAt(from));
     return next;
   }
 
-  Future<void> _menu(BuildContext context, Offset at, int? index) async {
-    final isSep = index != null && entries[index] == _sep;
-    final canAdd = !isSep && index != null && index < entries.length - 1 && entries[index + 1] != _sep;
+  /// [groups] with [page] put into group [group] before the page at [index] (as counted before
+  /// the move; the group's length: at its end).
+  static List<NavGroup> movedPage(List<NavGroup> groups, String page, int group, int index) {
+    final next = _copy(groups);
+    for (final (gi, g) in next.indexed) {
+      final at = g.pages.indexOf(page);
+      if (at < 0) continue;
+      g.pages.removeAt(at);
+      if (gi == group && at < index) index--;
+    }
+    final target = next[group].pages;
+    target.insert(index.clamp(0, target.length), page);
+    return next;
+  }
+
+  /// A new group at the end, with [page] moved into it.
+  static List<NavGroup> withNewGroup(List<NavGroup> groups, String name, {String? page}) {
+    final next = _copy(groups);
+    if (page != null) {
+      for (final g in next) {
+        g.pages.remove(page);
+      }
+    }
+    return [...next, NavGroup(name: name, pages: [?page])];
+  }
+
+  /// The pages after [index] in group [group] go into a new group without a name below it.
+  static List<NavGroup> split(List<NavGroup> groups, int group, int index) {
+    final next = _copy(groups);
+    final rest = next[group].pages.sublist(index + 1);
+    next[group].pages.removeRange(index + 1, next[group].pages.length);
+    next.insert(group + 1, NavGroup(pages: rest));
+    return next;
+  }
+
+  /// Group [group] goes; its pages move to the end of the group above (the first one: to the
+  /// start of the group below).
+  static List<NavGroup> deleted(List<NavGroup> groups, int group) {
+    final next = _copy(groups);
+    final gone = next.removeAt(group);
+    if (next.isEmpty) return [gone.copyWith(name: '')];
+    if (group > 0) {
+      next[group - 1].pages.addAll(gone.pages);
+    } else {
+      next[0].pages.insertAll(0, gone.pages);
+    }
+    return next;
+  }
+
+  /// A group's name as the user sees it (a group without one by its place).
+  static String label(List<NavGroup> groups, int i) => groups[i].name.isNotEmpty ? groups[i].name : trf('Group {0}', [i + 1]);
+
+  @override
+  State<Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends State<Sidebar> {
+  /// Where a dragged page would land: group, page index (before it), or null.
+  (int, int)? _hover;
+
+  /// The group heading a dragged page is over (it goes to that group's end).
+  int? _hoverGroup;
+
+  bool _overNewGroup = false;
+
+  List<NavGroup> get groups => widget.groups;
+  bool get canMove => widget.onChanged != null;
+  void _change(List<NavGroup> next) => widget.onChanged?.call(next);
+
+  void _clearHover() {
+    if (_hover != null || _hoverGroup != null || _overNewGroup) {
+      setState(() {
+        _hover = null;
+        _hoverGroup = null;
+        _overNewGroup = false;
+      });
+    }
+  }
+
+  Future<String?> _askName(String title, {String initial = ''}) =>
+      showDialog<String>(context: context, builder: (_) => _GroupNameDialog(title: title, initial: initial));
+
+  Future<void> _newGroup({String? page}) async {
+    final name = await _askName(tr('New group'));
+    if (name == null || !mounted) return;
+    _change(Sidebar.withNewGroup(groups, name, page: page));
+  }
+
+  Future<void> _rename(int gi) async {
+    final name = await _askName(tr('Rename group'), initial: groups[gi].name);
+    if (name == null || !mounted || gi >= groups.length) return;
+    _change([for (final (i, g) in groups.indexed) i == gi ? g.copyWith(name: name) : g.copyWith()]);
+  }
+
+  void _toggle(int gi) => _change([for (final (i, g) in groups.indexed) i == gi ? g.copyWith(collapsed: !g.collapsed) : g.copyWith()]);
+
+  Future<void> _delete(int gi) async {
+    if (groups[gi].pages.isNotEmpty) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(trf('Delete “{0}”?', [Sidebar.label(groups, gi)])),
+          content: Text(gi == 0 ? tr('Its pages move to the group below.') : tr('Its pages move to the group above.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+            FilledButton(key: const ValueKey('nav-delete-confirm'), onPressed: () => Navigator.pop(context, true), child: Text(tr('Delete'))),
+          ],
+        ),
+      );
+      if (sure != true || !mounted || gi >= groups.length) return;
+    }
+    _change(Sidebar.deleted(groups, gi));
+  }
+
+  RelativeRect _at(Offset at) {
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    return RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size);
+  }
+
+  /// A group's menu (its heading's ⋮ or a right-click on it).
+  Future<void> _groupMenu(Offset at, int gi) async {
+    final named = groups[gi].name.isNotEmpty;
     final choice = await showMenu<String>(
       context: context,
-      position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
+      position: _at(at),
       items: [
-        if (isSep) PopupMenuItem(key: const ValueKey('nav-menu-remove'), value: 'remove', child: Text(tr('Remove this separator'))),
-        if (!isSep) PopupMenuItem(key: const ValueKey('nav-menu-add'), enabled: canAdd, value: 'add', child: Text(index == null ? tr('Add a separator') : tr('Add a separator below'))),
-        PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: Text(tr('Default order'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-rename'), value: 'rename', child: _MenuLine(Icons.edit, named ? tr('Rename…') : tr('Name this group…'))),
+        if (named) PopupMenuItem(key: const ValueKey('nav-menu-fold'), value: 'fold', child: _MenuLine(groups[gi].collapsed ? Icons.unfold_more : Icons.unfold_less, groups[gi].collapsed ? tr('Unfold') : tr('Fold'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-up'), value: 'up', enabled: gi > 0, child: _MenuLine(Icons.arrow_upward, tr('Move up'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-down'), value: 'down', enabled: gi < groups.length - 1, child: _MenuLine(Icons.arrow_downward, tr('Move down'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-delete'), value: 'delete', enabled: groups.length > 1, child: _MenuLine(Icons.delete_outline, tr('Delete group'))),
+        const PopupMenuDivider(),
+        PopupMenuItem(key: const ValueKey('nav-menu-new'), value: 'new', child: _MenuLine(Icons.add, tr('New group…'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default order'))),
       ],
     );
+    if (!mounted || gi >= groups.length) return;
     switch (choice) {
-      case 'remove':
-        onReorder?.call(List.of(entries)..removeAt(index!));
-      case 'add':
-        if (canAdd) onReorder?.call(List.of(entries)..insert(index + 1, _sep));
+      case 'rename':
+        await _rename(gi);
+      case 'fold':
+        _toggle(gi);
+      case 'up':
+        _change(Sidebar.movedGroup(groups, gi, gi - 1));
+      case 'down':
+        _change(Sidebar.movedGroup(groups, gi, gi + 1));
+      case 'delete':
+        await _delete(gi);
+      case 'new':
+        await _newGroup();
       case 'reset':
-        onReset?.call();
+        widget.onReset?.call();
     }
+  }
+
+  /// A page's menu: move it to another group, split the group below it, a new group with it.
+  Future<void> _pageMenu(Offset at, int gi, int index) async {
+    final page = groups[gi].pages[index];
+    final choice = await showMenu<String>(
+      context: context,
+      position: _at(at),
+      items: [
+        for (final (i, _) in groups.indexed)
+          if (i != gi) PopupMenuItem(key: ValueKey('nav-menu-move-$i'), value: 'move-$i', child: _MenuLine(Icons.drive_file_move_outline, trf('Move to “{0}”', [Sidebar.label(groups, i)]))),
+        PopupMenuItem(key: const ValueKey('nav-menu-add'), value: 'split', enabled: index < groups[gi].pages.length - 1, child: _MenuLine(Icons.horizontal_rule, tr('Start a new group below'))),
+        PopupMenuItem(key: const ValueKey('nav-menu-new-with'), value: 'new', child: _MenuLine(Icons.create_new_folder_outlined, tr('New group with this page…'))),
+        const PopupMenuDivider(),
+        PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default order'))),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    if (choice.startsWith('move-')) {
+      final to = int.parse(choice.substring(5));
+      if (to < groups.length) _change(Sidebar.movedPage(groups, page, to, groups[to].pages.length));
+      return;
+    }
+    switch (choice) {
+      case 'split':
+        _change(Sidebar.split(groups, gi, index));
+      case 'new':
+        await _newGroup(page: page);
+      case 'reset':
+        widget.onReset?.call();
+    }
+  }
+
+  /// The page row at [gi]/[index]: dragged, a place to drop another page before or after it.
+  Widget _page(BuildContext context, int gi, int index, double r, double width) {
+    final scheme = Theme.of(context).colorScheme;
+    final name = groups[gi].pages[index];
+    final section = Section.values.byName(name);
+    final entry = _Entry(section: section, on: name == widget.selected.name, onTap: () => widget.onSelected(section), radius: r);
+    final last = index == groups[gi].pages.length - 1;
+    Widget row = Padding(padding: EdgeInsets.only(bottom: last ? 0 : Sidebar.gap), child: entry);
+    if (!canMove) return row;
+    final hover = _hover;
+    final lineBefore = hover == (gi, index), lineAfter = last && hover == (gi, index + 1);
+    row = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        row,
+        if (lineBefore || lineAfter)
+          Positioned(
+            left: 4,
+            right: 4,
+            top: lineBefore ? -Sidebar.gap / 2 - 1 : null,
+            bottom: lineAfter ? -Sidebar.gap / 2 - 1 : null,
+            height: 2,
+            child: DecoratedBox(decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(1))),
+          ),
+      ],
+    );
+    final target = Builder(
+      builder: (rowContext) => DragTarget<_PageDrag>(
+        onWillAcceptWithDetails: (_) => true,
+        onMove: (d) {
+          final box = rowContext.findRenderObject();
+          if (box is! RenderBox || !box.attached) return;
+          // the dragged row's middle above this row's middle: before it, else after it
+          final centre = d.offset.dy + Sidebar.itemHeight / 2;
+          final top = box.localToGlobal(Offset.zero).dy;
+          final spot = (gi, centre < top + Sidebar.itemHeight / 2 ? index : index + 1);
+          if (_hover != spot || _hoverGroup != null) {
+            setState(() {
+              _hover = spot;
+              _hoverGroup = null;
+            });
+          }
+        },
+        onLeave: (_) => _clearHover(),
+        onAcceptWithDetails: (d) {
+          final spot = _hover ?? (gi, index);
+          _clearHover();
+          _change(Sidebar.movedPage(groups, d.data.page, spot.$1, spot.$2));
+        },
+        builder: (context, _, _) => row,
+      ),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapUp: (d) => _pageMenu(d.globalPosition, gi, index),
+      child: Draggable<_PageDrag>(
+        data: _PageDrag(name),
+        feedback: Material(
+          color: scheme.surfaceContainerHighest,
+          elevation: 3,
+          borderRadius: BorderRadius.circular(r),
+          child: SizedBox(width: width, child: _Entry(section: section, on: false, onTap: () {}, radius: r)),
+        ),
+        childWhenDragging: Opacity(opacity: .35, child: row),
+        onDragEnd: (_) => _clearHover(),
+        child: target,
+      ),
+    );
+  }
+
+  /// A group's top: its heading (name, fold arrow, count when folded, ⋮) or, without a name, a
+  /// grab bar. It drags the group; a page dropped on it goes to the group's end.
+  Widget _heading(BuildContext context, int gi, double r) {
+    final scheme = Theme.of(context).colorScheme;
+    final g = groups[gi];
+    final named = g.name.isNotEmpty;
+    final dropHere = _hoverGroup == gi;
+    Widget head = named
+        ? SizedBox(
+            height: Sidebar.headingHeight,
+            child: Row(
+              children: [
+                const SizedBox(width: 6),
+                Icon(g.collapsed ? Icons.chevron_right : Icons.expand_more, size: 16, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    g.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (g.collapsed || g.pages.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text('${g.pages.length}', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ),
+                if (canMove)
+                  Builder(
+                    builder: (context) => IconButton(
+                      key: ValueKey('nav-group-menu-$gi'),
+                      tooltip: tr('Group actions'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                      iconSize: 16,
+                      icon: Icon(Icons.more_vert, color: scheme.onSurfaceVariant),
+                      onPressed: () {
+                        final box = context.findRenderObject()! as RenderBox;
+                        _groupMenu(box.localToGlobal(box.size.bottomLeft(Offset.zero)), gi);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          )
+        : SizedBox(
+            height: Sidebar.grabHeight,
+            child: Center(
+              child: Container(
+                width: 28,
+                height: 3,
+                decoration: BoxDecoration(color: scheme.onSurfaceVariant.withValues(alpha: canMove ? .35 : .15), borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+          );
+    head = Container(
+      decoration: BoxDecoration(
+        color: dropHere ? scheme.primary.withValues(alpha: .14) : Colors.transparent,
+        borderRadius: BorderRadius.circular(r),
+      ),
+      child: head,
+    );
+    if (named) {
+      head = Material(
+        type: MaterialType.transparency,
+        child: InkWell(key: ValueKey('nav-group-fold-$gi'), borderRadius: BorderRadius.circular(r), onTap: () => _toggle(gi), child: head),
+      );
+    }
+    head = KeyedSubtree(key: ValueKey('nav-group-$gi'), child: head);
+    if (!canMove) return head;
+    final plain = head;
+    head = DragTarget<_PageDrag>(
+      onWillAcceptWithDetails: (_) {
+        setState(() {
+          _hoverGroup = gi;
+          _hover = null;
+        });
+        return true;
+      },
+      onLeave: (_) => _clearHover(),
+      onAcceptWithDetails: (d) {
+        _clearHover();
+        _change(Sidebar.movedPage(groups, d.data.page, gi, groups[gi].pages.length));
+      },
+      builder: (context, _, _) => plain,
+    );
+    return Tooltip(
+      message: named ? tr('Click to fold · drag to move the group · right-click for its menu') : tr('Drag to move the group · right-click for its menu'),
+      waitDuration: const Duration(milliseconds: 800),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapUp: (d) => _groupMenu(d.globalPosition, gi),
+          child: ReorderableDragStartListener(index: gi, child: head),
+        ),
+      ),
+    );
+  }
+
+  Widget _group(BuildContext context, int gi, double r, double width) {
+    final scheme = Theme.of(context).colorScheme;
+    final g = groups[gi];
+    // folded: the open page stays visible
+    final shown = [for (final (i, p) in g.pages.indexed) if (!g.collapsed || p == widget.selected.name) i];
+    final empty = g.pages.isEmpty && !g.collapsed;
+    return Container(
+      key: ValueKey('nav-groupcard-${g.id}'),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 4),
+      decoration: BoxDecoration(
+        color: scheme.onSurface.withValues(alpha: .035),
+        borderRadius: BorderRadius.circular(r + 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(context, gi, r),
+          for (final i in shown) _page(context, gi, i, r, width),
+          if (empty)
+            DragTarget<_PageDrag>(
+              onAcceptWithDetails: (d) => _change(Sidebar.movedPage(groups, d.data.page, gi, 0)),
+              builder: (context, cands, _) => Container(
+                key: ValueKey('nav-group-empty-$gi'),
+                height: Sidebar.itemHeight,
+                alignment: Alignment.center,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: (cands.isEmpty ? scheme.outlineVariant : scheme.primary).withValues(alpha: .7)),
+                  borderRadius: BorderRadius.circular(r),
+                ),
+                child: Text(tr('Drag pages here'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// New group: a button, and a place to drop a page to start a group with it.
+  Widget _newGroupButton(BuildContext context, double r) {
+    final scheme = Theme.of(context).colorScheme;
+    return DragTarget<_PageDrag>(
+      onWillAcceptWithDetails: (_) {
+        setState(() => _overNewGroup = true);
+        return true;
+      },
+      onLeave: (_) => _clearHover(),
+      onAcceptWithDetails: (d) {
+        _clearHover();
+        _newGroup(page: d.data.page);
+      },
+      builder: (context, _, _) => Tooltip(
+        message: tr('New group (or drop a page here to start one with it)'),
+        child: Container(
+          decoration: BoxDecoration(
+            color: _overNewGroup ? scheme.primary.withValues(alpha: .14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(r),
+          ),
+          child: TextButton.icon(
+            key: const ValueKey('nav-new-group'),
+            onPressed: _newGroup,
+            style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 16)),
+            icon: const Icon(Icons.create_new_folder_outlined, size: 16),
+            label: Text(tr('New group')),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -596,41 +1085,11 @@ class Sidebar extends StatelessWidget {
     final radius = cornerSizes(context);
     final skin = activeSkinStyle(context);
     final r = min(radius.radius, 16.0);
-    final canMove = onReorder != null;
-    var separators = 0;
-    final keys = [for (final e in entries) e == _sep ? 'sep-${separators++}' : e];
-
-    Widget item(BuildContext context, int i) {
-      final e = entries[i];
-      final Widget row = e == _sep
-          ? Tooltip(
-              message: tr('Drag to move · right-click to remove'),
-              waitDuration: const Duration(milliseconds: 800),
-              child: MouseRegion(
-                cursor: canMove ? SystemMouseCursors.grab : MouseCursor.defer,
-                child: SizedBox(
-                  key: ValueKey('nav-separator-${keys[i].substring(4)}'),
-                  height: separatorHeight,
-                  child: Center(child: Divider(height: 1, thickness: 1, color: scheme.outlineVariant.withValues(alpha: .6))),
-                ),
-              ),
-            )
-          : _Entry(section: Section.values.byName(e), on: e == selected.name, onTap: () => onSelected(Section.values.byName(e)), radius: r);
-      Widget child = Padding(padding: const EdgeInsets.only(bottom: Sidebar.gap), child: row);
-      if (canMove) {
-        child = GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onSecondaryTapUp: (d) => _menu(context, d.globalPosition, i),
-          child: ReorderableDragStartListener(index: i, child: child),
-        );
-      }
-      return KeyedSubtree(key: ValueKey('nav-item-${keys[i]}'), child: child);
-    }
 
     return Container(
       key: const ValueKey('sidebar'),
-      width: full ? double.infinity : width,
-      margin: EdgeInsets.fromLTRB(8, full ? 4 : 8, full ? 8 : 0, 8),
+      width: widget.full ? double.infinity : Sidebar.width,
+      margin: EdgeInsets.fromLTRB(8, widget.full ? 4 : 8, widget.full ? 8 : 0, 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
@@ -641,7 +1100,7 @@ class Sidebar extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (onQuickSearch != null) ...[
+            if (widget.onQuickSearch != null) ...[
               Tooltip(
                 message: tr('Quick search (Ctrl+K)'),
                 child: Material(
@@ -650,7 +1109,7 @@ class Sidebar extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     key: const ValueKey('nav-quick-search'),
-                    onTap: onQuickSearch,
+                    onTap: widget.onQuickSearch,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       child: Row(
@@ -678,23 +1137,41 @@ class Sidebar extends StatelessWidget {
               const SizedBox(height: 8),
             ],
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onSecondaryTapUp: canMove ? (d) => _menu(context, d.globalPosition, null) : null,
-                child: !canMove
-                    ? ListView(children: [for (var i = 0; i < entries.length; i++) item(context, i)])
-                    : ReorderableListView.builder(
-                        buildDefaultDragHandles: false,
-                        itemCount: entries.length,
-                        itemBuilder: item,
-                        onReorderItem: (from, to) => onReorder!(moved(entries, from, to)),
-                        proxyDecorator: (child, _, _) => Material(
-                          color: scheme.surfaceContainerHighest,
-                          elevation: 3,
-                          borderRadius: BorderRadius.circular(r),
-                          child: child,
-                        ),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final width = box.maxWidth;
+                  if (!canMove) {
+                    return ListView(children: [for (var gi = 0; gi < groups.length; gi++) _group(context, gi, r, width)]);
+                  }
+                  return GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onSecondaryTapUp: (d) async {
+                      final choice = await showMenu<String>(
+                        context: context,
+                        position: _at(d.globalPosition),
+                        items: [
+                          PopupMenuItem(key: const ValueKey('nav-menu-new'), value: 'new', child: _MenuLine(Icons.add, tr('New group…'))),
+                          PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default order'))),
+                        ],
+                      );
+                      if (choice == 'new') await _newGroup();
+                      if (choice == 'reset') widget.onReset?.call();
+                    },
+                    child: ReorderableListView.builder(
+                      buildDefaultDragHandles: false,
+                      itemCount: groups.length,
+                      itemBuilder: (context, gi) => KeyedSubtree(key: ValueKey('nav-groupitem-${groups[gi].id}'), child: _group(context, gi, r, width)),
+                      onReorderItem: (from, to) => _change(Sidebar.movedGroup(groups, from, to)),
+                      footer: _newGroupButton(context, r),
+                      proxyDecorator: (child, _, _) => Material(
+                        color: scheme.surfaceContainerHighest,
+                        elevation: 3,
+                        borderRadius: BorderRadius.circular(r + 2),
+                        child: child,
                       ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -702,6 +1179,60 @@ class Sidebar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MenuLine extends StatelessWidget {
+  const _MenuLine(this.icon, this.text);
+  final IconData icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 16),
+      const SizedBox(width: 10),
+      Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+    ],
+  );
+}
+
+/// A group's name (empty: a group without a name); it owns its field's controller.
+class _GroupNameDialog extends StatefulWidget {
+  const _GroupNameDialog({required this.title, this.initial = ''});
+  final String title, initial;
+  @override
+  State<_GroupNameDialog> createState() => _GroupNameDialogState();
+}
+
+class _GroupNameDialogState extends State<_GroupNameDialog> {
+  late final controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _ok() => Navigator.pop(context, controller.text.trim());
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SizedBox(
+      width: 320,
+      child: TextField(
+        key: const ValueKey('nav-group-name'),
+        controller: controller,
+        autofocus: true,
+        maxLength: 40,
+        decoration: InputDecoration(hintText: tr('Name (may stay empty)')),
+        onSubmitted: (_) => _ok(),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+      FilledButton(key: const ValueKey('nav-group-name-ok'), onPressed: _ok, child: Text(tr('OK'))),
+    ],
+  );
 }
 
 /// Modal Quick-Search / Command Palette (Ctrl+K) indexing all sidebar sections and keywords.
