@@ -42,6 +42,15 @@ void main() {
             'affected_apps': [{'id': 'bluetooth'}],
           },
           {
+            'id': 'draft-should-skip',
+            'severity': 'warning',
+            'status': 'draft',
+            'desktops': ['cosmic'],
+            'trigger': {'package': 'cosmic-comp', 'min_version': '1.12.0'},
+            'affected_apps': [{'id': 'bluetooth'}],
+            'title': {'en': 'Draft only'},
+          },
+          {
             'id': 'cosmic-1.12-applets',
             'severity': 'warning',
             'status': 'fix_available',

@@ -20,6 +20,14 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.18.1" date="2026-12-07">
+      <description>
+        <ul>
+          <li>Wire shared maprisma-kit v0.4.0 self-update and desktop compatibility hints (header badge and Settings › Updates)</li>
+          <li>Distinguish Update needed from Compatibility note across desktop compatibility advisories</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.18.0" date="2026-12-06">
       <description>
         <ul>

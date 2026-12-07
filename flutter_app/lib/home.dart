@@ -3,7 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf, currentLanguage;
+import 'package:maprisma_ui/update.dart';
 
 import 'ai_page.dart';
 import 'apps_page.dart';
@@ -50,6 +51,7 @@ class ManagerHome extends StatefulWidget {
     this.compatBackground = true,
     this.onSettingsChanged,
     this.page,
+    this.updater,
   });
   final CoreCall core;
 
@@ -63,6 +65,7 @@ class ManagerHome extends StatefulWidget {
   final String languageSetting, cornersSetting, skinSetting;
   final bool screenshotKey;
   final bool compatBackground;
+  final Updater? updater;
   @override
   State<ManagerHome> createState() => ManagerHomeState();
 }
@@ -537,6 +540,7 @@ class ManagerHomeState extends State<ManagerHome> {
         ]);
       },
       onSettingsChanged: widget.onSettingsChanged,
+      updater: widget.updater,
     ),
   };
 
@@ -588,7 +592,7 @@ class ManagerHomeState extends State<ManagerHome> {
                 child: Container(
                   color: Theme.of(context).colorScheme.surface,
                   alignment: Alignment.topLeft,
-                  child: Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, full: true),
+                  child: Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, full: true, updater: widget.updater),
                 ),
               ),
             ),
@@ -600,7 +604,7 @@ class ManagerHomeState extends State<ManagerHome> {
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, width: sidebarWidth),
+            Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, width: sidebarWidth, updater: widget.updater),
             SidebarResizer(onDrag: resizeSidebar, onEnd: saveSidebarWidth, onReset: () => saveSidebarWidth(reset: true)),
             Expanded(child: pages),
           ],
@@ -624,6 +628,14 @@ class ManagerHomeState extends State<ManagerHome> {
                   icon: const Icon(Icons.menu),
                 ),
                 const Spacer(),
+                if (widget.updater != null) ...[
+                  UpdateHeaderButton(
+                    updater: widget.updater!,
+                    onOpenSettings: () => open(Section.settings),
+                    language: currentLanguage,
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 IconButton(
                   key: const ValueKey('nav-quick-search-condensed'),
                   tooltip: tr('Quick search (Ctrl+K)'),
@@ -681,7 +693,7 @@ class _PageDrag {
 /// on it to start a group with it). Right-click: rename, move, delete, new group, default order.
 /// Every change goes to [onChanged] as the whole new list.
 class Sidebar extends StatefulWidget {
-  const Sidebar({super.key, required this.groups, required this.selected, required this.onSelected, this.onChanged, this.onReset, this.onQuickSearch, this.full = false, this.width = Sidebar.defaultWidth});
+  const Sidebar({super.key, required this.groups, required this.selected, required this.onSelected, this.onChanged, this.onReset, this.onQuickSearch, this.full = false, this.width = Sidebar.defaultWidth, this.updater});
   final List<NavGroup> groups;
 
   /// Its width beside the page (the user drags it with [SidebarResizer]).
@@ -692,6 +704,7 @@ class Sidebar extends StatefulWidget {
   final VoidCallback? onReset;
   final VoidCallback? onQuickSearch;
   final bool full;
+  final Updater? updater;
 
   /// COSMIC's nav_bar: at most 280 wide, 8 padding, 32 px rows 8 apart, 16 px icons.
   static const defaultWidth = 280.0, itemHeight = 32.0, gap = 8.0, minWidth = 180.0, maxWidth = 480.0;
@@ -1238,39 +1251,53 @@ class _SidebarState extends State<Sidebar> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.onQuickSearch != null) ...[
-              Tooltip(
-                message: tr('Quick search (Ctrl+K)'),
-                child: Material(
-                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(r),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('nav-quick-search'),
-                    onTap: widget.onQuickSearch,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      child: Row(
-                        children: [
-                          Icon(Icons.search, size: 16, color: scheme.onSurfaceVariant),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tr('Quick search…'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            if (widget.onQuickSearch != null || widget.updater != null) ...[
+              Row(
+                children: [
+                  if (widget.onQuickSearch != null)
+                    Expanded(
+                      child: Tooltip(
+                        message: tr('Quick search (Ctrl+K)'),
+                        child: Material(
+                          color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(r),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            key: const ValueKey('nav-quick-search'),
+                            onTap: widget.onQuickSearch,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.search, size: 16, color: scheme.onSurfaceVariant),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      tr('Quick search…'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Ctrl+K',
+                                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant.withValues(alpha: 0.75)),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          Text(
-                            'Ctrl+K',
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant.withValues(alpha: 0.75)),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  if (widget.updater != null)
+                    UpdateHeaderButton(
+                      updater: widget.updater!,
+                      onOpenSettings: () => widget.onSelected(Section.settings),
+                      language: currentLanguage,
+                      compact: !widget.full,
+                    ),
+                ],
               ),
               const SizedBox(height: 8),
             ],

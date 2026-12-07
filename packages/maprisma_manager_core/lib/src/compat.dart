@@ -136,7 +136,7 @@ List<Map<String, dynamic>> evaluateCompatAdvisories({
   for (final entry in rawAdvisories) {
     if (entry is! Map) continue;
     final status = _optStr(entry['status']) ?? 'investigating';
-    if (status == 'resolved') continue;
+    if (status == 'resolved' || status == 'draft') continue;
 
     final rawDesktops = entry['desktops'];
     if (rawDesktops is! List) continue;
@@ -203,6 +203,7 @@ List<Map<String, dynamic>> evaluateCompatAdvisories({
         'id': advisoryId,
         'app': appId,
         'source': 'advisory',
+        'status': status,
         'kind': hasFix ? 'fix_available' : 'known_issue',
         'severity': severity,
         'package': pkgName,

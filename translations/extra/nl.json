@@ -621,5 +621,8 @@
   "Uninstall \"{0}\"?": "\"{0}\" verwijderen?",
   "no plugin {0}": "geen plug-in {0}",
   "{0} can not do \"{1}\" here": "{0} kan hier geen \"{1}\" doen",
-  "{0} ended with code {1}": "{0} stopte met code {1}"
+  "{0} ended with code {1}": "{0} stopte met code {1}",
+  "Compatibility note": "Compatibiliteitsmelding",
+  "Desktop compatibility: 1 installed app has a compatibility note.": "Bureaubladcompatibiliteit: 1 geïnstalleerde app heeft een compatibiliteitsmelding.",
+  "Desktop compatibility: {0} installed apps have compatibility notes.": "Bureaubladcompatibiliteit: {0} geïnstalleerde apps hebben compatibiliteitsmeldingen."
 }

@@ -799,6 +799,8 @@ class AppsPageState extends State<AppsPage> {
     ].join('\n');
     final unsolvedCompat = compatItems.isNotEmpty && !hasRealUpdate;
     final hasKnownFix = compatItems.any((f) => f['fixedIn'] is String && (f['fixedIn'] as String).isNotEmpty);
+    final hasLocalFailure = compatItems.any((f) => f['source'] == 'local');
+    final needsCompatUpdate = compatBreaking || hasKnownFix || hasLocalFailure;
     final unsolvedTooltip = hasKnownFix
         ? trf('Desktop compatibility issue (refresh updates to install the fix):\n{0}', [compatDetails])
         : trf(
@@ -844,9 +846,11 @@ class AppsPageState extends State<AppsPage> {
                 if (unsolvedCompat)
                   _statusPill(
                     key: ValueKey('pill-compat-${a['id']}'),
-                    label: tr('Update needed'),
+                    label: needsCompatUpdate ? tr('Update needed') : tr('Compatibility note'),
                     tooltip: unsolvedTooltip,
-                    icon: compatBreaking ? Icons.error_outline : Icons.report_problem_outlined,
+                    icon: compatBreaking
+                        ? Icons.error_outline
+                        : (needsCompatUpdate ? Icons.report_problem_outlined : Icons.info_outline),
                     color: compatBreaking ? scheme.error : marks.fresh,
                     compact: MediaQuery.sizeOf(context).width < 560,
                   ),
@@ -969,6 +973,10 @@ class AppsPageState extends State<AppsPage> {
     ];
     final compatAppCount = {for (final f in compatFindings) '${f['app']}'}.length;
     final compatHasBreaking = compatFindings.any((f) => f['severity'] == 'breaking');
+    final compatNeedsUpdate = compatFindings.any((f) =>
+        f['severity'] == 'breaking' ||
+        f['source'] == 'local' ||
+        (f['fixedIn'] is String && (f['fixedIn'] as String).isNotEmpty));
     final showCompatBanner = compatFindings.isNotEmpty && compat['bannerDismissed'] != true;
     final q = query.trim().toLowerCase();
     final shownNew = [
@@ -1119,9 +1127,13 @@ class AppsPageState extends State<AppsPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            compatAppCount == 1
-                                ? tr('Desktop compatibility: 1 installed app may need an update.')
-                                : trf('Desktop compatibility: {0} installed apps may need an update.', [compatAppCount]),
+                            compatNeedsUpdate
+                                ? (compatAppCount == 1
+                                    ? tr('Desktop compatibility: 1 installed app may need an update.')
+                                    : trf('Desktop compatibility: {0} installed apps may need an update.', [compatAppCount]))
+                                : (compatAppCount == 1
+                                    ? tr('Desktop compatibility: 1 installed app has a compatibility note.')
+                                    : trf('Desktop compatibility: {0} installed apps have compatibility notes.', [compatAppCount])),
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: compatHasBreaking ? scheme.onErrorContainer : scheme.onTertiaryContainer,
                               fontWeight: FontWeight.w600,

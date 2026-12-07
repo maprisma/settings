@@ -2117,7 +2117,10 @@ const catalogs = <String, Map<String, String>>{
     "AI & Voice": "AI & Voice",
     "Default groups by topic": "Default groups by topic",
     "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.": "Drag pages and groups in the sidebar; right-click or ⋮ to name, fold, move or delete a group. Reset groups the pages by topic again.",
-    "Drag to make the sidebar wider or narrower · double-click: default width": "Drag to make the sidebar wider or narrower · double-click: default width"
+    "Drag to make the sidebar wider or narrower · double-click: default width": "Drag to make the sidebar wider or narrower · double-click: default width",
+    "Compatibility note": "Compatibility note",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Desktop compatibility: 1 installed app has a compatibility note.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Desktop compatibility: {0} installed apps have compatibility notes."
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4284,7 +4287,10 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "„{0}“ deinstallieren?",
     "no plugin {0}": "kein Plugin {0}",
     "{0} can not do \"{1}\" here": "{0} kann hier nicht „{1}“",
-    "{0} ended with code {1}": "{0} endete mit Code {1}"
+    "{0} ended with code {1}": "{0} endete mit Code {1}",
+    "Compatibility note": "Kompatibilitätshinweis",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Desktop-Kompatibilität: 1 installierte App hat einen Kompatibilitätshinweis.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Desktop-Kompatibilität: {0} installierte Apps haben Kompatibilitätshinweise."
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6451,7 +6457,10 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "Désinstaller « {0} » ?",
     "no plugin {0}": "aucun plugin {0}",
     "{0} can not do \"{1}\" here": "{0} ne peut pas faire « {1} » ici",
-    "{0} ended with code {1}": "{0} s’est terminé avec le code {1}"
+    "{0} ended with code {1}": "{0} s’est terminé avec le code {1}",
+    "Compatibility note": "Note de compatibilité",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilité du bureau : 1 application installée a une note de compatibilité.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilité du bureau : {0} applications installées ont des notes de compatibilité."
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8618,7 +8627,10 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "¿Desinstalar «{0}»?",
     "no plugin {0}": "ningún plugin {0}",
     "{0} can not do \"{1}\" here": "{0} no puede hacer «{1}» aquí",
-    "{0} ended with code {1}": "{0} terminó con el código {1}"
+    "{0} ended with code {1}": "{0} terminó con el código {1}",
+    "Compatibility note": "Nota de compatibilidad",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilidad de escritorio: 1 app instalada tiene una nota de compatibilidad.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidad de escritorio: {0} apps instaladas tienen notas de compatibilidad."
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10785,7 +10797,10 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "Disinstallare «{0}»?",
     "no plugin {0}": "nessun plugin {0}",
     "{0} can not do \"{1}\" here": "{0} non può fare «{1}» qui",
-    "{0} ended with code {1}": "{0} è terminato con il codice {1}"
+    "{0} ended with code {1}": "{0} è terminato con il codice {1}",
+    "Compatibility note": "Nota di compatibilità",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilità desktop: 1 app installata ha una nota di compatibilità.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilità desktop: {0} app installate hanno note di compatibilità."
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -12952,7 +12967,10 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "Desinstalar \"{0}\"?",
     "no plugin {0}": "nenhum plugin {0}",
     "{0} can not do \"{1}\" here": "{0} não pode fazer \"{1}\" aqui",
-    "{0} ended with code {1}": "{0} terminou com o código {1}"
+    "{0} ended with code {1}": "{0} terminou com o código {1}",
+    "Compatibility note": "Nota de compatibilidade",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilidade da área de trabalho: 1 app instalado tem uma nota de compatibilidade.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidade da área de trabalho: {0} apps instalados têm notas de compatibilidade."
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -15119,7 +15137,10 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "\"{0}\" verwijderen?",
     "no plugin {0}": "geen plug-in {0}",
     "{0} can not do \"{1}\" here": "{0} kan hier geen \"{1}\" doen",
-    "{0} ended with code {1}": "{0} stopte met code {1}"
+    "{0} ended with code {1}": "{0} stopte met code {1}",
+    "Compatibility note": "Compatibiliteitsmelding",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Bureaubladcompatibiliteit: 1 geïnstalleerde app heeft een compatibiliteitsmelding.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Bureaubladcompatibiliteit: {0} geïnstalleerde apps hebben compatibiliteitsmeldingen."
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -17286,6 +17307,9 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "Odinstalować „{0}”?",
     "no plugin {0}": "brak wtyczki {0}",
     "{0} can not do \"{1}\" here": "{0} nie może tu wykonać „{1}”",
-    "{0} ended with code {1}": "{0} zakończył się kodem {1}"
+    "{0} ended with code {1}": "{0} zakończył się kodem {1}",
+    "Compatibility note": "Uwaga o zgodności",
+    "Desktop compatibility: 1 installed app has a compatibility note.": "Zgodność pulpitu: 1 zainstalowana aplikacja ma uwagę o zgodności.",
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Zgodność pulpitu: {0} zainstalowanych aplikacji ma uwagi o zgodności."
   }
 };

@@ -621,5 +621,8 @@
   "Uninstall \"{0}\"?": "Désinstaller « {0} » ?",
   "no plugin {0}": "aucun plugin {0}",
   "{0} can not do \"{1}\" here": "{0} ne peut pas faire « {1} » ici",
-  "{0} ended with code {1}": "{0} s’est terminé avec le code {1}"
+  "{0} ended with code {1}": "{0} s’est terminé avec le code {1}",
+  "Compatibility note": "Note de compatibilité",
+  "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilité du bureau : 1 application installée a une note de compatibilité.",
+  "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilité du bureau : {0} applications installées ont des notes de compatibilité."
 }

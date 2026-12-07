@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf, languageNames, systemLanguage;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf, currentLanguage, languageNames, systemLanguage;
 import 'package:maprisma_ui/settings.dart';
+import 'package:maprisma_ui/update.dart';
 import 'package:maprisma_ui/window_style.dart';
 
 import 'core_call.dart';
@@ -24,6 +25,7 @@ class ManagerSettingsPage extends StatefulWidget {
     this.onLanguageChanged,
     this.onSettingsChanged,
     this.onResetSidebar,
+    this.updater,
   });
   final CoreCall core;
   final String languageSetting, cornersSetting, skinSetting;
@@ -33,6 +35,7 @@ class ManagerSettingsPage extends StatefulWidget {
 
   /// Settings › Sidebar: the default groups and order back.
   final VoidCallback? onResetSidebar;
+  final Updater? updater;
   @override
   State<ManagerSettingsPage> createState() => ManagerSettingsPageState();
 }
@@ -191,6 +194,11 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
             ),
           ],
         ),
+        if (widget.updater != null)
+          UpdateSettingsSection(
+            updater: widget.updater!,
+            language: currentLanguage,
+          ),
       ],
     );
   }

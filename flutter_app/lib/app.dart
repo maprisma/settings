@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart'
     show tr, trf, configureLanguage, currentLanguage, languageNames, homeShort, saveScreenshot, saveScreenshotNote, screenshotFolder, screenshotNoteLimit;
+import 'package:maprisma_ui/update.dart';
 import 'package:maprisma_ui/window.dart';
 import 'package:maprisma_ui/window_style.dart';
 
@@ -23,7 +24,7 @@ import 'window.dart';
 /// Maprisma Settings' (formerly Maprisma Manager) window: the list page in the desktop's colours (`desktop.look`, read as
 /// Maprisma Launcher reads them).
 class ManagerApp extends StatefulWidget {
-  const ManagerApp({super.key, required this.core, this.look = const {}, this.onRestart, this.checkOnStart = true, this.jobs, this.systemJobs, this.screenshots, this.settings = const {}, this.page, this.relook = const Duration(seconds: 5)});
+  const ManagerApp({super.key, required this.core, this.look = const {}, this.onRestart, this.checkOnStart = true, this.jobs, this.systemJobs, this.screenshots, this.settings = const {}, this.page, this.relook = const Duration(seconds: 5), this.updater, this.startUpdater = false});
 
   /// The page to open first (`--page <page>`, a Section's name); null: Apps.
   final String? page;
@@ -46,6 +47,8 @@ class ManagerApp extends StatefulWidget {
 
   /// `settings.get` as main read it before the first frame (the corners from the start).
   final Map<String, dynamic> settings;
+  final Updater? updater;
+  final bool startUpdater;
   @override
   State<ManagerApp> createState() => _ManagerAppState();
 }
@@ -69,6 +72,8 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
   Timer? _relook, _lookCooling;
   /// Settings › App windows: see-through windows for all Maprisma apps (window_style.dart).
   WindowStyleWatcher? _windowStyle;
+  late final Updater _updater;
+  late final bool _ownsUpdater;
   final _home = GlobalKey<ManagerHomeState>();
 
   /// Esc that no page took (rule 5a): leave a field, Back to Apps, then hide the window as
@@ -102,6 +107,20 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _esc.attach();
+    _ownsUpdater = widget.updater == null;
+    _updater = widget.updater ??
+        Updater(
+          UpdateApp(
+            id: 'settings',
+            repo: 'maprisma/settings',
+            assetPrefix: 'Maprisma-Settings',
+            version: '0.18.1',
+          ),
+          language: currentLanguage,
+        );
+    if (widget.startUpdater && !Platform.environment.containsKey('FLUTTER_TEST')) {
+      unawaited(_updater.start());
+    }
     if (widget.relook case final every?) {
       _relook = Timer.periodic(every, (_) => _reloadLook());
       _windowStyle = WindowStyleWatcher();
@@ -136,6 +155,9 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     _windowPlace.dispose();
     _relook?.cancel();
     _windowStyle?.dispose();
+    if (_ownsUpdater) {
+      _updater.dispose();
+    }
     _lookCooling?.cancel();
     HardwareKeyboard.instance.removeHandler(_f12);
     if (widget.jobs == null) jobs.dispose();
@@ -269,7 +291,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: withWindowAlpha(appTheme(MediaQuery.platformBrightnessOf(context), look['colors'] as Map? ?? {}, radius, fonts: look['fonts'] as Map?, skin: skinSetting), alpha),
       home: ManagerHome(key: _home, page: widget.page, core: widget.core, jobs: jobs, systemJobs: systemJobs, onRestart: widget.onRestart, checkOnStart: widget.checkOnStart, onLanguageChanged: _loadSettings, languageSetting: languageSetting,
-          cornersSetting: cornersSetting, skinSetting: skinSetting, screenshotKey: screenshotKey, compatBackground: compatBackground, onSettingsChanged: _loadSettings),
+          cornersSetting: cornersSetting, skinSetting: skinSetting, screenshotKey: screenshotKey, compatBackground: compatBackground, onSettingsChanged: _loadSettings, updater: _updater),
     );
   }
 }

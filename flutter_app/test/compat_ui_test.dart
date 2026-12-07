@@ -26,6 +26,19 @@ void main() {
               'components': [],
             },
             {
+              'id': 'wlan',
+              'name': 'Maprisma WLAN Monitor',
+              'kind': 'rust',
+              'state': 'installed',
+              'supportedHere': true,
+              'versions': {'installed': '0.4.0'},
+              'updates': {},
+              'bar': {'has': false},
+              'sources': {},
+              'repos': [],
+              'components': [],
+            },
+            {
               'id': 'theme',
               'name': 'Maprisma Theme',
               'kind': 'flutter',
@@ -52,10 +65,24 @@ void main() {
               'key': 'advisory:cosmic-1.12:bluetooth',
               'id': 'cosmic-1.12',
               'app': 'bluetooth',
-              'kind': 'known_issue',
+              'source': 'advisory',
+              'status': 'fix_available',
+              'fixedIn': '0.6.0',
+              'kind': 'fix_available',
               'severity': 'warning',
               'title': 'COSMIC 1.12 applet check',
-              'hint': 'COSMIC upgraded to 1.12; fix pending.',
+              'hint': 'COSMIC upgraded to 1.12; update to 0.6.0.',
+            },
+            {
+              'key': 'advisory:cosmic-1.12-note:wlan',
+              'id': 'cosmic-1.12-note',
+              'app': 'wlan',
+              'source': 'advisory',
+              'status': 'investigating',
+              'kind': 'known_issue',
+              'severity': 'warning',
+              'title': 'COSMIC 1.12 wireless note',
+              'hint': 'Investigating minor issue.',
             },
           ],
           'byApp': {
@@ -64,10 +91,26 @@ void main() {
                 'key': 'advisory:cosmic-1.12:bluetooth',
                 'id': 'cosmic-1.12',
                 'app': 'bluetooth',
-                'kind': 'known_issue',
+                'source': 'advisory',
+                'status': 'fix_available',
+                'fixedIn': '0.6.0',
+                'kind': 'fix_available',
                 'severity': 'warning',
                 'title': 'COSMIC 1.12 applet check',
-                'hint': 'COSMIC upgraded to 1.12; fix pending.',
+                'hint': 'COSMIC upgraded to 1.12; update to 0.6.0.',
+              },
+            ],
+            'wlan': [
+              {
+                'key': 'advisory:cosmic-1.12-note:wlan',
+                'id': 'cosmic-1.12-note',
+                'app': 'wlan',
+                'source': 'advisory',
+                'status': 'investigating',
+                'kind': 'known_issue',
+                'severity': 'warning',
+                'title': 'COSMIC 1.12 wireless note',
+                'hint': 'Investigating minor issue.',
               },
             ],
           },
@@ -117,14 +160,20 @@ void main() {
 
     expect(find.byKey(const ValueKey('compat-banner')), findsOneWidget);
 
-    // Unsolved compatibility issue shows "Update needed" pill with descriptive Tooltip.
+    // Actionable compatibility issue (fixedIn known) shows "Update needed" pill with descriptive Tooltip.
     final compatPill = find.byKey(const ValueKey('pill-compat-bluetooth'));
     expect(compatPill, findsOneWidget);
     expect(find.descendant(of: compatPill, matching: find.text('Update needed')), findsOneWidget);
     expect(find.byKey(const ValueKey('pill-update-bluetooth')), findsNothing);
     final compatTooltip = tester.widget<Tooltip>(find.ancestor(of: compatPill, matching: find.byType(Tooltip)).first);
-    expect(compatTooltip.message, contains('Unsolved desktop compatibility issue'));
+    expect(compatTooltip.message, contains('Desktop compatibility issue'));
     expect(compatTooltip.message, contains('COSMIC 1.12 applet check'));
+
+    // Non-breaking advisory with no fix yet shows "Compatibility note" (NOT "Update needed").
+    final notePill = find.byKey(const ValueKey('pill-compat-wlan'));
+    expect(notePill, findsOneWidget);
+    expect(find.descendant(of: notePill, matching: find.text('Compatibility note')), findsOneWidget);
+    expect(find.descendant(of: notePill, matching: find.text('Update needed')), findsNothing);
 
     // Real available update shows "Update available" pill (not "Update needed") with release Tooltip.
     final updatePill = find.byKey(const ValueKey('pill-update-theme'));

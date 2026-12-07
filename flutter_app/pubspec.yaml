@@ -1,7 +1,7 @@
 name: maprisma_manager
 description: "Maprisma Settings (formerly Maprisma Manager): install, update and remove the Maprisma apps, their bar icons, and set up the desktop."
 publish_to: 'none'
-version: 0.18.0+50
+version: 0.18.1+51
 
 environment:
   sdk: ^3.13.5
@@ -14,14 +14,14 @@ dependencies:
   maprisma_core_kit:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: 852cb6d16ae954f802e02e5ba8a832f4dd3c1636 # v0.3.5
+      ref: 41708f7c2148e8e7748d72625318a5464f7a6e78 # v0.4.0
       path: packages/maprisma_core_kit
   maprisma_manager_core:
     path: ../packages/maprisma_manager_core
   maprisma_ui:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: 852cb6d16ae954f802e02e5ba8a832f4dd3c1636 # v0.3.5
+      ref: 41708f7c2148e8e7748d72625318a5464f7a6e78 # v0.4.0
       path: packages/maprisma_ui
   file_selector: ^1.1.0
   flutter_svg: ^2.3.2
