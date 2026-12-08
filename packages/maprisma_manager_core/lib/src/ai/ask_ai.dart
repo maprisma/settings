@@ -465,8 +465,9 @@ String localKey(LocalModel m) => '${m.host}|${m.port}|${m.model}';
 ///
 /// Only models a server can load become helpers ([localServerModelLoadable]): a llama.cpp router
 /// lists every `models.ini` preset, also one without a model file, and Automatic must never pick
-/// such a model. A server that answers with models of which none can be loaded is passed to
-/// [onNoLoadableModels] (llama.cpp is running, but no models are in its folder yet).
+/// such a model. A llama.cpp server (`idPrefix` `llama`) that answers with models of which none
+/// can be loaded is passed to [onNoLoadableModels] (llama.cpp is running, but no models are in
+/// its folder yet).
 Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
   List<DirectLocalServer> servers = directLocalServers,
   bool? Function(int port)? trustPort,
@@ -507,7 +508,8 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
     final rawList = s.isOllama ? res['models'] : res['data'];
     if (rawList is! List) continue;
     final rows = s.isOllama ? rawList.whereType<Map>().toList() : loadableLocalServerModels(rawList);
-    if (!s.isOllama && localServerModelsState(rawList) == LocalServerModels.notLoadable) onNoLoadableModels?.call(s);
+    // only llama.cpp's router lists models it cannot load (presets without a model file)
+    if (s.idPrefix == 'llama' && localServerModelsState(rawList) == LocalServerModels.notLoadable) onNoLoadableModels?.call(s);
     for (final item in rows) {
       if (perTier[s.isOllama]! >= limit) break;
       final id = s.isOllama ? '${item['name'] ?? item['model'] ?? ''}'.trim() : '${item['id'] ?? ''}'.trim();

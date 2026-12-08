@@ -161,6 +161,10 @@ void main() {
     expect(find.text('llama.cpp is running — no models in ~/models/llama yet.'), findsOneWidget);
     expect(find.byKey(const ValueKey('ai-servers-none')), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);
+    // only the not-ready row: no empty chip row (and no divider) below it
+    final section = find.byKey(const ValueKey('ai-model-servers'));
+    expect(find.descendant(of: section, matching: find.byType(Wrap)), findsNothing);
+    expect(find.descendant(of: section, matching: find.byType(Divider)), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

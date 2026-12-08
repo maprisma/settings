@@ -498,6 +498,18 @@ void main() {
       expect(none, isEmpty);
     });
 
+    test('only llama.cpp is named "no models": an LM Studio with such rows is not', () async {
+      final lm = await _startServer((req) => _jsonReply(req, {'data': [preset('phi-4')]}));
+      addTearDown(() => lm.close(force: true));
+      final servers = <DirectLocalServer>[
+        (idPrefix: 'lmstudio', label: 'LM Studio', port: lm.port, listPath: '/v1/models', chatPath: '/v1/chat/completions', isOllama: false),
+      ];
+      final noModels = <DirectLocalServer>[];
+      final found = await discoverDirectLocalModels(servers: servers, trustPort: (_) => true, onNoLoadableModels: noModels.add);
+      expect(found, isEmpty);
+      expect(noModels, isEmpty);
+    });
+
     test('a model from the models folder is a helper next to the presets', () async {
       final servers = await llamaWith([
         preset('qwen3-8b'),

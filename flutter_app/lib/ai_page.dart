@@ -150,7 +150,7 @@ class AiPageState extends State<AiPage> with RoutePage {
                 title: tr('No model server running'),
                 description: tr('llama-server (127.0.0.1:8080), LM Studio (127.0.0.1:1234) and Ollama (127.0.0.1:11434) are found automatically while they run.'),
               )
-            else
+            else if (serverList.isNotEmpty)
               Padding(
                 padding: SettingsMetrics.rowPadding,
                 child: Wrap(
