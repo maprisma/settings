@@ -159,7 +159,9 @@ void main() {
   setUp(() => configureLanguage('en'));
 
   Future<_Fake> open(WidgetTester tester, Map<String, dynamic> answer) async {
-    tester.view.physicalSize = const Size(1000, 2400);
+    // 1040 px: 40 px more since the sidebar grew in 0.17.3 (240 → 280 px), so the Engine drop-down
+    // keeps the room it had (the test font is wider than a real one).
+    tester.view.physicalSize = const Size(1040, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final fake = _Fake(answer);

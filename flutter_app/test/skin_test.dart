@@ -135,6 +135,11 @@ void main() {
         return {};
       }
 
+      // 840 px: the default window plus the 40 px the sidebar grew in 0.17.3 (240 → 280 px), so the
+      // Settings page's drop-downs keep the room they had (the test font is wider than a real one).
+      tester.view.physicalSize = const Size(840, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(ManagerApp(
         core: core,
         look: const {'colors': {'background': '#eff1f5', 'foreground': '#4c4f69', 'accent': '#1e66f5'}},
