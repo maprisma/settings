@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:maprisma_core_kit/ai.dart' show systemHelpersCatalog;
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -10,8 +11,18 @@ import 'support.dart';
 
 void main() {
   late World w;
-  setUp(() => w = World.create());
-  tearDown(() => w.dispose());
+  late String savedCatalog;
+  setUp(() {
+    w = World.create();
+    // the helpers catalog shipped with maprisma_core_kit, not the installed Maprisma's
+    // /usr/lib/maprisma/data/helpers.json (whose entries change with each Maprisma release)
+    savedCatalog = systemHelpersCatalog;
+    systemHelpersCatalog = p.join(w.root, 'usr/lib/maprisma/data/helpers.json');
+  });
+  tearDown(() {
+    systemHelpersCatalog = savedCatalog;
+    w.dispose();
+  });
 
   String file() => p.join(w.home, '.config/maprisma-ai/settings.json');
   String managerSettings() => p.join(w.home, '.config/maprisma-settings/settings.json');
