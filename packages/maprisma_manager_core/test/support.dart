@@ -46,7 +46,8 @@ final class World {
   Paths get paths => Paths.fromEnvironment(env());
 
   CoreService core({String desktop = 'COSMIC', Map<String, String> extra = const {}, DateTime Function()? clock}) =>
-      CoreService(environment: env(desktop: desktop, extra: extra), clock: clock, uid: 1000);
+      // no loopback model servers: a llama-server or Ollama on this machine is not a helper here
+      CoreService(environment: env(desktop: desktop, extra: extra), clock: clock, uid: 1000, localServers: const []);
 
   /// Creates every installer path of [app] as the installer would (links to their targets).
   void install(String app, {Set<String> skipParts = const {}, Set<String> skipComponents = const {}}) {

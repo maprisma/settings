@@ -132,8 +132,8 @@ $history
 
 /// The running or last AI update (one per core).
 final class AiUpdater {
-  AiUpdater(this.ctx, this.jobs, {required this.fetch, AskRunner? runner})
-    : runner = runner ?? AskRunner(home: ctx.paths.home, environment: ctx.environment);
+  AiUpdater(this.ctx, this.jobs, {required this.fetch, AskRunner? runner, List<DirectLocalServer> localServers = directLocalServers})
+    : runner = runner ?? AskRunner(home: ctx.paths.home, environment: ctx.environment, localServers: localServers);
 
   final Ctx ctx;
   final JobEngine jobs;

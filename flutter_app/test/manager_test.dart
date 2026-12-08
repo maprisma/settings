@@ -167,7 +167,7 @@ void main() {
         },
       },
     }));
-    core = CoreService(environment: w.env(extra: {'PATH': '${w.fakeBin}:$sysbin', 'MAPRISMA_FLUTTER': p.join(w.fakeBin, 'flutter')}), uid: 1000)
+    core = CoreService(environment: w.env(extra: {'PATH': '${w.fakeBin}:$sysbin', 'MAPRISMA_FLUTTER': p.join(w.fakeBin, 'flutter')}), uid: 1000, localServers: const [])
       ..followPanel = (_) async => {'panel': null, 'note': 'test'};
     core.jobs.pollEvery = const Duration(milliseconds: 30);
   });

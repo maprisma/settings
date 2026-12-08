@@ -6,6 +6,7 @@ import 'package:maprisma_core_kit/files.dart' show atomicPrivateWrite, makePriva
 import 'translations.dart';
 
 import 'about.dart';
+import 'ai/ask_ai.dart' show DirectLocalServer, directLocalServers;
 import 'ai/rules.dart';
 import 'ai_update.dart';
 import 'applications.dart';
@@ -69,6 +70,7 @@ final class CoreService {
     Runner? runner,
     DateTime Function()? clock,
     int? uid,
+    this.localServers = directLocalServers,
   }) {
     final real = paths == null;
     paths ??= Paths.fromEnvironment(environment);
@@ -463,8 +465,12 @@ final class CoreService {
   /// Desktop compatibility monitor (compat.*).
   late final CompatService compat = CompatService(ctx);
 
+  /// The loopback model servers the AI helpers are looked for on (tests pass none, so a
+  /// llama-server or Ollama running on the test machine is not taken for a helper).
+  final List<DirectLocalServer> localServers;
+
   /// Let AI do the updates (ai.*).
-  late final AiUpdater ai = AiUpdater(ctx, jobs, fetch: () => _fetch(const {}));
+  late final AiUpdater ai = AiUpdater(ctx, jobs, fetch: () => _fetch(const {}), localServers: localServers);
 
   /// The desktop's own settings app (native.*).
   late final NativeSettings native = NativeSettings(ctx, jobs.startDetached);
