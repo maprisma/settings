@@ -7,4 +7,5 @@ description = "KDE system tray icon for Maprisma Settings"
 
 [dependencies]
 zbus = { version = "=5.19.0", default-features = false, features = ["tokio"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "process"] }
+tokio = { version = "1", features = ["macros", "rt", "sync", "time", "process"] }
+futures-util = { version = "0.3", default-features = false }

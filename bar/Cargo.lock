@@ -3225,6 +3225,7 @@ dependencies = [
 name = "maprisma-settings-tray"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "tokio",
  "zbus",
 ]

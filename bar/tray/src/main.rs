@@ -5,8 +5,9 @@
 // among the others. Its item id ("maprisma-manager"), icon name and D-Bus name stay as they were:
 // Maprisma Shell's bar.json and the KDE widget's lists name the icon by them.
 mod model;
+mod watcher;
 use model::Action;
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::HashMap, path::PathBuf, sync::Arc};
 use tokio::sync::{Mutex, mpsc};
 use zbus::{
     object_server::SignalEmitter,
@@ -291,7 +292,7 @@ fn execute(action: Action) {
     }
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(Mutex::new(State { menu: model::menu(), revision: 1 }));
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -309,46 +310,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Ok(());
     }
-    // Checking the unique owner also handles Plasma starting after us and watcher restarts.
-    let watcher_connection = connection.clone();
-    tokio::spawn(async move {
-        let mut registered = String::new();
-        loop {
-            let owner = match zbus::fdo::DBusProxy::new(&watcher_connection).await {
-                Ok(p) => p
-                    .get_name_owner("org.kde.StatusNotifierWatcher".try_into().unwrap())
-                    .await
-                    .ok()
-                    .map(|s| s.to_string())
-                    .unwrap_or_default(),
-                Err(_) => String::new(),
-            };
-            if owner.is_empty() {
-                registered.clear();
-            } else if owner != registered {
-                if let Ok(proxy) = zbus::Proxy::new(
-                    &watcher_connection,
-                    owner.as_str(),
-                    "/StatusNotifierWatcher",
-                    "org.kde.StatusNotifierWatcher",
-                )
-                .await
-                {
-                    if proxy
-                        .call::<_, _, ()>(
-                            "RegisterStatusNotifierItem",
-                            &(BUS_NAME,),
-                        )
-                        .await
-                        .is_ok()
-                    {
-                        registered = owner;
-                    }
-                }
-            }
-            tokio::time::sleep(Duration::from_secs(2)).await;
-        }
-    });
+    // Registered now and whenever a watcher (re)appears: Plasma or the shell starting after us,
+    // a panel restart.
+    tokio::spawn(watcher::keep_registered(connection.clone(), BUS_NAME.into()));
     while let Some(action) = rx.recv().await {
         if action == Action::Quit {
             return Ok(());
