@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.18.4" date="2026-12-08">
+      <description>
+        <p>Shared maprisma-kit 0.4.3: llama.cpp only offers models that can load, and shows a clear "no models" note when it has none.</p>
+      </description>
+    </release>
     <release version="0.18.3" date="2026-12-08">
       <description>
         <p>Fixes a crash in the accessibility layer when changing Corners or the skin (maprisma-kit 0.4.2), adds the missing English texts of the Plugins page, and makes the tests independent of what is installed or running on the PC.</p>
