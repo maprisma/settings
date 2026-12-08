@@ -1,7 +1,7 @@
 [Unit]
 Description=Maprisma Desktop Compatibility Check
 After=graphical-session.target
-ConditionPathIsExecutable=%h/.local/bin/maprisma-settings-core
+ConditionFileIsExecutable=%h/.local/bin/maprisma-settings-core
 
 [Service]
 Type=oneshot
