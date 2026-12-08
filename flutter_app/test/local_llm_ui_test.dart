@@ -128,6 +128,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('AiPage: llama.cpp running without loadable models is not ready, not a helper', (tester) async {
+    tester.view.physicalSize = const Size(1100, 960);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final cliOnly = [
+      {'id': 'claude', 'name': 'Claude Code', 'installed': true, 'signed_in': true, 'verified': true},
+    ];
+    Future<Map<String, dynamic>> core(String method, [Map<String, dynamic> params = const {}]) async => switch (method) {
+      'settings.get' => {'language': 'en'},
+      'apps.list' => {'apps': <Object>[], 'desktop': 'cosmic'},
+      'ai.helpers' => {
+        ..._helpersPayload(helpers: cliOnly),
+        'servers_without_models': [
+          {
+            'server': 'llama.cpp',
+            'address': '127.0.0.1:8080',
+            'folder': '~/models/llama',
+            'text': 'llama.cpp is running — no models in ~/models/llama yet.',
+          },
+        ],
+      },
+      'jobs.list' => {'jobs': <Object>[]},
+      _ => {},
+    };
+
+    await tester.pumpWidget(ManagerApp(core: core, look: const {'colors': _dark}, checkOnStart: false, relook: null, page: 'ai'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('ai-server-no-models-llama.cpp')), findsOneWidget);
+    expect(find.text('llama.cpp is running — no models in ~/models/llama yet.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-servers-none')), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('AiDialog lists local LLMs and Refresh re-probes without closing the dialog', (tester) async {
     var probeCount = 0;
     var selected = 'auto';

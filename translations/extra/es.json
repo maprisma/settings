@@ -624,5 +624,8 @@
   "{0} ended with code {1}": "{0} terminó con el código {1}",
   "Compatibility note": "Nota de compatibilidad",
   "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilidad de escritorio: 1 app instalada tiene una nota de compatibilidad.",
-  "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidad de escritorio: {0} apps instaladas tienen notas de compatibilidad."
+  "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidad de escritorio: {0} apps instaladas tienen notas de compatibilidad.",
+  "llama.cpp is running — no models in {0} yet.": "llama.cpp se está ejecutando — todavía no hay modelos en {0}.",
+  "its model folder": "su carpeta de modelos",
+  "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Coloca un modelo GGUF en esa carpeta (Maprisma o AI Agents Map pueden descargar uno) y luego actualiza."
 }

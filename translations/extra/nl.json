@@ -624,5 +624,8 @@
   "{0} ended with code {1}": "{0} stopte met code {1}",
   "Compatibility note": "Compatibiliteitsmelding",
   "Desktop compatibility: 1 installed app has a compatibility note.": "Bureaubladcompatibiliteit: 1 geïnstalleerde app heeft een compatibiliteitsmelding.",
-  "Desktop compatibility: {0} installed apps have compatibility notes.": "Bureaubladcompatibiliteit: {0} geïnstalleerde apps hebben compatibiliteitsmeldingen."
+  "Desktop compatibility: {0} installed apps have compatibility notes.": "Bureaubladcompatibiliteit: {0} geïnstalleerde apps hebben compatibiliteitsmeldingen.",
+  "llama.cpp is running — no models in {0} yet.": "llama.cpp draait — nog geen modellen in {0}.",
+  "its model folder": "zijn modelmap",
+  "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Zet een GGUF-model in die map (Maprisma of AI Agents Map kan er een downloaden) en vernieuw dan."
 }

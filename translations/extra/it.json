@@ -624,5 +624,8 @@
   "{0} ended with code {1}": "{0} è terminato con il codice {1}",
   "Compatibility note": "Nota di compatibilità",
   "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilità desktop: 1 app installata ha una nota di compatibilità.",
-  "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilità desktop: {0} app installate hanno note di compatibilità."
+  "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilità desktop: {0} app installate hanno note di compatibilità.",
+  "llama.cpp is running — no models in {0} yet.": "llama.cpp è in esecuzione — ancora nessun modello nella cartella {0}.",
+  "its model folder": "dei modelli",
+  "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Metti un modello GGUF in quella cartella (Maprisma o AI Agents Map possono scaricarne uno), poi aggiorna."
 }

@@ -35,6 +35,13 @@ class AiPageState extends State<AiPage> with RoutePage {
   /// Automatic's order. A kind of helper, not a promise: any of them may pass a question on.
   static List<Map> serverReady(Map d) => [for (final h in ready(d)) if (h['address'] is String) h];
 
+  /// Running model servers that have no model they can load (`servers_without_models`): llama.cpp
+  /// lists its presets also without a model file. Shown as not ready, never as helpers.
+  static List<Map> serversWithoutModels(Map d) => [
+    for (final s in (d['servers_without_models'] as List?) ?? const [])
+      if (s is Map && s['text'] is String) s,
+  ];
+
   /// The choices: Automatic (naming the one it picks), then every ready helper, and a chosen
   /// helper that isn't ready as "… (not available)" (it is not replaced by another one).
   static List<(String, String)> choices(Map d) {
@@ -88,6 +95,7 @@ class AiPageState extends State<AiPage> with RoutePage {
     if (d == null) return SettingsPage(title: tr('AI'), actions: reloadActions(), children: loadingOrError(context));
     final list = ready(d);
     final serverList = serverReady(d);
+    final noModels = serversWithoutModels(d);
     final helper = d['helper'];
     final scheme = Theme.of(context).colorScheme;
     final String? note;
@@ -128,7 +136,14 @@ class AiPageState extends State<AiPage> with RoutePage {
               ? null
               : tr('llama-server and LM Studio use no API tokens of an online service. Click a model to use it across all Maprisma apps.'),
           children: [
-            if (serverList.isEmpty)
+            for (final s in noModels)
+              SettingsItem(
+                key: ValueKey('ai-server-no-models-${s['server']}'),
+                leading: Icon(Icons.memory_outlined, color: scheme.onSurfaceVariant),
+                title: '${s['text']}',
+                description: tr('Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.'),
+              ),
+            if (serverList.isEmpty && noModels.isEmpty)
               SettingsItem(
                 key: const ValueKey('ai-servers-none'),
                 leading: Icon(Icons.memory_outlined, color: scheme.onSurfaceVariant),

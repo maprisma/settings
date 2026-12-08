@@ -10,7 +10,7 @@ dependencies:
   maprisma_core_kit:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: b6f6be77ed778f1ec165804e6bf99fbec4e5d86e # v0.4.2
+      ref: 3c0d254b933923a671d573b19f14583799255b74 # v0.4.3
       path: packages/maprisma_core_kit
   path: ^1.9.1
   xml: '>=7.0.1 <8.0.0'

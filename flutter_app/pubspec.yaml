@@ -14,14 +14,14 @@ dependencies:
   maprisma_core_kit:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: b6f6be77ed778f1ec165804e6bf99fbec4e5d86e # v0.4.2
+      ref: 3c0d254b933923a671d573b19f14583799255b74 # v0.4.3
       path: packages/maprisma_core_kit
   maprisma_manager_core:
     path: ../packages/maprisma_manager_core
   maprisma_ui:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: b6f6be77ed778f1ec165804e6bf99fbec4e5d86e # v0.4.2
+      ref: 3c0d254b933923a671d573b19f14583799255b74 # v0.4.3
       path: packages/maprisma_ui
   file_selector: ^1.1.0
   flutter_svg: ^2.3.2

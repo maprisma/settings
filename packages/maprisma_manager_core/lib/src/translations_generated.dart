@@ -2168,7 +2168,10 @@ const catalogs = <String, Map<String, String>>{
     "Uninstall \"{0}\"?": "Uninstall \"{0}\"?",
     "no plugin {0}": "no plugin {0}",
     "{0} can not do \"{1}\" here": "{0} can not do \"{1}\" here",
-    "{0} ended with code {1}": "{0} ended with code {1}"
+    "{0} ended with code {1}": "{0} ended with code {1}",
+    "llama.cpp is running — no models in {0} yet.": "llama.cpp is running — no models in {0} yet.",
+    "its model folder": "its model folder",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh."
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4338,7 +4341,10 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} endete mit Code {1}",
     "Compatibility note": "Kompatibilitätshinweis",
     "Desktop compatibility: 1 installed app has a compatibility note.": "Desktop-Kompatibilität: 1 installierte App hat einen Kompatibilitätshinweis.",
-    "Desktop compatibility: {0} installed apps have compatibility notes.": "Desktop-Kompatibilität: {0} installierte Apps haben Kompatibilitätshinweise."
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Desktop-Kompatibilität: {0} installierte Apps haben Kompatibilitätshinweise.",
+    "llama.cpp is running — no models in {0} yet.": "llama.cpp läuft – noch keine Modelle in {0}.",
+    "its model folder": "seinem Modellordner",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Lege ein GGUF-Modell in diesen Ordner (Maprisma oder AI Agents Map können eines herunterladen) und aktualisiere dann."
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6508,7 +6514,10 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} s’est terminé avec le code {1}",
     "Compatibility note": "Note de compatibilité",
     "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilité du bureau : 1 application installée a une note de compatibilité.",
-    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilité du bureau : {0} applications installées ont des notes de compatibilité."
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilité du bureau : {0} applications installées ont des notes de compatibilité.",
+    "llama.cpp is running — no models in {0} yet.": "llama.cpp est lancé — aucun modèle dans {0} pour l'instant.",
+    "its model folder": "son dossier de modèles",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Placez un modèle GGUF dans ce dossier (Maprisma ou AI Agents Map peuvent en télécharger un), puis actualisez."
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8678,7 +8687,10 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} terminó con el código {1}",
     "Compatibility note": "Nota de compatibilidad",
     "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilidad de escritorio: 1 app instalada tiene una nota de compatibilidad.",
-    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidad de escritorio: {0} apps instaladas tienen notas de compatibilidad."
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidad de escritorio: {0} apps instaladas tienen notas de compatibilidad.",
+    "llama.cpp is running — no models in {0} yet.": "llama.cpp se está ejecutando — todavía no hay modelos en {0}.",
+    "its model folder": "su carpeta de modelos",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Coloca un modelo GGUF en esa carpeta (Maprisma o AI Agents Map pueden descargar uno) y luego actualiza."
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10848,7 +10860,10 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} è terminato con il codice {1}",
     "Compatibility note": "Nota di compatibilità",
     "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilità desktop: 1 app installata ha una nota di compatibilità.",
-    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilità desktop: {0} app installate hanno note di compatibilità."
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilità desktop: {0} app installate hanno note di compatibilità.",
+    "llama.cpp is running — no models in {0} yet.": "llama.cpp è in esecuzione — ancora nessun modello nella cartella {0}.",
+    "its model folder": "dei modelli",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Metti un modello GGUF in quella cartella (Maprisma o AI Agents Map possono scaricarne uno), poi aggiorna."
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -13018,7 +13033,10 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} terminou com o código {1}",
     "Compatibility note": "Nota de compatibilidade",
     "Desktop compatibility: 1 installed app has a compatibility note.": "Compatibilidade da área de trabalho: 1 app instalado tem uma nota de compatibilidade.",
-    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidade da área de trabalho: {0} apps instalados têm notas de compatibilidade."
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidade da área de trabalho: {0} apps instalados têm notas de compatibilidade.",
+    "llama.cpp is running — no models in {0} yet.": "O llama.cpp está em execução — ainda não há modelos em {0}.",
+    "its model folder": "sua pasta de modelos",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Coloque um modelo GGUF nessa pasta (o Maprisma ou o AI Agents Map podem baixar um) e depois atualize."
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -15188,7 +15206,10 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} stopte met code {1}",
     "Compatibility note": "Compatibiliteitsmelding",
     "Desktop compatibility: 1 installed app has a compatibility note.": "Bureaubladcompatibiliteit: 1 geïnstalleerde app heeft een compatibiliteitsmelding.",
-    "Desktop compatibility: {0} installed apps have compatibility notes.": "Bureaubladcompatibiliteit: {0} geïnstalleerde apps hebben compatibiliteitsmeldingen."
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Bureaubladcompatibiliteit: {0} geïnstalleerde apps hebben compatibiliteitsmeldingen.",
+    "llama.cpp is running — no models in {0} yet.": "llama.cpp draait — nog geen modellen in {0}.",
+    "its model folder": "zijn modelmap",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Zet een GGUF-model in die map (Maprisma of AI Agents Map kan er een downloaden) en vernieuw dan."
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -17358,6 +17379,9 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} zakończył się kodem {1}",
     "Compatibility note": "Uwaga o zgodności",
     "Desktop compatibility: 1 installed app has a compatibility note.": "Zgodność pulpitu: 1 zainstalowana aplikacja ma uwagę o zgodności.",
-    "Desktop compatibility: {0} installed apps have compatibility notes.": "Zgodność pulpitu: {0} zainstalowanych aplikacji ma uwagi o zgodności."
+    "Desktop compatibility: {0} installed apps have compatibility notes.": "Zgodność pulpitu: {0} zainstalowanych aplikacji ma uwagi o zgodności.",
+    "llama.cpp is running — no models in {0} yet.": "llama.cpp działa — w {0} nie ma jeszcze modeli.",
+    "its model folder": "jego folderze modeli",
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Umieść model GGUF w tym folderze (Maprisma lub AI Agents Map mogą go pobrać), a potem odśwież."
   }
 };

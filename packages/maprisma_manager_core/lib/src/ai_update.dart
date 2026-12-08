@@ -154,27 +154,33 @@ final class AiUpdater {
 
   bool get running => _run?['state'] == 'running';
 
-  Future<List<Map<String, dynamic>>> helperList() => helperStates(
+  Future<List<Map<String, dynamic>>> helperList({List<Map<String, dynamic>>? notReadyServers}) => helperStates(
     ctx.paths.home,
     ctx.environment,
     localServers: runner.localServers,
     trustPort: runner.trustPort,
+    notReadyServers: notReadyServers,
   );
 
   /// The helpers (in Automatic's order: llama-server / LM Studio, Ollama, AI agents last);
   /// `helper` is the choice shared by all Maprisma apps (ai/shared_helper.dart: "auto" or an id),
   /// `chosen` the one used: the shared choice while it is ready, the first ready one with "auto"
   /// (`auto`), null when none is; `missing`: the chosen helper when it isn't ready (it is never
-  /// replaced by another one: nothing is asked until it is ready or another one is chosen).
+  /// replaced by another one: nothing is asked until it is ready or another one is chosen);
+  /// `servers_without_models`: running model servers that have no model they can load
+  /// ([noModelsServer]: llama.cpp is running — no models in its folder yet), never helpers.
   Future<Map<String, dynamic>> helpers() async {
     final settings = Settings.load(ctx.paths);
-    final list = await helperList();
+    final notReady = <Map<String, dynamic>>[];
+    final list = await helperList(notReadyServers: notReady);
     final ready = [for (final h in list) if (h['signed_in'] == true) h['id'] as String];
     final shared = sharedHelper(ctx.paths);
     final chosen = resolveHelper(shared, ready);
     final canSearch = helperCanSearchWeb(chosen);
     return {
       'helpers': list,
+      // running model servers without a loadable model (llama.cpp presets without a model file)
+      'servers_without_models': notReady,
       'helper': shared,
       'auto': resolveHelper(sharedAuto, ready),
       'chosen': chosen,

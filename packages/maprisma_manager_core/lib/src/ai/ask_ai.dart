@@ -462,11 +462,17 @@ String localKey(LocalModel m) => '${m.host}|${m.port}|${m.model}';
 /// ([limit]) holds per tier: at most [limit] models from first-tier model servers (llama-server /
 /// LM Studio, listed first) and at most [limit] Ollama models, so a long Ollama list never crowds
 /// out first-tier model servers.
+///
+/// Only models a server can load become helpers ([localServerModelLoadable]): a llama.cpp router
+/// lists every `models.ini` preset, also one without a model file, and Automatic must never pick
+/// such a model. A server that answers with models of which none can be loaded is passed to
+/// [onNoLoadableModels] (llama.cpp is running, but no models are in its folder yet).
 Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
   List<DirectLocalServer> servers = directLocalServers,
   bool? Function(int port)? trustPort,
   Duration timeout = localProbeTimeout,
   int limit = maxLocalModels,
+  void Function(DirectLocalServer server)? onNoLoadableModels,
 }) async {
   final trust = trustPort ?? portIsTrusted;
   final responses = await Future.wait([
@@ -500,7 +506,9 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
     if (res is! Map) continue;
     final rawList = s.isOllama ? res['models'] : res['data'];
     if (rawList is! List) continue;
-    for (final item in rawList.whereType<Map>()) {
+    final rows = s.isOllama ? rawList.whereType<Map>().toList() : loadableLocalServerModels(rawList);
+    if (!s.isOllama && localServerModelsState(rawList) == LocalServerModels.notLoadable) onNoLoadableModels?.call(s);
+    for (final item in rows) {
       if (perTier[s.isOllama]! >= limit) break;
       final id = s.isOllama ? '${item['name'] ?? item['model'] ?? ''}'.trim() : '${item['id'] ?? ''}'.trim();
       if (!_validLocalModelName(id) || _notChat.hasMatch(id)) continue;
@@ -525,6 +533,26 @@ Future<List<Map<String, dynamic>>> discoverDirectLocalModels({
   return out;
 }
 
+/// A running model server [s] (llama.cpp) that has no model it can load (its router lists its
+/// `models.ini` presets also without a model file): `server`, `address`, `folder` (the llama.cpp
+/// models folder from `server.env`, `~` for the home; null when unknown) and `text`, the
+/// translated "llama.cpp is running — no models in … yet.". Never offered as a helper; nothing is
+/// downloaded.
+Map<String, dynamic> noModelsServer(DirectLocalServer s, String home, Map<String, String> environment) {
+  final env = (environment['HOME'] ?? '').isEmpty ? {...environment, 'HOME': home} : environment;
+  final dir = llamaModelsDir(env: env);
+  final folder = dir == null ? null : _homeShort(dir, env['HOME']!);
+  return {
+    'server': s.label,
+    'address': '127.0.0.1:${s.port}',
+    'folder': folder,
+    'text': trf('llama.cpp is running — no models in {0} yet.', [folder ?? tr('its model folder')]),
+  };
+}
+
+String _homeShort(String path, String home) =>
+    home.isEmpty || home == '/' || (path != home && !path.startsWith('$home/')) ? path : '~${path.substring(home.length)}';
+
 /// Every supported agent: installed? signed in? (no tokens spent). Codex is
 /// installed only when bubblewrap is there to jail it. A catalog helper counts
 /// as signed in when installed (only an Ask can tell); `verified` false marks
@@ -538,6 +566,7 @@ Future<List<Map<String, dynamic>>> helperStates(
   List<DirectLocalServer> localServers = directLocalServers,
   bool? Function(int port)? trustPort,
   Duration probeTimeout = localProbeTimeout,
+  List<Map<String, dynamic>>? notReadyServers,
 }) async {
   final all = helpers;
   // Every program looked for at once (`mise which` only for one mise has a shim for),
@@ -548,6 +577,7 @@ Future<List<Map<String, dynamic>>> helperStates(
     trustPort: trustPort,
     timeout: probeTimeout,
     limit: maxLocalModels,
+    onNoLoadableModels: notReadyServers == null ? null : (s) => notReadyServers.add(noModelsServer(s, home, environment)),
   );
   final paths = await Future.wait([for (final c in commands) findHelperCommand(c, home, environment)]);
   final directLocal = await directFuture;

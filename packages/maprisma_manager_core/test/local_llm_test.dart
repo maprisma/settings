@@ -450,6 +450,75 @@ void main() {
     expect([for (final s in directLocalServers) s.idPrefix], ['llama', 'lmstudio', 'ollama']);
   });
 
+  group('llama.cpp router presets without a model file', () {
+    Map<String, dynamic> preset(String id) => {
+      'id': id,
+      'object': 'model',
+      'source': 'preset',
+      'status': {'value': 'unloaded', 'args': ['llama-server', '--ctx-size', '8192', '--alias', id]},
+    };
+    Future<List<DirectLocalServer>> llamaWith(List<Map<String, dynamic>> rows) async {
+      final llama = await _startServer((req) => _jsonReply(req, {'object': 'list', 'data': rows}));
+      addTearDown(() => llama.close(force: true));
+      return [
+        (idPrefix: 'llama', label: 'llama.cpp', port: llama.port, listPath: '/v1/models', chatPath: '/v1/chat/completions', isOllama: false),
+      ];
+    }
+
+    test('presets only: no llama helper, Automatic skips llama.cpp, "no models in <folder> yet"', () async {
+      final servers = await llamaWith([preset('qwen3-8b'), preset('gemma-4')]);
+      final noModels = <DirectLocalServer>[];
+      final found = await discoverDirectLocalModels(servers: servers, trustPort: (_) => true, onNoLoadableModels: noModels.add);
+      expect(found, isEmpty);
+      expect([for (final s in noModels) s.idPrefix], ['llama']);
+
+      w.fake('claude', 'exit 0');
+      w.writeFile(p.join(w.home, '.claude/.credentials.json'), '{}');
+      w.writeFile(p.join(w.home, '.config/llama.cpp/server.env'), 'LLAMA_ARG_MODELS_DIR=~/models/llama\n');
+      final notReady = <Map<String, dynamic>>[];
+      final states = await helperStates(w.home, {'PATH': w.fakeBin}, localServers: servers, trustPort: (_) => true, notReadyServers: notReady);
+      expect(states.where((h) => (h['id'] as String).startsWith('llama:')), isEmpty);
+      final ready = [for (final h in states) if (h['signed_in'] == true) h['id'] as String];
+      expect(resolveHelper('auto', ready), isNot(startsWith('llama:')));
+      expect(notReady, hasLength(1));
+      expect(notReady.single['server'], 'llama.cpp');
+      expect(notReady.single['folder'], '~/models/llama');
+      expect(notReady.single['text'], 'llama.cpp is running — no models in ~/models/llama yet.');
+    });
+
+    test('no server.env: the text names "its model folder"; nothing is listed when no server answers', () async {
+      final servers = await llamaWith([preset('qwen3-8b')]);
+      final notReady = <Map<String, dynamic>>[];
+      await helperStates(w.home, {'PATH': w.fakeBin}, localServers: servers, trustPort: (_) => true, notReadyServers: notReady);
+      expect(notReady.single['folder'], isNull);
+      expect(notReady.single['text'], 'llama.cpp is running — no models in its model folder yet.');
+
+      final none = <Map<String, dynamic>>[];
+      await helperStates(w.home, {'PATH': w.fakeBin}, localServers: const [], trustPort: (_) => true, notReadyServers: none);
+      expect(none, isEmpty);
+    });
+
+    test('a model from the models folder is a helper next to the presets', () async {
+      final servers = await llamaWith([
+        preset('qwen3-8b'),
+        {
+          'id': 'gemma-4-e4b',
+          'source': 'models_dir',
+          'status': {'value': 'unloaded', 'args': ['llama-server', '--model', '/models/gemma-4-e4b.gguf']},
+        },
+      ]);
+      final noModels = <DirectLocalServer>[];
+      final found = await discoverDirectLocalModels(servers: servers, trustPort: (_) => true, onNoLoadableModels: noModels.add);
+      expect([for (final m in found) m['id']], ['llama:gemma-4-e4b']);
+      expect(noModels, isEmpty);
+      final notReady = <Map<String, dynamic>>[];
+      final states = await helperStates(w.home, {'PATH': w.fakeBin}, localServers: servers, trustPort: (_) => true, notReadyServers: notReady);
+      final ready = [for (final h in states) if (h['signed_in'] == true) h['id'] as String];
+      expect(resolveHelper('auto', ready), 'llama:gemma-4-e4b');
+      expect(notReady, isEmpty);
+    });
+  });
+
   test('error texts name the server, never "local LLM" for Ollama', () async {
     final ollama = await _startServer((req) async {
       await utf8.decoder.bind(req).join();

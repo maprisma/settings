@@ -624,5 +624,8 @@
   "Uninstall \"{0}\"?": "Uninstall \"{0}\"?",
   "no plugin {0}": "no plugin {0}",
   "{0} can not do \"{1}\" here": "{0} can not do \"{1}\" here",
-  "{0} ended with code {1}": "{0} ended with code {1}"
+  "{0} ended with code {1}": "{0} ended with code {1}",
+  "llama.cpp is running — no models in {0} yet.": "llama.cpp is running — no models in {0} yet.",
+  "its model folder": "its model folder",
+  "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh."
 }
