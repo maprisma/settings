@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -205,6 +206,25 @@ void main() {
     await tester.pumpWidget(ManagerApp(core: call(), look: {...?look, 'colors': _dark}, checkOnStart: false, relook: null, jobs: jobs, page: 'apps'));
     await settle(tester);
     return jobs;
+  }
+
+  /// A sidebar page's entry tapped. The sidebar scrolls and builds lazily (its groups since 0.17.1
+  /// and the Plugins page since 0.18.0 don't all fit a 720 px window), so it is scrolled from the
+  /// top until the entry is there (the list itself: a drag on the entries would move them).
+  Future<void> navTo(WidgetTester tester, String page) async {
+    final entry = find.byKey(ValueKey('nav-$page'));
+    if (entry.evaluate().isEmpty) {
+      final list = tester.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('sidebar')), matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)).first);
+      list.position.jumpTo(0);
+      await tester.pump();
+      while (entry.evaluate().isEmpty && list.position.pixels < list.position.maxScrollExtent) {
+        list.position.jumpTo(min(list.position.pixels + 200, list.position.maxScrollExtent));
+        await tester.pump();
+      }
+    }
+    await tester.ensureVisible(entry);
+    await tester.pump();
+    await tester.tap(entry);
   }
 
   Finder rowAction(String id) => find.descendant(of: find.byKey(ValueKey('app-$id')), matching: find.byTooltip('App actions'));
@@ -811,11 +831,11 @@ void main() {
 
   testWidgets('Let AI do the updates: off without a helper; on, the AI button, the helper row and its steps', (tester) async {
     await open(tester, 900);
-    await tester.tap(find.byKey(const ValueKey('nav-ai')));
+    await navTo(tester, 'ai');
     await settle(tester, 2);
     expect(find.text('No AI helper is installed and signed in'), findsOneWidget);
     expect(tester.widget<Switch>(find.descendant(of: find.byKey(const ValueKey('ai-updates')), matching: find.byType(Switch))).onChanged, isNull);
-    await tester.tap(find.byKey(const ValueKey('nav-apps')));
+    await navTo(tester, 'apps');
     await settle(tester, 2);
     expect(find.byKey(const ValueKey('ai-button')), findsNothing);
 
@@ -827,7 +847,7 @@ void main() {
     core.ai.ask = (helper, prompt) async => ++round == 1
         ? jsonEncode({'say': 'The WLAN Monitor needs its packages.', 'actions': [{'do': 'pub_get', 'app': 'wlan'}, {'do': 'update', 'app': 'manager'}], 'done': false})
         : jsonEncode({'say': 'All done.', 'actions': [], 'done': true});
-    await tester.tap(find.byKey(const ValueKey('nav-ai')));
+    await navTo(tester, 'ai');
     await settle(tester, 4);
     expect(find.text('Automatic (Claude Code)'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('ai-updates'))); // under Web search
@@ -835,7 +855,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ai-updates')));
     await settle(tester, 3);
     expect(Settings.load(w.paths).values['ai_updates'], isTrue);
-    await tester.tap(find.byKey(const ValueKey('nav-apps')));
+    await navTo(tester, 'apps');
     await settle(tester, 3);
     expect(find.byKey(const ValueKey('ai-button')), findsOneWidget);
 
