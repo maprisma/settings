@@ -289,6 +289,10 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
       supportedLocales: [for (final code in languageNames.keys) Locale(code)],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
+      // A new look (Corners, App skin, desktop colours) applies at once. The default 200 ms theme
+      // cross-fade made Flutter's semantics crash (null geometry in _updateSemanticsNodeGeometry)
+      // when Settings › Corners changed while the Updates section's buttons were scrolled away.
+      themeAnimationDuration: Duration.zero,
       theme: withWindowAlpha(appTheme(MediaQuery.platformBrightnessOf(context), look['colors'] as Map? ?? {}, radius, fonts: look['fonts'] as Map?, skin: skinSetting), alpha),
       home: ManagerHome(key: _home, page: widget.page, core: widget.core, jobs: jobs, systemJobs: systemJobs, onRestart: widget.onRestart, checkOnStart: widget.checkOnStart, onLanguageChanged: _loadSettings, languageSetting: languageSetting,
           cornersSetting: cornersSetting, skinSetting: skinSetting, screenshotKey: screenshotKey, compatBackground: compatBackground, onSettingsChanged: _loadSettings, updater: _updater),
