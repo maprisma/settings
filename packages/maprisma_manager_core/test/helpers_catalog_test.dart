@@ -181,7 +181,7 @@ void main() {
     w.fake('claude', 'exit 0');
     w.writeFile(p.join(w.home, '.local/bin/cursor-agent'), '#!/bin/sh\n', mode: '755');
     w.writeFile(p.join(w.home, '.local/bin/gemini'), '#!/bin/sh\n', mode: '755');
-    final states = {for (final h in await helperStates(w.home, {'PATH': w.fakeBin})) h['id']: h};
+    final states = {for (final h in await helperStates(w.home, {'PATH': w.fakeBin}, localServers: const [])) h['id']: h};
     expect(states['cursor-agent']!['installed'], isTrue);
     expect(states['cursor-agent']!['signed_in'], isTrue);
     expect(states['cursor-agent']!['verified'], isFalse);
