@@ -6,104 +6,78 @@
 // That is the app's own: `maprisma-settings --toggle` (single instance). The applet's id, icon name
 // and D-Bus names keep "CosmicMaprismaManager": COSMIC's panel configuration lists the applet by
 // that id, so a new id would drop the icon from the user's panel.
+//
+// The applet itself (panel size, padding, click on press, desktop fonts) is maprisma-kit-applet's.
 
-mod fonts;
+use std::ffi::OsString;
+use std::path::Path;
 
-use std::path::PathBuf;
-use std::process::Stdio;
-use std::sync::LazyLock;
-
-use cosmic::app::{Core, Task};
-use cosmic::applet::cosmic_panel_config::PanelAnchor;
-use cosmic::widget::{Id, autosize, button, icon};
-use cosmic::{Element, theme};
+use maprisma_kit_applet::bar::{self, Bar, Face, Still};
+use maprisma_kit_applet::programs::{self, Command};
 
 const APP_ID: &str = "io.github.ubruckhaus.CosmicMaprismaManager";
 const ICON: &str = "io.github.ubruckhaus.CosmicMaprismaManager-symbolic";
-static AUTOSIZE_ID: LazyLock<Id> = LazyLock::new(|| Id::new("manager-autosize"));
 
-fn main() -> cosmic::iced::Result {
-    fonts::keep_fonts();
-    cosmic::applet::run::<Applet>(())
+fn main() -> maprisma_kit_applet::cosmic::iced::Result {
+    bar::run::<Settings>()
 }
 
 // MAPRISMA_MANAGER, or the link tools/install-local makes (the old name of an earlier install
-// too), or one on PATH.
-fn manager_bin() -> PathBuf {
-    if let Some(path) = std::env::var_os("MAPRISMA_MANAGER") {
-        return PathBuf::from(path);
-    }
-    let bin = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin");
-    for name in ["maprisma-settings", "maprisma-manager"] {
-        if bin.join(name).exists() {
-            return bin.join(name);
-        }
-    }
-    PathBuf::from("maprisma-settings")
+// too), or one on PATH; its output goes nowhere.
+fn toggle_command(home: &Path, env: impl Fn(&str) -> Option<OsString>) -> Command {
+    let program = programs::find_local("MAPRISMA_MANAGER", &["maprisma-settings", "maprisma-manager"], home, env);
+    Command::new(program, &["--toggle"]).quiet()
 }
 
-fn toggle() {
-    let child = std::process::Command::new(manager_bin())
-        .arg("--toggle")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-    if let Ok(mut child) = child {
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-    }
-}
+struct Settings;
 
-#[derive(Default)]
-struct Applet {
-    core: Core,
-}
-
-#[derive(Debug, Clone)]
-enum Message {
-    Toggle,
-}
-
-impl cosmic::Application for Applet {
-    type Executor = cosmic::SingleThreadExecutor;
-    type Flags = ();
-    type Message = Message;
+impl Bar for Settings {
     const APP_ID: &'static str = APP_ID;
+    const AUTOSIZE_ID: &'static str = "manager-autosize";
+    const KEEP_FONTS: bool = true;
+    type State = ();
+    type Watch = Still<()>;
 
-    fn core(&self) -> &Core {
-        &self.core
+    fn face(_: &()) -> Face {
+        Face::symbolic(ICON)
     }
 
-    fn core_mut(&mut self) -> &mut Core {
-        &mut self.core
+    fn click(_: &()) {
+        let _ = toggle_command(&programs::home(), |k| std::env::var_os(k)).spawn();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use maprisma_kit_applet::bar::TooltipAt;
+    use std::path::PathBuf;
+
+    #[test]
+    fn looks_as_before() {
+        assert_eq!(<Settings as Bar>::APP_ID, "io.github.ubruckhaus.CosmicMaprismaManager");
+        assert_eq!(Settings::AUTOSIZE_ID, "manager-autosize");
+        const { assert!(Settings::KEEP_FONTS, "desktop fonts at start and in view") };
+        assert_eq!(Settings::TOOLTIP_AT, TooltipAt::PanelSide);
+        let face = Settings::face(&());
+        assert_eq!(face, Face { icon: "io.github.ubruckhaus.CosmicMaprismaManager-symbolic", symbolic: true, accent: false, badge: None });
+        assert_eq!(Settings::tooltip(&()), None, "no tooltip");
     }
 
-    fn init(core: Core, _flags: ()) -> (Self, Task<Message>) {
-        (Self { core }, Task::none())
-    }
-
-    fn update(&mut self, message: Message) -> Task<Message> {
-        match message {
-            Message::Toggle => toggle(),
-        }
-        Task::none()
-    }
-
-    fn view(&self) -> Element<'_, Message> {
-        fonts::keep_fonts();
-        let horizontal = matches!(self.core.applet.anchor, PanelAnchor::Top | PanelAnchor::Bottom);
-        let padding = self.core.applet.suggested_padding(true).0;
-        let size = self.core.applet.suggested_size(true).0;
-        let button = button::custom(icon::from_name(ICON).size(size).symbolic(true).icon())
-            .padding(if horizontal { [0, padding] } else { [padding, 0] })
-            .on_press_down(Message::Toggle)
-            .class(theme::Button::AppletIcon);
-        autosize::autosize(button, AUTOSIZE_ID.clone()).into()
-    }
-
-    fn style(&self) -> Option<cosmic::iced::theme::Style> {
-        Some(cosmic::applet::style())
+    #[test]
+    fn click_runs_the_toggle() {
+        let home = std::env::temp_dir().join(format!("settings-applet-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let none = |_: &str| None;
+        let c = toggle_command(&home, none);
+        assert_eq!((c.program, c.args, c.quiet), (PathBuf::from("maprisma-settings"), vec!["--toggle".to_string()], true));
+        std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+        std::fs::write(home.join(".local/bin/maprisma-manager"), "").unwrap();
+        assert_eq!(toggle_command(&home, none).program, home.join(".local/bin/maprisma-manager"), "an earlier install");
+        std::fs::write(home.join(".local/bin/maprisma-settings"), "").unwrap();
+        assert_eq!(toggle_command(&home, none).program, home.join(".local/bin/maprisma-settings"));
+        let env = |k: &str| (k == "MAPRISMA_MANAGER").then(|| OsString::from("/opt/m"));
+        assert_eq!(toggle_command(&home, env).program, PathBuf::from("/opt/m"));
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

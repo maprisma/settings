@@ -5,3 +5,8 @@ resolver = "3"
 [profile.release]
 lto = "thin"
 strip = true
+
+# cosmic-panel-config (in the applet's libcosmic) asks for pop-os' cosmic-config: build the
+# Maprisma fork's only, as every Maprisma Rust app does.
+[patch."https://github.com/pop-os/libcosmic"]
+cosmic-config = { git = "https://github.com/maprisma/libcosmic", rev = "40d534c5d5a463cc473e0c9f01ad2da068b11bcd" }
