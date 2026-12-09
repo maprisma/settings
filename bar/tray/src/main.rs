@@ -41,7 +41,7 @@ fn action_of(event: Event) -> Option<Action> {
         Event::Activate { .. } => Some(Action::Toggle),
         Event::SecondaryActivate { .. } => Some(Action::Open(None)),
         Event::Menu(id) => model::menu().activate(id),
-        Event::Scroll { .. } => None,
+        _ => None,
     }
 }
 
