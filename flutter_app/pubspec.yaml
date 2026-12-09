@@ -16,7 +16,7 @@ dependencies:
       url: https://github.com/maprisma/maprisma-kit.git
       path: packages/maprisma_core_kit
       tag_pattern: v{{version}}
-    version: ^0.7.0
+    version: ^0.8.0
   maprisma_manager_core:
     path: ../packages/maprisma_manager_core
   maprisma_ui:
@@ -24,7 +24,7 @@ dependencies:
       url: https://github.com/maprisma/maprisma-kit.git
       path: packages/maprisma_ui
       tag_pattern: v{{version}}
-    version: ^0.7.0
+    version: ^0.8.0
   file_selector: ^1.1.0
   flutter_svg: ^2.3.2
   path: ^1.9.1
