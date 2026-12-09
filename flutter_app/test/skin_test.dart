@@ -15,6 +15,11 @@ Map<String, String> themeText(ThemeData t) => {
     p.name!: '${p.value}'.replaceAll(RegExp(r'#[0-9a-f]{5}'), ''),
 };
 
+List<Color>? markList(ThemeData t) {
+  final m = t.extension<MarkColors>();
+  return m == null ? null : [m.running, m.update, m.fresh];
+}
+
 void main() {
   tearDown(() => configureLanguage('en'));
 
@@ -57,13 +62,22 @@ void main() {
     });
 
     test('appTheme merges the skin desktop colours with selection mix 0.28', () {
+      // red/green/orange/yellow are no skin colours: merged, they stay the desktop's.
+      const desktop = {...colors, 'red': '#c01c28', 'green': '#26a269', 'orange': '#e66100', 'yellow': '#c88d00'};
+      const other = {...colors, 'red': '#ff7b7b', 'green': '#8ff0a4', 'orange': '#ffbe6f', 'yellow': '#f9f06b'};
       for (final id in appSkins.skip(1)) {
-        final merged = {...colors, ...skinStyle(id)!.desktopColors(selectionMix: 0.28)};
-        expect(
-          themeText(appTheme(Brightness.light, colors, 10, skin: id)),
-          themeText(applySkinToTheme(appTheme(Brightness.light, merged, 10), id)),
-          reason: id,
-        );
+        final merged = {...desktop, ...skinStyle(id)!.desktopColors(selectionMix: 0.28)};
+        final app = appTheme(Brightness.light, desktop, 10, skin: id);
+        final expected = applySkinToTheme(appTheme(Brightness.light, merged, 10), id);
+        expect(themeText(app), themeText(expected), reason: id);
+        expect(markList(app), markList(expected), reason: id);
+        // The desktop's status colours reach the skinned theme (marks are contrast-adjusted, so compare two desktops).
+        final changed = appTheme(Brightness.light, other, 10, skin: id);
+        expect(app.colorScheme.error, isNot(changed.colorScheme.error), reason: id);
+        final a = markList(app)!, b = markList(changed)!;
+        for (var i = 0; i < 3; i++) {
+          expect(a[i], isNot(b[i]), reason: '$id mark $i');
+        }
       }
     });
 
