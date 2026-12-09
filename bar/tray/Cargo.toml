@@ -7,6 +7,5 @@ description = "KDE system tray icon for Maprisma Settings"
 
 [dependencies]
 tokio = { version = "1", features = ["macros", "rt", "process"] }
-# DEV ONLY until kit v0.4.0 is tagged: becomes git + tag = "v0.4.0" at release.
 # No AppWindow here (the app toggles itself with --toggle): without "present".
-maprisma-kit-tray = { path = "../../../maprisma-kit-rs/tray", default-features = false }
+maprisma-kit-tray = { git = "https://github.com/maprisma/maprisma-kit-rs", tag = "v0.4.0", default-features = false }
