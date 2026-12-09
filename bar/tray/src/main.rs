@@ -113,6 +113,8 @@ mod tests {
     fn the_shared_menu_mirrors_the_apps() {
         let ours = model::menu();
         let shown = menu_of(&ours);
+        // The root: id 0, enabled, no label (as the old tray served it).
+        assert_eq!((shown.id, shown.enabled, shown.label.as_str()), (0, true, ""));
         assert_eq!(shown.children.len(), ours.children.len());
         for (a, b) in shown.children.iter().zip(&ours.children) {
             assert_eq!((a.id, a.label.as_str(), a.enabled), (b.id, b.label.as_str(), true));
