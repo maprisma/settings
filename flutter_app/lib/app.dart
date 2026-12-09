@@ -114,7 +114,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
             id: 'settings',
             repo: 'maprisma/settings',
             assetPrefix: 'Maprisma-Settings',
-            version: '0.18.5',
+            version: '0.18.6',
           ),
           language: currentLanguage,
         );

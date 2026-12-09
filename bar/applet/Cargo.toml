@@ -6,7 +6,5 @@ license = "MIT"
 description = "COSMIC panel applet: open or hide Maprisma Settings"
 
 [dependencies]
-# DEV ONLY until kit v0.5.0 is tagged: then
-# maprisma-kit-applet = { git = "https://github.com/maprisma/maprisma-kit-rs", tag = "v0.5.0", features = ["multi-window"] }
 # The kit brings libcosmic (the Maprisma fork) with the applet features this applet always had.
-maprisma-kit-applet = { path = "../../../maprisma-kit-rs/applet", features = ["multi-window"] }
+maprisma-kit-applet = { git = "https://github.com/maprisma/maprisma-kit-rs", tag = "v0.5.0", features = ["multi-window"] }
