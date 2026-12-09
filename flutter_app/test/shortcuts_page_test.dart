@@ -79,7 +79,7 @@ esac
     }
   }
 
-  Future<CoreService> openApp(WidgetTester tester, String desktop, {String? page}) async {
+  Future<CoreService> openApp(WidgetTester tester, String desktop, {String? page, CoreCall Function(CoreCall)? wrap}) async {
     tester.view.physicalSize = const Size(1180, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -87,7 +87,7 @@ esac
     final jobs = JobsModel(call(core), every: const Duration(milliseconds: 200));
     addTearDown(jobs.dispose);
     await tester.pumpWidget(ManagerApp(
-      core: call(core),
+      core: wrap == null ? call(core) : wrap(call(core)),
       look: const {'colors': _dark},
       checkOnStart: false,
       relook: null,
@@ -169,6 +169,31 @@ esac
     expect(iconButton.color, isNull);
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a change failing with an unexpected error (not a ServiceError) does not leave the page busy', (tester) async {
+    await openApp(
+      tester,
+      'Hyprland',
+      page: 'shortcuts',
+      wrap: (inner) => (m, [params = const {}]) {
+        if (m == 'shortcuts.disable') throw const FileSystemException('disk gone');
+        return inner(m, params);
+      },
+    );
+    bool newEnabled() => tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('shortcuts-new'))).onPressed != null;
+    expect(newEnabled(), isTrue);
+
+    final disable = find.byTooltip('Disable shortcut');
+    expect(disable, findsAtLeastNWidgets(1));
+    await tester.ensureVisible(disable.first);
+    final uncaught = <Object>[];
+    await runZonedGuarded(() => tester.tap(disable.first), (e, _) => uncaught.add(e));
+    await settle(tester, 4);
+
+    expect(uncaught, [isA<FileSystemException>()]); // still goes on to the app's error handlers
+    expect(newEnabled(), isTrue); // busy was reset: the page's buttons work again
+    expect(tester.widget<IconButton>(find.ancestor(of: disable.first, matching: find.byType(IconButton)).first).onPressed, isNotNull);
   });
 
   testWidgets('COSMIC: Shortcuts page shows native link above its own list', (tester) async {

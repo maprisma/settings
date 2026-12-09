@@ -2,24 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:maprisma_core_kit/net.dart';
+import 'package:maprisma_core_kit/testing.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
-
-final class _FakeFetcher implements Fetcher {
-  _FakeFetcher(this.reply);
-  Reply? reply;
-  Object? error;
-  int calls = 0;
-
-  @override
-  Future<Reply> get(String url, {Map<String, String> headers = const {}, int maxBytes = 8 << 20, String? etag}) async {
-    calls++;
-    if (error != null) throw error!;
-    return reply!;
-  }
-}
 
 void main() {
   group('compat version & advisory matching', () {
@@ -126,7 +113,7 @@ void main() {
         ],
       });
 
-      final fetcher = _FakeFetcher(Reply(200, feedBody, etag: '"v1"'));
+      final fetcher = FakeFetcher(null, Reply(200, feedBody, etag: '"v1"'));
       final ctx = Ctx(
         paths: world.paths,
         environment: world.env(extra: {'XDG_CURRENT_DESKTOP': 'COSMIC'}),
@@ -153,7 +140,7 @@ void main() {
       expect((dismissed['findings'] as List).length, 1);
 
       // 3. Language switch invalidates cached report immediately (reusing cached feed offline).
-      fetcher.error = const SocketException('offline');
+      fetcher.fallback = const SocketException('offline');
       configureLanguage('de');
       final deReport = await svc.status();
       expect(((deReport['findings'] as List).single as Map)['title'], 'COSMIC 1.12 Hinweis');
@@ -174,7 +161,7 @@ void main() {
       final world = World.create();
       addTearDown(world.dispose);
       final ctx = Ctx(paths: world.paths, environment: world.env(), desktop: DesktopId.hyprland);
-      final svc = CompatService(ctx, fetcher: _FakeFetcher(Reply(200, '{"schema":1,"advisories":[]}')));
+      final svc = CompatService(ctx, fetcher: FakeFetcher(null, Reply(200, '{"schema":1,"advisories":[]}')));
       final r = await svc.check(forceFeed: true);
       expect(r['packages'], isEmpty);
       expect(r['findings'], isEmpty);
@@ -197,7 +184,7 @@ void main() {
       // Disable background checks in settings.json.
       world.writeFile(world.paths.settingsFile, jsonEncode({'compat_background': false}));
 
-      final fetcher = _FakeFetcher(Reply(200, '{"schema":1,"advisories":[]}', etag: '"e1"'));
+      final fetcher = FakeFetcher(null, Reply(200, '{"schema":1,"advisories":[]}', etag: '"e1"'));
       final ctx = Ctx(paths: world.paths, environment: world.env(desktop: 'KDE'), desktop: DesktopId.kde);
       final svc = CompatService(ctx, fetcher: fetcher);
 
@@ -207,7 +194,7 @@ void main() {
       expect(notifyLog.existsSync(), isFalse);
 
       // 304 Not Modified keeps cached feed cleanly.
-      fetcher.reply = Reply(304, '', etag: '"e1"');
+      fetcher.fallback = Reply(304, '', etag: '"e1"');
       final second = await svc.check(forceFeed: true);
       expect(second['feedStatus'], 'not_modified');
     });

@@ -277,6 +277,9 @@ class _ShortcutsBodyState extends State<_ShortcutsBody> with PageRefreshListener
       if (!mounted) return;
       setState(() => _busy = false);
       tellOn(this, failure(e));
+    } finally {
+      // any other error (not a ServiceError) must not leave the page stuck busy
+      if (mounted && _busy) setState(() => _busy = false);
     }
   }
 

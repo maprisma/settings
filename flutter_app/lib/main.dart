@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:maprisma_ui/errors.dart' show installMaprismaErrorHandlers;
 import 'package:maprisma_ui/window.dart';
 
 import 'app.dart';
@@ -13,6 +14,7 @@ import 'window.dart';
 /// build) the file gets this process' pid after the first frame: the helper keeps the new build then.
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  installMaprismaErrorHandlers(appId: 'maprisma-settings');
   final backend = await Backend.start();
   final settings = await backend.call('settings.get');
   configureLanguage(settings['language'] as String?);

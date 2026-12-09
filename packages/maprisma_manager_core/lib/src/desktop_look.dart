@@ -1,4 +1,5 @@
 import 'package:maprisma_core_kit/desktop.dart' as kit;
+import 'package:maprisma_core_kit/process.dart' show ProcessRunner, RunOutput;
 
 import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
@@ -39,16 +40,31 @@ kit.LookPaths _paths(Ctx ctx) => kit.LookPaths(
   root: ctx.paths.root,
 );
 
-kit.DesktopCommandRun _run(Ctx ctx, String program) => (args, timeout) async {
-  final r = await ctx.runner.run([program, ...args], timeout: timeout);
-  return r.ok ? r.stdout : null;
-};
+/// The kit's process hooks run `gsettings` / `hyprctl` through [ctx]'s runner (its PATH and
+/// environment, so tests can put fakes first); only a clean exit 0 counts.
+final class _CtxProcessRunner implements ProcessRunner {
+  _CtxProcessRunner(this.ctx);
+  final Ctx ctx;
+
+  @override
+  Future<RunOutput> run(
+    List<String> argv, {
+    Duration? timeout,
+    int? maxBytes,
+    String? stdin,
+    Map<String, String>? environment,
+    bool includeParentEnvironment = true,
+  }) async {
+    final r = timeout == null ? await ctx.runner.run(argv) : await ctx.runner.run(argv, timeout: timeout);
+    return RunOutput(exitCode: r.code, stdout: r.stdout, stderr: r.stderr);
+  }
+}
 
 final _gtkCache = Expando<kit.GtkFonts>('gtkFonts');
 final _hyprCache = Expando<kit.HyprRounding>('hyprRounding');
 
 kit.GtkFonts _gtkFor(Ctx ctx) =>
-    _gtkCache[ctx] ??= kit.GtkFonts(run: _run(ctx, 'gsettings'), clock: ctx.clock);
+    _gtkCache[ctx] ??= kit.GtkFonts(processRunner: _CtxProcessRunner(ctx), clock: ctx.clock);
 
 kit.HyprRounding _hyprFor(Ctx ctx) =>
-    _hyprCache[ctx] ??= kit.HyprRounding(run: _run(ctx, 'hyprctl'), clock: ctx.clock);
+    _hyprCache[ctx] ??= kit.HyprRounding(processRunner: _CtxProcessRunner(ctx), clock: ctx.clock);
