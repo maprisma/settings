@@ -137,7 +137,7 @@ double cornerRadius(String setting, int? windowRounding) => switch (setting) {
 /// `fonts`): the desktop's interface font for all text, its monospace font for [monoFont].
 ThemeData appTheme(Brightness platform, Map colors, double radius, {Map? fonts, String? skin}) {
   final activeSkin = skinStyle(skin);
-  final effectiveColors = activeSkin == null ? colors : {...colors, ...activeSkin.toDesktopColors()};
+  final effectiveColors = activeSkin == null ? colors : {...colors, ...activeSkin.desktopColors(selectionMix: 0.28)};
   final background = hexColor(effectiveColors, 'background');
   final brightness = background == null
       ? platform

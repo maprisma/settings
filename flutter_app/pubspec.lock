@@ -249,11 +249,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/maprisma_core_kit"
-      resolved-ref: "37facb26fbbf8f7a6be81b05f45298a95da39610"
+      resolved-ref: c26478ad9c58283bb9c37b1d26a968fde6c49010
       tag-pattern: "v{{version}}"
       url: "https://github.com/maprisma/maprisma-kit.git"
     source: git
-    version: "0.5.1"
+    version: "0.7.0"
   maprisma_manager_core:
     dependency: "direct main"
     description:
@@ -265,11 +265,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/maprisma_ui"
-      resolved-ref: "37facb26fbbf8f7a6be81b05f45298a95da39610"
+      resolved-ref: c26478ad9c58283bb9c37b1d26a968fde6c49010
       tag-pattern: "v{{version}}"
       url: "https://github.com/maprisma/maprisma-kit.git"
     source: git
-    version: "0.5.1"
+    version: "0.7.0"
   matcher:
     dependency: transitive
     description:

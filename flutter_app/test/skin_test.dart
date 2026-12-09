@@ -3,80 +3,75 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_manager/app.dart';
 import 'package:maprisma_manager/skin.dart';
 import 'package:maprisma_manager/theme.dart';
+import 'package:maprisma_ui/settings.dart' show MaprismaStyleExtension;
 import 'package:maprisma_ui/window_style.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
 import 'sidebar_scroll.dart';
 
+/// ThemeData properties as text (`#hash` ids cut), for themes built twice:
+/// appTheme's slider theme holds a fresh knob shape on every build.
+Map<String, String> themeText(ThemeData t) => {
+  for (final p in t.copyWith(extensions: const []).toDiagnosticsNode().getProperties())
+    p.name!: '${p.value}'.replaceAll(RegExp(r'#[0-9a-f]{5}'), ''),
+};
+
 void main() {
   tearDown(() => configureLanguage('en'));
 
-  group('skin definitions and normalization', () {
-    test('appSkins has exact 6 skins in order', () {
-      expect(appSkins, ['native', 'synthwave', 'cozy', 'terminal', 'disco', 'zen']);
-    });
+  // Adapter tests: palette, ids and the panel recipe are the kit's
+  // (maprisma_ui 0.7.0, tested there against this app's old skin.dart); here
+  // only Settings' own choices are pinned: its tweaks, its desktop colours,
+  // labels via tr and its accent swatch.
+  group('kit App Skins with the Settings tweaks', () {
+    const colors = {'background': '#eff1f5', 'foreground': '#4c4f69', 'accent': '#1e66f5'};
+    final bases = {
+      'light': appTheme(Brightness.light, colors, 10),
+      'dark square': appTheme(Brightness.dark, const {'background': '#101010', 'foreground': '#eeeeee', 'accent': '#3366ff'}, 0),
+      'plain': appTheme(Brightness.light, const {}, 20),
+      // No Corners: radius 12, control radius min(12, 8).
+      'bare': ThemeData(useMaterial3: true),
+    };
 
-    test('normalizeSkin handles valid, case/whitespace, null and unknown values', () {
-      for (final s in appSkins) {
-        expect(normalizeSkin(s), s);
-      }
-      expect(normalizeSkin(' SYNTHWAVE '), 'synthwave');
-      expect(normalizeSkin(null), 'native');
-      expect(normalizeSkin(''), 'native');
-      expect(normalizeSkin('neon-unknown'), 'native');
-    });
-
-    test('skinStyle returns exact palettes for all 6 skins', () {
-      expect(skinStyle('native'), isNull);
-      expect(skinStyle('unknown'), isNull);
-
-      final synthwave = skinStyle('synthwave')!;
-      expect(synthwave.accent, const Color(0xffff2e93));
-      expect(synthwave.borderTint, const Color(0xff00e5ff));
-      expect(synthwave.bgTint, const Color(0xff3a1259));
-      expect(synthwave.windowBg, const Color(0xff130924));
-      expect(synthwave.foreground, const Color(0xfff4eaff));
-      expect(synthwave.borderWidth, 1.5);
-
-      final cozy = skinStyle('cozy')!;
-      expect(cozy.accent, const Color(0xfff09a36));
-      expect(cozy.borderTint, const Color(0xffe0822a));
-      expect(cozy.bgTint, const Color(0xff593012));
-      expect(cozy.windowBg, const Color(0xff21150e));
-      expect(cozy.foreground, const Color(0xfff5e8d6));
-      expect(cozy.borderWidth, 1.25);
-
-      final terminal = skinStyle('terminal')!;
-      expect(terminal.accent, const Color(0xff2ce868));
-      expect(terminal.borderTint, const Color(0xff22c55e));
-      expect(terminal.bgTint, const Color(0xff0d381a));
-      expect(terminal.windowBg, const Color(0xff09130b));
-      expect(terminal.foreground, const Color(0xffd2fce0));
-      expect(terminal.borderWidth, 1.25);
-
-      final disco = skinStyle('disco')!;
-      expect(disco.accent, const Color(0xffd946ef));
-      expect(disco.borderTint, const Color(0xfffacc15));
-      expect(disco.bgTint, const Color(0xff4c1666));
-      expect(disco.windowBg, const Color(0xff1c0c2b));
-      expect(disco.foreground, const Color(0xfff8ecff));
-      expect(disco.borderWidth, 1.5);
-
-      final zen = skinStyle('zen')!;
-      expect(zen.accent, const Color(0xff52b798));
-      expect(zen.borderTint, const Color(0xff64c2a4));
-      expect(zen.bgTint, const Color(0xff1e3832));
-      expect(zen.windowBg, const Color(0xff141d1c));
-      expect(zen.foreground, const Color(0xffe2f0ec));
-      expect(zen.borderWidth, 1.0);
-    });
-
-    test('toDesktopColors produces valid 6-digit hex strings', () {
-      for (final skin in appSkins.where((s) => s != 'native')) {
-        final colors = skinStyle(skin)!.toDesktopColors();
-        for (final key in ['background', 'foreground', 'accent', 'muted', 'selection']) {
-          expect(colors[key], matches(RegExp(r'^#[0-9a-f]{6}$')), reason: '$skin.$key');
+    test('applySkinToTheme is the kit applySkin with panel, errorContrast, styleBorder', () {
+      for (final entry in bases.entries) {
+        final base = entry.value;
+        for (final radius in const <double?>[null, 6]) {
+          for (final id in appSkins.skip(1)) {
+            final kit = applySkin(
+              base,
+              id,
+              radius: radius ?? base.extension<Corners>()?.radius ?? 12,
+              controlRadius: base.extension<Corners>()?.control,
+              tweaks: const SkinTweaks(recipe: SkinRecipe.panel, errorContrast: true, styleBorder: true),
+            );
+            final app = applySkinToTheme(base, id, radius: radius);
+            final reason = '${entry.key} $id r=$radius';
+            expect(app.copyWith(extensions: const []) == kit.copyWith(extensions: const []), isTrue, reason: reason);
+            expect(app.extension<AppSkin>(), kit.extension<AppSkin>(), reason: reason);
+            expect(app.extension<MaprismaStyleExtension>()?.borderColor, kit.extension<MaprismaStyleExtension>()?.borderColor, reason: reason);
+            expect(app.extension<MaprismaStyleExtension>()?.borderWidth, kit.extension<MaprismaStyleExtension>()?.borderWidth, reason: reason);
+            expect(app.extension<MaprismaStyleExtension>()?.radius, kit.extension<MaprismaStyleExtension>()?.radius, reason: reason);
+          }
         }
       }
+    });
+
+    test('appTheme merges the skin desktop colours with selection mix 0.28', () {
+      for (final id in appSkins.skip(1)) {
+        final merged = {...colors, ...skinStyle(id)!.desktopColors(selectionMix: 0.28)};
+        expect(
+          themeText(appTheme(Brightness.light, colors, 10, skin: id)),
+          themeText(applySkinToTheme(appTheme(Brightness.light, merged, 10), id)),
+          reason: id,
+        );
+      }
+    });
+
+    test('skin labels come from the app catalog', () {
+      configureLanguage('de');
+      expect(skinLabel('cozy', tr), 'Gemütlich');
+      expect(skinLabel('native', tr), 'Nativ');
+      expect(skinLabel('zen', tr), 'Zen');
     });
   });
 
@@ -86,7 +81,7 @@ void main() {
       final themed = applySkinToTheme(base, 'native');
       expect(identical(themed, base), isTrue);
       expect(themed.colorScheme.surface, const Color(0xffeff1f5));
-      expect(themed.extension<AppSkinExtension>(), isNull);
+      expect(themed.extension<AppSkin>(), isNull);
     });
 
     test('non-native skin overrides palette, card border, and composes cleanly with withWindowAlpha', () {
@@ -99,7 +94,7 @@ void main() {
       expect(themed.colorScheme.onSurface, synth.foreground);
       expect(themed.colorScheme.primary, synth.accent);
       expect(themed.colorScheme.outlineVariant, synth.borderTint.withValues(alpha: 0.42));
-      expect(themed.extension<AppSkinExtension>()?.skin, 'synthwave');
+      expect(themed.extension<AppSkin>()?.skin, 'synthwave');
 
       final shape = themed.cardTheme.shape! as RoundedRectangleBorder;
       expect(shape.side.color, synth.borderTint.withValues(alpha: 0.48));
@@ -165,6 +160,14 @@ void main() {
 
       for (final label in ['Native', 'Synthwave', 'Cozy', 'Terminal', 'Disco', 'Zen']) {
         expect(find.text(label), findsWidgets);
+      }
+      // Each non-native skin has its accent as the swatch dot.
+      for (final id in appSkins.skip(1)) {
+        expect(
+          find.byWidgetPredicate((w) => w is Container && w.decoration == BoxDecoration(color: skinStyle(id)!.accent, shape: BoxShape.circle)),
+          findsWidgets,
+          reason: id,
+        );
       }
 
       await tester.tap(find.text('Synthwave').last);
