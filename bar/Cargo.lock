@@ -3215,6 +3215,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "maprisma-kit-tray"
+version = "0.4.0"
+dependencies = [
+ "futures-util",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "maprisma-settings-applet"
 version = "0.1.0"
 dependencies = [
@@ -3225,9 +3234,8 @@ dependencies = [
 name = "maprisma-settings-tray"
 version = "0.1.0"
 dependencies = [
- "futures-util",
+ "maprisma-kit-tray",
  "tokio",
- "zbus",
 ]
 
 [[package]]
