@@ -5,249 +5,46 @@
 // among the others. Its item id ("maprisma-manager"), icon name and D-Bus name stay as they were:
 // Maprisma Shell's bar.json and the KDE widget's lists name the icon by them.
 mod model;
-mod watcher;
+use maprisma_kit_tray::{Event, Look, MenuItem};
 use model::Action;
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
-use tokio::sync::{Mutex, mpsc};
-use zbus::{
-    object_server::SignalEmitter,
-    zvariant::{OwnedObjectPath, OwnedValue, Value as Variant},
-};
+use std::path::PathBuf;
 
 const TITLE: &str = "Maprisma Settings";
 const ICON: &str = "io.github.ubruckhaus.CosmicMaprismaManager-symbolic";
 const BUS_NAME: &str = "io.github.ubruckhaus.CosmicMaprismaManager.Tray";
 
-type Props = HashMap<String, OwnedValue>;
-type Layout = (i32, Props, Vec<OwnedValue>);
-type Pixmaps = Vec<(i32, i32, Vec<u8>)>;
-struct State {
-    menu: model::Item,
-    revision: u32,
+const TOOLTIP: &str = "Install, update and set up the Maprisma apps and the desktop";
+
+/// The app's menu (with its actions) as the shared tray shows it.
+fn menu_of(item: &model::Item) -> MenuItem {
+    let entry = if item.separator { MenuItem::separator(item.id) } else { MenuItem::item(item.id, item.label.clone()) };
+    entry.children(item.children.iter().map(menu_of).collect())
 }
-type Shared = Arc<Mutex<State>>;
-#[derive(Clone)]
-struct Menu {
-    state: Shared,
-    tx: mpsc::UnboundedSender<Action>,
-}
-fn owned<T: Into<Variant<'static>>>(value: T) -> OwnedValue {
-    OwnedValue::try_from(value.into()).unwrap()
-}
-fn properties(item: &model::Item, names: &[String]) -> Props {
-    let mut props = Props::new();
-    props.insert("label".into(), owned(item.label.clone()));
-    props.insert("enabled".into(), owned(true));
-    props.insert("visible".into(), owned(true));
-    if !item.children.is_empty() {
-        props.insert("children-display".into(), owned("submenu"));
-    }
-    if item.separator {
-        props.insert("type".into(), owned("separator"));
-    }
-    if !names.is_empty() {
-        props.retain(|key, _| names.contains(key));
-    }
-    props
-}
-fn layout(item: &model::Item, depth: i32, names: &[String]) -> Layout {
-    (
-        item.id,
-        properties(item, names),
-        if depth == 0 {
-            vec![]
-        } else {
-            item.children
-                .iter()
-                .map(|c| {
-                    OwnedValue::try_from(Variant::new(layout(
-                        c,
-                        if depth < 0 { -1 } else { depth - 1 },
-                        names,
-                    )))
-                    .unwrap()
-                })
-                .collect()
-        },
-    )
-}
-impl Menu {
-    async fn dispatch(&self, id: i32, event: &str) -> bool {
-        let s = self.state.lock().await;
-        let menu = s.menu.clone();
-        let Some(item) = menu.find(id) else {
-            return false;
-        };
-        if event == "clicked" {
-            if let Some(action) = menu.activate(item.id) {
-                let _ = self.tx.send(action);
-            }
-        }
-        true
+
+fn look() -> Look {
+    Look {
+        id: "maprisma-manager".into(),
+        title: TITLE.into(),
+        icon_name: ICON.into(),
+        attention_icon_name: ICON.into(),
+        tooltip_icon: ICON.into(),
+        tooltip_title: TITLE.into(),
+        tooltip_body: TOOLTIP.into(),
+        menu: menu_of(&model::menu()),
+        ..Default::default()
     }
 }
-#[zbus::interface(name = "com.canonical.dbusmenu")]
-impl Menu {
-    #[zbus(property)]
-    fn version(&self) -> u32 {
-        3
+
+/// What a click on the icon or a menu entry does.
+fn action_of(event: Event) -> Option<Action> {
+    match event {
+        Event::Activate { .. } => Some(Action::Toggle),
+        Event::SecondaryActivate { .. } => Some(Action::Open(None)),
+        Event::Menu(id) => model::menu().activate(id),
+        _ => None,
     }
-    #[zbus(property)]
-    fn text_direction(&self) -> &str {
-        "ltr"
-    }
-    #[zbus(property)]
-    fn status(&self) -> &str {
-        "normal"
-    }
-    #[zbus(property)]
-    fn icon_theme_path(&self) -> Vec<String> {
-        vec![]
-    }
-    async fn get_layout(
-        &self,
-        parent_id: i32,
-        recursion_depth: i32,
-        property_names: Vec<String>,
-    ) -> zbus::fdo::Result<(u32, Layout)> {
-        let s = self.state.lock().await;
-        let menu = s.menu.clone();
-        let item = menu
-            .find(parent_id)
-            .ok_or_else(|| zbus::fdo::Error::InvalidArgs("Unknown menu ID".into()))?;
-        Ok((s.revision, layout(item, recursion_depth, &property_names)))
-    }
-    async fn get_group_properties(
-        &self,
-        ids: Vec<i32>,
-        property_names: Vec<String>,
-    ) -> Vec<(i32, Props)> {
-        let s = self.state.lock().await;
-        let menu = s.menu.clone();
-        ids.iter()
-            .filter_map(|id| {
-                menu.find(*id)
-                    .map(|i| (*id, properties(i, &property_names)))
-            })
-            .collect()
-    }
-    async fn get_property(&self, id: i32, name: String) -> zbus::fdo::Result<OwnedValue> {
-        let s = self.state.lock().await;
-        let menu = s.menu.clone();
-        menu.find(id)
-            .and_then(|i| properties(i, &[]).remove(&name))
-            .ok_or_else(|| zbus::fdo::Error::InvalidArgs("Unknown menu property".into()))
-    }
-    async fn event(&self, id: i32, event_id: String, _data: OwnedValue, _timestamp: u32) {
-        self.dispatch(id, &event_id).await;
-    }
-    async fn event_group(&self, events: Vec<(i32, String, OwnedValue, u32)>) -> Vec<i32> {
-        let mut errors = vec![];
-        for (id, event, _, _) in events {
-            if !self.dispatch(id, &event).await {
-                errors.push(id);
-            }
-        }
-        errors
-    }
-    async fn about_to_show(&self, _id: i32) -> bool {
-        false
-    }
-    async fn about_to_show_group(&self, ids: Vec<i32>) -> (Vec<i32>, Vec<i32>) {
-        let s = self.state.lock().await;
-        let menu = s.menu.clone();
-        (
-            vec![],
-            ids.into_iter()
-                .filter(|id| menu.find(*id).is_none())
-                .collect(),
-        )
-    }
-    #[zbus(signal)]
-    async fn layout_updated(
-        emitter: &SignalEmitter<'_>,
-        revision: u32,
-        parent: i32,
-    ) -> zbus::Result<()>;
 }
-struct Tray {
-    tx: mpsc::UnboundedSender<Action>,
-}
-#[zbus::interface(name = "org.kde.StatusNotifierItem")]
-impl Tray {
-    #[zbus(property)]
-    fn category(&self) -> &str {
-        "ApplicationStatus"
-    }
-    #[zbus(property)]
-    fn id(&self) -> &str {
-        "maprisma-manager"
-    }
-    #[zbus(property)]
-    fn title(&self) -> &str {
-        TITLE
-    }
-    #[zbus(property)]
-    fn status(&self) -> &str {
-        "Active"
-    }
-    #[zbus(property)]
-    fn window_id(&self) -> u32 {
-        0
-    }
-    #[zbus(property)]
-    fn icon_name(&self) -> &str {
-        ICON
-    }
-    #[zbus(property)]
-    fn icon_pixmap(&self) -> Pixmaps {
-        vec![]
-    }
-    #[zbus(property)]
-    fn overlay_icon_name(&self) -> &str {
-        ""
-    }
-    #[zbus(property)]
-    fn overlay_icon_pixmap(&self) -> Pixmaps {
-        vec![]
-    }
-    #[zbus(property)]
-    fn attention_icon_name(&self) -> &str {
-        ICON
-    }
-    #[zbus(property)]
-    fn attention_icon_pixmap(&self) -> Pixmaps {
-        vec![]
-    }
-    #[zbus(property)]
-    fn attention_movie_name(&self) -> &str {
-        ""
-    }
-    #[zbus(property)]
-    fn tool_tip(&self) -> (String, Pixmaps, String, String) {
-        (ICON.into(), vec![], TITLE.into(), "Install, update and set up the Maprisma apps and the desktop".into())
-    }
-    #[zbus(property)]
-    fn item_is_menu(&self) -> bool {
-        false
-    }
-    #[zbus(property)]
-    fn menu(&self) -> OwnedObjectPath {
-        OwnedObjectPath::try_from("/MenuBar").unwrap()
-    }
-    fn activate(&self, _x: i32, _y: i32) {
-        let _ = self.tx.send(Action::Toggle);
-    }
-    fn secondary_activate(&self, _x: i32, _y: i32) {
-        let _ = self.tx.send(Action::Open(None));
-    }
-    fn context_menu(&self, _x: i32, _y: i32) {} // The host displays the exported Menu.
-    fn scroll(&self, _delta: i32, _orientation: String) {}
-    #[zbus(signal)]
-    async fn new_status(emitter: &SignalEmitter<'_>, status: &str) -> zbus::Result<()>;
-    #[zbus(signal)]
-    async fn new_tool_tip(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
-}
+
 /// MAPRISMA_MANAGER, the app next to this tray (the installed bundle's bin/), the link in
 /// ~/.local/bin (the old name of an earlier install too), or one on PATH.
 fn manager_bin() -> PathBuf {
@@ -294,30 +91,50 @@ fn execute(action: Action) {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let state = Arc::new(Mutex::new(State { menu: model::menu(), revision: 1 }));
-    let (tx, mut rx) = mpsc::unbounded_channel();
-    let connection = zbus::connection::Builder::session()?
-        .serve_at("/StatusNotifierItem", Tray { tx: tx.clone() })?
-        .serve_at("/MenuBar", Menu { state: state.clone(), tx })?
-        .build()
-        .await?;
-    // One tray per session: a second one ends here (zbus would otherwise
-    // queue the name request and keep running).
-    if connection
-        .request_name_with_flags(BUS_NAME, zbus::fdo::RequestNameFlags::DoNotQueue.into())
-        .await
-        .is_err()
-    {
+    // One tray per session: a second one ends here. Registered now and whenever a watcher
+    // (re)appears: Plasma or the shell starting after us, a panel restart.
+    let Some((_tray, mut events)) = maprisma_kit_tray::start(BUS_NAME, look()).await? else {
         return Ok(());
-    }
-    // Registered now and whenever a watcher (re)appears: Plasma or the shell starting after us,
-    // a panel restart.
-    tokio::spawn(watcher::keep_registered(connection.clone(), BUS_NAME.into()));
-    while let Some(action) = rx.recv().await {
-        if action == Action::Quit {
-            return Ok(());
+    };
+    while let Some(event) = events.recv().await {
+        match action_of(event) {
+            Some(Action::Quit) => return Ok(()),
+            Some(action) => execute(action),
+            None => {}
         }
-        execute(action);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_shared_menu_mirrors_the_apps() {
+        let ours = model::menu();
+        let shown = menu_of(&ours);
+        // The root: id 0, enabled, no label (as the old tray served it).
+        assert_eq!((shown.id, shown.enabled, shown.label.as_str()), (0, true, ""));
+        assert_eq!(shown.children.len(), ours.children.len());
+        for (a, b) in shown.children.iter().zip(&ours.children) {
+            assert_eq!((a.id, a.label.as_str(), a.enabled), (b.id, b.label.as_str(), true));
+            assert_eq!(a.kind == maprisma_kit_tray::Kind::Separator, b.separator);
+        }
+        // Clicks map to the same actions as before.
+        assert_eq!(action_of(Event::Activate { x: 0, y: 0 }), Some(Action::Toggle));
+        assert_eq!(action_of(Event::SecondaryActivate { x: 0, y: 0 }), Some(Action::Open(None)));
+        assert_eq!(action_of(Event::Menu(1)), Some(Action::Open(None)));
+        assert_eq!(action_of(Event::Menu(13)), Some(Action::Open(Some("bluetooth"))));
+        assert_eq!(action_of(Event::Menu(4)), Some(Action::Quit));
+        assert_eq!(action_of(Event::Menu(99)), None);
+        assert_eq!(action_of(Event::Scroll { delta: 1, orientation: "vertical".into() }), None);
+    }
+    #[test]
+    fn the_look_keeps_the_old_names() {
+        let l = look();
+        assert_eq!((l.id.as_str(), l.title.as_str(), l.icon_name.as_str()), ("maprisma-manager", TITLE, ICON));
+        assert_eq!((l.attention_icon_name.as_str(), l.tooltip_icon.as_str()), (ICON, ICON));
+        assert_eq!((l.tooltip_title.as_str(), l.tooltip_body.as_str()), (TITLE, TOOLTIP));
+        assert_eq!(l.status, maprisma_kit_tray::Status::Active);
+    }
 }
