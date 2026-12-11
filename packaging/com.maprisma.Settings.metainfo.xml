@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.18.10" date="2026-12-11">
+      <description>
+        <p>Fixed dropdown rows (such as Sound output device) so long device names ellipsize cleanly on the button instead of squeezing the row title into a narrow vertical column (maprisma-kit 0.8.7).</p>
+      </description>
+    </release>
     <release version="0.18.9" date="2026-12-11">
       <description>
         <p>Added Maprisma Screenshot to the built-in app catalog and added a one-click "Add to catalog" action for newly discovered Maprisma apps so they can be registered and installed directly without rebuilding Maprisma Settings.</p>

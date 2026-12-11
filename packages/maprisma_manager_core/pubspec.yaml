@@ -1,7 +1,7 @@
 name: maprisma_manager_core
 description: Maprisma Settings' (formerly Maprisma Manager) core in pure Dart (catalog, status, install jobs, bar icons).
 publish_to: none
-version: 0.18.9
+version: 0.18.10
 environment:
   sdk: ^3.9.0
 dependencies:
@@ -12,7 +12,7 @@ dependencies:
       url: https://github.com/maprisma/maprisma-kit.git
       path: packages/maprisma_core_kit
       tag_pattern: v{{version}}
-    version: ^0.8.0
+    version: ^0.8.7
   path: ^1.9.1
   xml: '>=7.0.1 <8.0.0'
 dev_dependencies:
