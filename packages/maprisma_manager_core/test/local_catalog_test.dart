@@ -206,4 +206,33 @@ void main() {
     expect(loadLocalCatalog(w.paths, onWarning: warnings.add), isEmpty);
     expect(warnings.single, contains('not a regular file'));
   });
+
+  test('discovered.add_to_catalog infers a Rust applet entry, persists it, and moves it out of discovered', () async {
+    final repoDir = w.repo('maprisma-demo-tool');
+    w.writeFile('$repoDir/Cargo.toml', '[package]\nname = "maprisma-demo-tool"\nversion = "0.1.0"\n');
+    w.writeFile('$repoDir/data/io.github.ubruckhaus.CosmicMaprismaDemoTool.desktop', '[Desktop Entry]\n');
+    w.writeFile('$repoDir/data/icons/maprisma-demo-tool.svg', '<svg/>');
+
+    final core = w.core(desktop: 'Hyprland');
+    final before = await core.call('apps.list');
+    final discBefore = ((before['discovered'] as Map)['apps'] as List).cast<Map<String, dynamic>>();
+    expect(discBefore.any((d) => d['name'] == 'maprisma-demo-tool'), isTrue);
+
+    final added = await core.call('discovered.add_to_catalog', {'name': 'maprisma-demo-tool'});
+    expect(added['added'], isTrue);
+    expect(added['id'], 'demo-tool');
+    expect(findApp('demo-tool'), isNotNull);
+
+    final after = await core.call('apps.list');
+    expect(appOf(after, 'demo-tool')['name'], 'Maprisma Demo Tool');
+    final discAfter = ((after['discovered'] as Map)['apps'] as List).cast<Map<String, dynamic>>();
+    expect(discAfter.any((d) => d['name'] == 'maprisma-demo-tool'), isFalse);
+
+    // Persisted cleanly in local-apps.json
+    final persisted = jsonDecode(File(w.paths.localAppsFile).readAsStringSync()) as Map;
+    final apps = (persisted['apps'] as List).cast<Map>();
+    expect(apps.single['id'], 'demo-tool');
+    expect(apps.single['suffix'], 'DemoTool');
+    expect(apps.single['appIcon'], 'maprisma-demo-tool');
+  });
 }

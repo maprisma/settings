@@ -540,3 +540,173 @@ BarIcon _parseBarIcon(Object? raw) {
     cosmicIconBuiltIn: m['cosmicIconBuiltIn'] == true,
   );
 }
+
+/// Converts a kebab/snake id like `screenshot` or `price-watch` into PascalCase (`Screenshot`, `PriceWatch`).
+String _pascalSuffix(String id) => id
+    .split(RegExp(r'[-_]+'))
+    .where((w) => w.isNotEmpty)
+    .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+    .join();
+
+/// Infers a validated `local-apps.json` entry spec from a discovered app record (local folder and/or GitHub repo).
+///
+/// Throws [FormatException] when no valid entry can be constructed (for example, an invalid name or
+/// a folder without `install.sh` and without a public GitHub release).
+Map<String, dynamic> inferLocalAppSpec(Map<String, dynamic> discovered, Paths paths) {
+  final rawName = '${discovered['name'] ?? ''}'.trim();
+  if (rawName.isEmpty) throw const FormatException('missing discovered app name');
+
+  final stripped = rawName.toLowerCase().replaceFirst(RegExp(r'^maprisma[-_]+'), '');
+  final id = stripped.replaceAll(RegExp(r'[^a-z0-9_-]'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+  if (!_validId.hasMatch(id)) {
+    throw FormatException('cannot derive a valid catalog id from "$rawName"');
+  }
+
+  final displayName = (discovered['displayName'] is String && (discovered['displayName'] as String).trim().isNotEmpty)
+      ? (discovered['displayName'] as String).trim()
+      : 'Maprisma ${_pascalSuffix(id)}';
+
+  final folder = discovered['folder'] is String ? (discovered['folder'] as String).trim() : null;
+  final gh = discovered['github'] is Map ? (discovered['github'] as Map).cast<String, dynamic>() : null;
+  final githubSlug = gh != null && gh['repo'] is String && _validSlug.hasMatch(gh['repo'] as String)
+      ? gh['repo'] as String
+      : null;
+
+  final repo = folder != null && folder.isNotEmpty
+      ? File(folder).uri.pathSegments.where((s) => s.isNotEmpty).last
+      : (rawName.toLowerCase().startsWith('maprisma') ? rawName : 'maprisma-$id');
+  if (!_validRepo.hasMatch(repo)) {
+    throw FormatException('invalid repo folder name "$repo"');
+  }
+
+  var binary = repo.toLowerCase();
+  var suffix = _pascalSuffix(id);
+  String? appIcon;
+  final morePaths = <Map<String, String>>[];
+
+  if (folder != null && folder.isNotEmpty) {
+    final cargoFile = File('$folder/Cargo.toml');
+    if (FileSystemEntity.typeSync(cargoFile.path, followLinks: false) == FileSystemEntityType.file) {
+      final cargo = readTextCapped(cargoFile, maxBytes: 64 * 1024, followLinks: false);
+      if (cargo != null) {
+        final m = RegExp(r'^\s*name\s*=\s*"([A-Za-z0-9._-]+)"', multiLine: true).firstMatch(cargo);
+        if (m != null && _validRepo.hasMatch(m.group(1)!)) {
+          binary = m.group(1)!;
+        }
+      }
+    }
+
+    final dataDir = Directory('$folder/data');
+    if (dataDir.existsSync()) {
+      for (final ent in dataDir.listSync(followLinks: false)) {
+        final base = ent.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        final cm = RegExp(r'^io\.github\.ubruckhaus\.CosmicMaprisma([A-Za-z0-9]+)\.desktop$').firstMatch(base);
+        if (cm != null) {
+          suffix = cm.group(1)!;
+          break;
+        }
+      }
+    }
+
+    final iconsDir = Directory('$folder/data/icons');
+    if (iconsDir.existsSync()) {
+      final expectedSymbolic = 'io.github.ubruckhaus.CosmicMaprisma$suffix-symbolic.svg';
+      for (final ent in iconsDir.listSync(followLinks: false)) {
+        final base = ent.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        if (!base.endsWith('.svg') || base == expectedSymbolic) continue;
+        if (base == '$binary.svg') {
+          appIcon = binary;
+        }
+        morePaths.add({'path': '{icons}/$base', 'kind': 'file'});
+      }
+    }
+  }
+
+  final spec = <String, dynamic>{
+    'id': id,
+    'name': displayName,
+    'preset': 'rust_applet',
+    'repo': repo,
+    if (githubSlug != null) 'github': githubSlug,
+    'suffix': suffix,
+    'binary': binary,
+    if (appIcon != null) 'appIcon': appIcon,
+    'scripts': const <String>[],
+    if (morePaths.isNotEmpty) 'morePaths': morePaths,
+    'data': [
+      '{config}/$binary',
+      '{data}/$binary',
+    ],
+  };
+
+  // Validate against all template/path rules before returning.
+  parseLocalAppEntry(spec, paths);
+  return spec;
+}
+
+/// Validates and atomically appends [spec] to [paths.localAppsFile], then reloads [localCatalog].
+///
+/// Throws [FormatException] on invalid or colliding entries, or [FileSystemException] on I/O errors.
+AppEntry addLocalAppEntry(Paths paths, Map<String, dynamic> spec) {
+  final parsed = parseLocalAppEntry(spec, paths);
+  final reservedIds = <String>{
+    selfApp,
+    legacySelfAppId,
+    ...appIdAliases.keys,
+    for (final a in builtinCatalog) a.id,
+  };
+  if (reservedIds.contains(parsed.id)) {
+    throw FormatException('app "${parsed.id}" is already in the built-in catalog');
+  }
+
+  final file = File(paths.localAppsFile);
+  final existingApps = <Map<String, dynamic>>[];
+  final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+  if (type == FileSystemEntityType.file) {
+    final raw = readTextCapped(file, maxBytes: _maxLocalAppsBytes, followLinks: false);
+    if (raw != null && raw.trim().isNotEmpty) {
+      final decoded = jsonDecode(raw);
+      final list = decoded is List
+          ? decoded
+          : (decoded is Map && decoded['apps'] is List ? decoded['apps'] as List : const []);
+      for (final item in list) {
+        if (item is Map) {
+          final map = item.cast<String, dynamic>();
+          if (map['id'] == parsed.id) {
+            throw FormatException('app "${parsed.id}" is already in local-apps.json');
+          }
+          existingApps.add(map);
+        }
+      }
+    }
+  } else if (type != FileSystemEntityType.notFound) {
+    throw const FileSystemException('local-apps.json is not a regular file');
+  }
+
+  existingApps.add(spec);
+  final payload = '${const JsonEncoder.withIndent('  ').convert({'apps': existingApps})}\n';
+  if (utf8.encode(payload).length > _maxLocalAppsBytes) {
+    throw const FormatException('local-apps.json size limit exceeded');
+  }
+
+  final parent = file.parent;
+  if (!parent.existsSync()) parent.createSync(recursive: true);
+  final tmp = File('${file.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp');
+  try {
+    tmp.writeAsStringSync(payload, flush: true);
+    try {
+      Process.runSync('chmod', ['600', tmp.path]);
+    } catch (_) {}
+    tmp.renameSync(file.path);
+  } catch (_) {
+    if (tmp.existsSync()) {
+      try {
+        tmp.deleteSync();
+      } catch (_) {}
+    }
+    rethrow;
+  }
+
+  setLocalCatalog(loadLocalCatalog(paths));
+  return parsed;
+}

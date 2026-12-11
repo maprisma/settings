@@ -7,10 +7,10 @@ import 'package:test/test.dart';
 import 'support.dart';
 
 void main() {
-  test('24 apps with unique ids, a key path per component, known dependencies', () {
-    expect(catalog, hasLength(24));
+  test('25 apps with unique ids, a key path per component, known dependencies', () {
+    expect(catalog, hasLength(25));
     final ids = {for (final a in catalog) a.id};
-    expect(ids, hasLength(24));
+    expect(ids, hasLength(25));
     expect(ids, containsAll(['maprisma', 'control', 'launcher', 'theme', 'playground', 'bluetooth', 'hue', 'llm', 'wlan', 'narrator', 'video', 'tiling', 'icons', 'shell', 'settings', 'notifier', 'clipboard', 'dictation', 'display', 'pricewatch', 'chords', 'radio', 'ai-monitor']));
     expect(findApp('hue')!.name, 'Maprisma Lights');
     expect(findApp('clipboard')!.name, 'Maprisma Clipboard');

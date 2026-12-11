@@ -493,16 +493,18 @@ class AppsPageState extends State<AppsPage> {
     }
   }
 
-  /// A new app's ⋮ menu: clone (GitHub only), its GitHub page, its folder.
+  /// A new app's ⋮ menu: add to catalog, clone (GitHub only), its GitHub page, its folder.
   Future<void> _newMenu(Map<String, dynamic> n, Offset at) async {
     final gh = n['github'] as Map?;
     final folder = n['folder'] as String?;
+    final canAddToCatalog = folder != null || (gh != null && gh['ready'] == true);
     PopupMenuItem<String> item(String value, String text, {bool enabled = true}) =>
         PopupMenuItem(value: value, enabled: enabled, child: Text(text));
     final choice = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
       items: [
+        if (canAddToCatalog) item('add_catalog', tr('Add to catalog')),
         if (folder == null && gh != null)
           n['cloneTo'] != null ? item('clone', trf('Clone into {0}', [n['cloneTo']])) : item('clone', trf('Not cloneable: {0}', [n['cloneBlocked']]), enabled: false),
         if (folder != null) item('folder', tr('Open folder')),
@@ -513,6 +515,8 @@ class AppsPageState extends State<AppsPage> {
       ],
     );
     switch (choice) {
+      case 'add_catalog':
+        await _addToCatalog(n);
       case 'clone':
         await _clone(n);
       case 'folder':
@@ -525,6 +529,17 @@ class AppsPageState extends State<AppsPage> {
       case 'copyfolder':
         await Clipboard.setData(ClipboardData(text: folder!));
         tell(tr('Copied'));
+    }
+  }
+
+  Future<void> _addToCatalog(Map<String, dynamic> n) async {
+    final label = _newTitle(n);
+    try {
+      await widget.core('discovered.add_to_catalog', {'name': n['name']});
+      tell(trf('{0} added to catalog', [label]));
+      await _load();
+    } on ServiceError catch (e) {
+      tell(trf('{0} could not be added ({1}){2}', [label, e.code, e.reason == null || e.reason!.isEmpty ? '' : ': ${e.reason}']));
     }
   }
 

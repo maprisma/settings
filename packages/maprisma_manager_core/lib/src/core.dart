@@ -32,6 +32,7 @@ import 'native.dart';
 import 'paths.dart';
 import 'plugins.dart';
 import 'power.dart';
+import 'local_catalog.dart';
 import 'mirrors.dart';
 import 'tuning.dart';
 import 'procs.dart';
@@ -46,7 +47,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.18.8';
+const coreVersion = '0.18.9';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -55,7 +56,7 @@ const fetchInterval = Duration(minutes: 30);
 /// start (`jobs.start`).
 const _usesLinks = {
   'apps.list', 'apps.get', 'git.fetch', 'github.refresh', 'jobs.start', 'apps.remove_plan',
-  'discovered.list', 'discovered.clone', 'discovered.open_folder',
+  'discovered.list', 'discovered.clone', 'discovered.open_folder', 'discovered.add_to_catalog',
 };
 
 /// The core behind the protocol (docs/protocol.md): one JSON frame in, one out.
@@ -221,6 +222,25 @@ final class CoreService {
           throw RouteError('bad_params', 'repo (org/name)');
         }
         return cloneDiscovered(ctx, repo);
+      },
+      'discovered.add_to_catalog': (params) async {
+        final name = params['name'];
+        if (name is! String || name.trim().isEmpty) throw RouteError('bad_params', 'name');
+        final d = await discover(ctx);
+        final app = (d['apps'] as List)
+            .cast<Map<String, dynamic>>()
+            .where((a) => a['name'] == name)
+            .firstOrNull;
+        if (app == null) throw RouteError('not_found', 'discovered app "$name" not found');
+        try {
+          final spec = inferLocalAppSpec(app, ctx.paths);
+          final entry = addLocalAppEntry(ctx.paths, spec);
+          return {'added': true, 'id': entry.id, 'name': entry.name};
+        } on FormatException catch (e) {
+          throw RouteError('bad_params', e.message);
+        } on FileSystemException catch (e) {
+          throw RouteError('io_error', e.message);
+        }
       },
       // The folder of a new app (one of discovered.list's), opened with xdg-open.
       'discovered.open_folder': (params) async {

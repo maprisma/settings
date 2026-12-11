@@ -889,6 +889,25 @@ final List<AppEntry> builtinCatalog = [
     ],
   ),
 
+  // Local Wayland screenshot & OCR tool with bar icon, Ask AI and MCP server.
+  _rustApp(
+    id: 'screenshot',
+    name: 'Maprisma Screenshot',
+    repo: 'maprisma-screenshot',
+    suffix: 'Screenshot',
+    binary: 'maprisma-screenshot',
+    github: 'maprisma/screenshot',
+    appIcon: 'maprisma-screenshot',
+    scripts: const [],
+    morePaths: const [
+      InstalledPath('{icons}/maprisma-screenshot.svg', PathKind.file),
+    ],
+    data: const [
+      DataPath('{config}/maprisma-screenshot'),
+      DataPath('{data}/maprisma-screenshot'),
+    ],
+  ),
+
   // The voice service for every Maprisma app (speech to text on the session bus) and the
   // dictation overlay; its settings are the Manager's Voice page (voice.dart). The bar icon
   // toggles the overlay (`maprisma-dictation --toggle`): a COSMIC applet and, like the Notifier,
