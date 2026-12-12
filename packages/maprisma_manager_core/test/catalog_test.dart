@@ -137,7 +137,7 @@ void main() {
 
   test('AI Monitor: from GitHub, release tarball and every file packaging/install.sh writes', () {
     final ai = findApp('ai-monitor')!;
-    expect(ai.name, 'Maprisma AI Monitor');
+    expect(ai.name, 'Maprisma AI Journal');
     expect(ai.appIcon, 'com.maprisma.AiMonitor');
     expect(ai.open, ['{bin}/maprisma-ai-monitor']);
     expect(ai.inputs.single.repo, 'maprisma-ai-monitor');

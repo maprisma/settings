@@ -114,7 +114,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
             id: 'settings',
             repo: 'maprisma/settings',
             assetPrefix: 'Maprisma-Settings',
-            version: '0.18.8',
+            version: _readInstalledAppVersion(),
           ),
           language: currentLanguage,
         );
@@ -129,6 +129,25 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     _windowPlace.start();
     _titlebar();
     _loadSettings();
+  }
+
+  static String _readInstalledAppVersion({String fallback = '0.18.12'}) {
+    try {
+      final exeDir = File(Platform.resolvedExecutable).parent.path;
+      final file = File('$exeDir/data/flutter_assets/version.json');
+      if (file.existsSync()) {
+        final decoded = jsonDecode(file.readAsStringSync());
+        if (decoded is Map) {
+          final raw = decoded['version'];
+          if (raw is String && raw.trim().isNotEmpty) {
+            return raw.trim().split('+').first;
+          }
+        }
+      }
+    } on Object {
+      // Fall back to compile-time fallback (e.g. under flutter_tester).
+    }
+    return fallback;
   }
 
   Future<void> _loadSettings() async {

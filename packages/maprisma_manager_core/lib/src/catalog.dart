@@ -705,13 +705,13 @@ final List<AppEntry> builtinCatalog = [
     id: 'ai-monitor',
     open: ['{bin}/maprisma-ai-monitor'],
     appIcon: 'com.maprisma.AiMonitor',
-    name: 'Maprisma AI Monitor',
+    name: 'Maprisma AI Journal',
     kind: 'flutter + rust',
     inputs: [Input('maprisma-ai-monitor', github: 'maprisma/ai-monitor')],
     components: [
       Component(
         id: 'main',
-        name: 'Maprisma AI Monitor',
+        name: 'Maprisma AI Journal',
         repo: 'maprisma-ai-monitor',
         install: ['bash', '-eu', '-c', 'python3 tools/build-release.py; $_aiMonitorInstallTarball'],
         flutter: FlutterEnv.dir,
@@ -753,7 +753,8 @@ final List<AppEntry> builtinCatalog = [
       DataPath('{config}/ai-monitor', sharedWithOmarchy: true, note: 'work-log settings, shared with omarchy-ai-monitor'),
       DataPath('{config}/maprisma/ai-monitor.json', note: 'app window preferences (language, window size)'),
       DataPath('{home}/Documents/AI Monitor', keep: true, note: 'saved Markdown exports (never deleted)'),
-      DataPath('{home}/Pictures/Maprisma AI Monitor', keep: true, note: 'F12 screenshots (never deleted)'),
+      DataPath('{home}/Pictures/Maprisma AI Journal', keep: true, note: 'F12 screenshots (never deleted)'),
+      DataPath('{home}/Pictures/Maprisma AI Monitor', keep: true, note: 'legacy F12 screenshots (never deleted)'),
     ],
     processes: [
       ProcessMatch(MatchKind.exeUnder, '{home}/.local/opt/maprisma-ai-monitor', note: 'window, MCP server, COSMIC applet, tray'),
