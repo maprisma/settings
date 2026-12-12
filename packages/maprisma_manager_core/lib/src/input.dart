@@ -91,7 +91,7 @@ final class InputService {
     return hypr.locked(() async {
       final state = hypr.read();
       final input = state['input'] as Map<String, dynamic>;
-      if (value == null) {
+      if (value == null || (key == 'accel_profile' && value == '')) {
         input.remove(key);
       } else {
         input[key] = o.type == 'float' ? (value as num).toDouble() : value;

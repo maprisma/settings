@@ -187,7 +187,14 @@ final class HyprConfig {
     }
     final input = (state['input'] as Map?) ?? const {};
     // Only the options the page offers become Lua table keys (never a key from the file as such).
-    final known = {for (final e in input.entries) if (e.key is String && InputService.options.containsKey(e.key)) e.key as String: e.value};
+    // Omit empty accel_profile: Hyprland 0.57+ rejects accel_profile = "".
+    final known = {
+      for (final e in input.entries)
+        if (e.key is String &&
+            InputService.options.containsKey(e.key) &&
+            !(e.key == 'accel_profile' && e.value == ''))
+          e.key as String: e.value,
+    };
     if (known.isNotEmpty) {
       final top = {for (final e in known.entries) if (!e.key.startsWith('touchpad.')) e.key: e.value};
       final pad = {for (final e in known.entries) if (e.key.startsWith('touchpad.')) e.key.substring(9): e.value};

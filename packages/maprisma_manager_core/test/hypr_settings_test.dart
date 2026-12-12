@@ -153,6 +153,12 @@ void main() {
     expect(lua(), contains('hl.config({\n    input = {\n        kb_layout = "de,us",\n        sensitivity = -0.5,\n        kb_options = "caps:escape,compose:ralt",\n        touchpad = {\n            tap_to_click = true,\n        },\n    },\n})'));
     await core.call('input.set', {'key': 'sensitivity', 'value': null});
     expect(lua(), isNot(contains('sensitivity')));
+    // Hyprland 0.57+ rejects accel_profile = ""; setting "" omits it.
+    await core.call('input.set', {'key': 'accel_profile', 'value': 'flat'});
+    expect(lua(), contains('accel_profile = "flat",'));
+    await core.call('input.set', {'key': 'accel_profile', 'value': ''});
+    expect(lua(), isNot(contains('accel_profile')));
+    expect(HyprConfig.lua({'input': {'accel_profile': '', 'sensitivity': 0.0}}), isNot(contains('accel_profile')));
     for (final bad in [
       {'key': 'kb_layout', 'value': 'xx'},
       {'key': 'kb_layout', 'value': 'de"; os.execute("x'},
