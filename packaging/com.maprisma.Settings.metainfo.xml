@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.18.13" date="2026-12-15">
+      <description>
+        <p>Load systemd environment.d PATH entries via maprisma-kit 0.8.8 so desktop and AppImage sessions discover CLI agents such as Antigravity and pi.</p>
+      </description>
+    </release>
     <release version="0.18.12" date="2026-12-12">
       <description>
         <p>Renamed Maprisma AI Monitor to Maprisma AI Journal in the built-in app catalog, preserved both new and legacy screenshot folders, and switched Maprisma Settings' own update checker to read the installed version dynamically from version.json.</p>
