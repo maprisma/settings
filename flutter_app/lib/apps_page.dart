@@ -570,10 +570,30 @@ class AppsPageState extends State<AppsPage> {
     await _load();
   }
 
+  Future<void> _installNew(Map<String, dynamic> n) async {
+    final label = _newTitle(n);
+    try {
+      final res = await widget.core('discovered.add_to_catalog', {'name': n['name']});
+      await _load();
+      if (!mounted) return;
+      final addedId = res['id'] is String ? res['id'] as String : null;
+      final added = apps.where((a) => addedId != null && a['id'] == addedId).firstOrNull ??
+          apps.where((a) => '${a['name']}'.toLowerCase() == label.toLowerCase()).firstOrNull;
+      if (added != null) {
+        await startJob(added, 'install');
+      } else {
+        tell(trf('{0} added to catalog', [label]));
+      }
+    } on ServiceError catch (e) {
+      tell(trf('{0} could not be installed ({1}){2}', [label, e.code, e.reason == null || e.reason!.isEmpty ? '' : ': ${e.reason}']));
+    }
+  }
+
   Widget _newRow(Map<String, dynamic> n) {
     final scheme = Theme.of(context).colorScheme;
     final gh = n['github'] as Map?;
     final folder = n['folder'] as String?;
+    final canInstall = folder != null || (gh != null && gh['ready'] == true);
     final rel = gh?['release'] as Map?;
     final releaseTag = rel?['tag'] is String && (rel!['tag'] as String).isNotEmpty ? rel['tag'] as String : null;
     final about = [
@@ -605,18 +625,41 @@ class AppsPageState extends State<AppsPage> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (canInstall)
+              TextButton(
+                key: ValueKey('new-install-${n['name']}'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: cloning ? null : () => _installNew(n),
+                child: Text(tr('Install')),
+              ),
             if (folder == null && gh != null && n['cloneTo'] != null)
-              TextButton(onPressed: cloning ? null : () => _clone(n), child: Text(tr('Clone'))),
+              TextButton(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: cloning ? null : () => _clone(n),
+                child: Text(tr('Clone')),
+              ),
             if (folder == null && gh != null)
               IconButton(
                 tooltip: tr('Open on GitHub'),
                 icon: const Icon(Icons.open_in_new, size: 18),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 onPressed: () => _do('links.open', {'url': gh['url']}),
               ),
             Builder(
               builder: (context) => IconButton(
                 tooltip: tr('Actions'),
                 icon: Icon(Icons.more_vert, size: 18),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 onPressed: () {
                   final box = context.findRenderObject()! as RenderBox;
                   _newMenu(n, box.localToGlobal(box.size.bottomLeft(Offset.zero)));
