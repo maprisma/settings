@@ -70,12 +70,21 @@ final class HyprConfig {
           if (InputService.options.containsKey(e.key) && _plain(e.value)) e.key: e.value,
       };
       final cursor = cursorFrom(v['cursor']);
-      return {'monitors': monitors, 'input': input, 'animations': _tree(part(v['animations'])) as Map<String, dynamic>, 'cursor': ?cursor};
+      final borderSize = borderSizeFrom(v['border_size']);
+      return {
+        'monitors': monitors,
+        'input': input,
+        'animations': _tree(part(v['animations'])) as Map<String, dynamic>,
+        'cursor': ?cursor,
+        'border_size': ?borderSize,
+      };
     } on FormatException {
       // a broken file counts as none; the next write replaces it
     }
     return empty;
   }
+
+  static int? borderSizeFrom(Object? v) => v is int && v >= 0 && v <= 16 ? v : null;
 
   /// The stored cursor (Appearance page) when it is a sane one: a theme name, a size, whether the
   /// theme has hyprcursor shapes too; else null.
@@ -215,6 +224,14 @@ final class HyprConfig {
     }
     final animations = state['animations'];
     if (animations is Map<String, dynamic>) b.write(AnimationsService.lua(animations));
+    final borderSize = borderSizeFrom(state['border_size']);
+    if (borderSize != null) {
+      b.writeln('hl.config({');
+      b.writeln('    general = {');
+      b.writeln('        border_size = $borderSize,');
+      b.writeln('    },');
+      b.writeln('})');
+    }
     // The cursor (Appearance page) for every app started from now on; hyprctl setcursor sets it live.
     final cursor = cursorFrom(state['cursor']);
     if (cursor != null) {

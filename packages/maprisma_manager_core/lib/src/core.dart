@@ -20,6 +20,7 @@ import 'discovery.dart';
 import 'displays.dart';
 import 'icons.dart';
 import 'animations.dart';
+import 'window_border.dart';
 import 'appearance_fonts.dart';
 import 'input.dart';
 import 'shortcuts.dart';
@@ -47,7 +48,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.18.13';
+const coreVersion = '0.18.14';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -353,6 +354,10 @@ final class CoreService {
       'animations.get': (_) => animations.get(),
       'animations.set': (params) => animations.set(params),
       'animations.reset': (_) => animations.reset(),
+      // Active window border thickness (KDE maprisma-tiling, COSMIC active_hint, Hyprland border_size).
+      'appearance.border.get': (_) => windowBorder.get(),
+      'appearance.border.set': (params) => windowBorder.set(params),
+      'appearance.border.reset': (_) => windowBorder.reset(),
       // Fonts, text size, text rendering, CJK forms, cursor and shell text colour on the
       // Appearance page, on every desktop (appearance_fonts.dart).
       'appearance.get': (_) => appearance.get(),
@@ -503,6 +508,9 @@ final class CoreService {
 
   /// Hyprland's animations (animations.*); one service, so changes go one after another.
   late final AnimationsService animations = AnimationsService(ctx);
+
+  /// Active window border thickness (appearance.border.*).
+  late final WindowBorderService windowBorder = WindowBorderService(ctx);
 
   /// Fonts, text size, rendering, cursor (appearance.*); one service, so changes go one after another.
   late final AppearanceFontsService appearance = AppearanceFontsService(ctx, jobs.startDetached);

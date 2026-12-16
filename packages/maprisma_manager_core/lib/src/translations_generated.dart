@@ -2171,7 +2171,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} ended with code {1}": "{0} ended with code {1}",
     "llama.cpp is running — no models in {0} yet.": "llama.cpp is running — no models in {0} yet.",
     "its model folder": "its model folder",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.",
+    "Active window border": "Active window border",
+    "Border thickness": "Border thickness",
+    "Thickness of the frame around the focused window (0 hides it).": "Thickness of the frame around the focused window (0 hides it).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Only on KDE Plasma, COSMIC, or Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Requires Maprisma Tiling on KDE Plasma",
+    "COSMIC configuration directory not found": "COSMIC configuration directory not found",
+    "Border width must be between 0 and 16 px": "Border width must be between 0 and 16 px"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4344,7 +4351,14 @@ const catalogs = <String, Map<String, String>>{
     "Desktop compatibility: {0} installed apps have compatibility notes.": "Desktop-Kompatibilität: {0} installierte Apps haben Kompatibilitätshinweise.",
     "llama.cpp is running — no models in {0} yet.": "llama.cpp läuft – noch keine Modelle in {0}.",
     "its model folder": "seinem Modellordner",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Lege ein GGUF-Modell in diesen Ordner (Maprisma oder AI Agents Map können eines herunterladen) und aktualisiere dann."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Lege ein GGUF-Modell in diesen Ordner (Maprisma oder AI Agents Map können eines herunterladen) und aktualisiere dann.",
+    "Active window border": "Aktiver Fensterrahmen",
+    "Border thickness": "Rahmenstärke",
+    "Thickness of the frame around the focused window (0 hides it).": "Stärke des Rahmens um das aktive Fenster (0 blendet ihn aus).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Nur unter KDE Plasma, COSMIC oder Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Erfordert Maprisma Tiling unter KDE Plasma",
+    "COSMIC configuration directory not found": "COSMIC-Konfigurationsordner nicht gefunden",
+    "Border width must be between 0 and 16 px": "Rahmenstärke muss zwischen 0 und 16 px liegen"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6517,7 +6531,14 @@ const catalogs = <String, Map<String, String>>{
     "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilité du bureau : {0} applications installées ont des notes de compatibilité.",
     "llama.cpp is running — no models in {0} yet.": "llama.cpp est lancé — aucun modèle dans {0} pour l'instant.",
     "its model folder": "son dossier de modèles",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Placez un modèle GGUF dans ce dossier (Maprisma ou AI Agents Map peuvent en télécharger un), puis actualisez."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Placez un modèle GGUF dans ce dossier (Maprisma ou AI Agents Map peuvent en télécharger un), puis actualisez.",
+    "Active window border": "Bordure de la fenêtre active",
+    "Border thickness": "Épaisseur de bordure",
+    "Thickness of the frame around the focused window (0 hides it).": "Épaisseur du cadre autour de la fenêtre active (0 le masque).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Uniquement sous KDE Plasma, COSMIC ou Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Nécessite Maprisma Tiling sous KDE Plasma",
+    "COSMIC configuration directory not found": "Dossier de configuration COSMIC introuvable",
+    "Border width must be between 0 and 16 px": "La largeur de bordure doit être comprise entre 0 et 16 px"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8690,7 +8711,14 @@ const catalogs = <String, Map<String, String>>{
     "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidad de escritorio: {0} apps instaladas tienen notas de compatibilidad.",
     "llama.cpp is running — no models in {0} yet.": "llama.cpp se está ejecutando — todavía no hay modelos en {0}.",
     "its model folder": "su carpeta de modelos",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Coloca un modelo GGUF en esa carpeta (Maprisma o AI Agents Map pueden descargar uno) y luego actualiza."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Coloca un modelo GGUF en esa carpeta (Maprisma o AI Agents Map pueden descargar uno) y luego actualiza.",
+    "Active window border": "Borde de la ventana activa",
+    "Border thickness": "Grosor del borde",
+    "Thickness of the frame around the focused window (0 hides it).": "Grosor del marco alrededor de la ventana activa (0 lo oculta).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Solo en KDE Plasma, COSMIC o Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Requiere Maprisma Tiling en KDE Plasma",
+    "COSMIC configuration directory not found": "No se encontró la carpeta de configuración de COSMIC",
+    "Border width must be between 0 and 16 px": "El grosor del borde debe estar entre 0 y 16 px"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -10863,7 +10891,14 @@ const catalogs = <String, Map<String, String>>{
     "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilità desktop: {0} app installate hanno note di compatibilità.",
     "llama.cpp is running — no models in {0} yet.": "llama.cpp è in esecuzione — ancora nessun modello nella cartella {0}.",
     "its model folder": "dei modelli",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Metti un modello GGUF in quella cartella (Maprisma o AI Agents Map possono scaricarne uno), poi aggiorna."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Metti un modello GGUF in quella cartella (Maprisma o AI Agents Map possono scaricarne uno), poi aggiorna.",
+    "Active window border": "Bordo della finestra attiva",
+    "Border thickness": "Spessore del bordo",
+    "Thickness of the frame around the focused window (0 hides it).": "Spessore della cornice attorno alla finestra attiva (0 la nasconde).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Solo su KDE Plasma, COSMIC o Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Richiede Maprisma Tiling su KDE Plasma",
+    "COSMIC configuration directory not found": "Cartella di configurazione COSMIC non trovata",
+    "Border width must be between 0 and 16 px": "Lo spessore del bordo deve essere tra 0 e 16 px"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -13036,7 +13071,14 @@ const catalogs = <String, Map<String, String>>{
     "Desktop compatibility: {0} installed apps have compatibility notes.": "Compatibilidade da área de trabalho: {0} apps instalados têm notas de compatibilidade.",
     "llama.cpp is running — no models in {0} yet.": "O llama.cpp está em execução — ainda não há modelos em {0}.",
     "its model folder": "sua pasta de modelos",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Coloque um modelo GGUF nessa pasta (o Maprisma ou o AI Agents Map podem baixar um) e depois atualize."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Coloque um modelo GGUF nessa pasta (o Maprisma ou o AI Agents Map podem baixar um) e depois atualize.",
+    "Active window border": "Borda da janela ativa",
+    "Border thickness": "Espessura da borda",
+    "Thickness of the frame around the focused window (0 hides it).": "Espessura da moldura ao redor da janela ativa (0 oculta).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Apenas no KDE Plasma, COSMIC ou Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Requer Maprisma Tiling no KDE Plasma",
+    "COSMIC configuration directory not found": "Pasta de configuração do COSMIC não encontrada",
+    "Border width must be between 0 and 16 px": "A espessura da borda deve estar entre 0 e 16 px"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -15209,7 +15251,14 @@ const catalogs = <String, Map<String, String>>{
     "Desktop compatibility: {0} installed apps have compatibility notes.": "Bureaubladcompatibiliteit: {0} geïnstalleerde apps hebben compatibiliteitsmeldingen.",
     "llama.cpp is running — no models in {0} yet.": "llama.cpp draait — nog geen modellen in {0}.",
     "its model folder": "zijn modelmap",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Zet een GGUF-model in die map (Maprisma of AI Agents Map kan er een downloaden) en vernieuw dan."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Zet een GGUF-model in die map (Maprisma of AI Agents Map kan er een downloaden) en vernieuw dan.",
+    "Active window border": "Actieve vensterrand",
+    "Border thickness": "Randdikte",
+    "Thickness of the frame around the focused window (0 hides it).": "Dikte van de rand rond het actieve venster (0 verbergt deze).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Alleen op KDE Plasma, COSMIC of Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Vereist Maprisma Tiling op KDE Plasma",
+    "COSMIC configuration directory not found": "COSMIC-configuratiemap niet gevonden",
+    "Border width must be between 0 and 16 px": "Randdikte moet tussen 0 en 16 px liggen"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -17382,6 +17431,13 @@ const catalogs = <String, Map<String, String>>{
     "Desktop compatibility: {0} installed apps have compatibility notes.": "Zgodność pulpitu: {0} zainstalowanych aplikacji ma uwagi o zgodności.",
     "llama.cpp is running — no models in {0} yet.": "llama.cpp działa — w {0} nie ma jeszcze modeli.",
     "its model folder": "jego folderze modeli",
-    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Umieść model GGUF w tym folderze (Maprisma lub AI Agents Map mogą go pobrać), a potem odśwież."
+    "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Umieść model GGUF w tym folderze (Maprisma lub AI Agents Map mogą go pobrać), a potem odśwież.",
+    "Active window border": "Obramowanie aktywnego okna",
+    "Border thickness": "Grubość obramowania",
+    "Thickness of the frame around the focused window (0 hides it).": "Grubość ramki wokół aktywnego okna (0 ukrywa ramkę).",
+    "Only on KDE Plasma, COSMIC, or Hyprland": "Tylko w KDE Plasma, COSMIC lub Hyprland",
+    "Requires Maprisma Tiling on KDE Plasma": "Wymaga Maprisma Tiling w KDE Plasma",
+    "COSMIC configuration directory not found": "Nie znaleziono katalogu konfiguracji COSMIC",
+    "Border width must be between 0 and 16 px": "Grubość obramowania musi wynosić od 0 do 16 px"
   }
 };

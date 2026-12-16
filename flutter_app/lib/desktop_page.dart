@@ -9,6 +9,7 @@ import 'app_facts.dart' show installed;
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
 import 'fonts_card.dart';
+import 'window_border_card.dart';
 import 'package:maprisma_ui/settings.dart';
 
 /// Shows a snack bar (when the page is still there).
@@ -206,6 +207,8 @@ class AppearancePage extends StatelessWidget {
         ),
         // Every desktop: the rows it has (appearance.get says which).
         FontsCard(core: core, themeButton: themeButton(context, prefix: 'appearance-colour')),
+        // Active window border thickness (KDE maprisma-tiling, COSMIC active_hint, Hyprland border_size).
+        WindowBorderCard(core: core),
         // Hyprland only (the card hides itself elsewhere).
         AnimationsCard(core: core),
       ],

@@ -627,5 +627,12 @@
   "Desktop compatibility: {0} installed apps have compatibility notes.": "Zgodność pulpitu: {0} zainstalowanych aplikacji ma uwagi o zgodności.",
   "llama.cpp is running — no models in {0} yet.": "llama.cpp działa — w {0} nie ma jeszcze modeli.",
   "its model folder": "jego folderze modeli",
-  "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Umieść model GGUF w tym folderze (Maprisma lub AI Agents Map mogą go pobrać), a potem odśwież."
+  "Put a GGUF model into that folder (Maprisma or AI Agents Map can download one), then refresh.": "Umieść model GGUF w tym folderze (Maprisma lub AI Agents Map mogą go pobrać), a potem odśwież.",
+  "Active window border": "Obramowanie aktywnego okna",
+  "Border thickness": "Grubość obramowania",
+  "Thickness of the frame around the focused window (0 hides it).": "Grubość ramki wokół aktywnego okna (0 ukrywa ramkę).",
+  "Only on KDE Plasma, COSMIC, or Hyprland": "Tylko w KDE Plasma, COSMIC lub Hyprland",
+  "Requires Maprisma Tiling on KDE Plasma": "Wymaga Maprisma Tiling w KDE Plasma",
+  "COSMIC configuration directory not found": "Nie znaleziono katalogu konfiguracji COSMIC",
+  "Border width must be between 0 and 16 px": "Grubość obramowania musi wynosić od 0 do 16 px"
 }
