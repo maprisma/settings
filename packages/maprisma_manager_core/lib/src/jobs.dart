@@ -1372,6 +1372,9 @@ final class JobEngine {
       'HOME', 'USER', 'LOGNAME', 'LANG', 'LANGUAGE', 'TZ', 'SHELL',
       'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR',
       'XDG_CURRENT_DESKTOP', 'XDG_SESSION_TYPE', 'XDG_SESSION_DESKTOP', 'XDG_DATA_DIRS', 'XDG_CONFIG_DIRS',
+      // KDE session markers: without KDE_SESSION_VERSION, xdg-open falls back to KDE 3's missing
+      // kfmclient and silently exits 0 instead of opening links in the browser.
+      'KDE_FULL_SESSION', 'KDE_SESSION_VERSION', 'KDE_SESSION_UID', 'KDE_APPLICATIONS_AS_SCOPE',
       'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'SSH_AUTH_SOCK',
       // Hyprland's socket: without it a restarted Maprisma Shell (or hyprctl in a script) can't
       // reach Hyprland (no workspaces, no clicks to switch).

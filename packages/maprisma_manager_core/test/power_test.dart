@@ -111,4 +111,20 @@ esac
     expect(env['HYPRLAND_INSTANCE_SIGNATURE'], 'abc_1_2');
     expect(env.containsKey('SECRET_TOKEN'), isFalse);
   });
+
+  test('jobs keep KDE session variables, so restarted apps can open links via xdg-open', () {
+    final core = w.core(desktop: 'KDE', extra: {
+      'KDE_FULL_SESSION': 'true',
+      'KDE_SESSION_VERSION': '6',
+      'KDE_SESSION_UID': '1000',
+      'KDE_APPLICATIONS_AS_SCOPE': '1',
+      'SECRET_TOKEN': 'x',
+    });
+    final env = core.jobs.scriptEnv(findApp('shell')!.components.first);
+    expect(env['KDE_FULL_SESSION'], 'true');
+    expect(env['KDE_SESSION_VERSION'], '6');
+    expect(env['KDE_SESSION_UID'], '1000');
+    expect(env['KDE_APPLICATIONS_AS_SCOPE'], '1');
+    expect(env.containsKey('SECRET_TOKEN'), isFalse);
+  });
 }

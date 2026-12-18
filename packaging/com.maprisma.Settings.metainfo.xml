@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.18.15" date="2026-12-18">
+      <description>
+        <p>Preserve KDE session environment variables (KDE_FULL_SESSION, KDE_SESSION_VERSION, KDE_SESSION_UID, KDE_APPLICATIONS_AS_SCOPE) in JobEngine.scriptEnv so apps restarted after updates can open external links via xdg-open.</p>
+      </description>
+    </release>
     <release version="0.18.14" date="2026-12-16">
       <description>
         <p>Add Active window border thickness setting on the Appearance page across KDE Plasma (maprisma-tiling), COSMIC (active_hint), and Hyprland (general:border_size).</p>
