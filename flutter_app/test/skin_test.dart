@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_manager/app.dart';
@@ -89,6 +91,40 @@ void main() {
     });
   });
 
+  group('normalizeAppSkin, resolveAppSkin, and global skin', () {
+    test('normalizeAppSkin defaults to follow and maps unknown values to native', () {
+      expect(normalizeAppSkin(null), followSkin);
+      expect(normalizeAppSkin(''), followSkin);
+      expect(normalizeAppSkin('   '), followSkin);
+      expect(normalizeAppSkin('follow'), followSkin);
+      expect(normalizeAppSkin(' FOLLOW '), followSkin);
+      for (final id in appSkins) {
+        expect(normalizeAppSkin(id), id);
+        expect(normalizeAppSkin(' ${id.toUpperCase()} '), id);
+      }
+      expect(normalizeAppSkin('unknown'), 'native');
+    });
+
+    test('resolveAppSkin follows globalSkin only when per-app skin is follow', () async {
+      expect(resolveAppSkin(null, globalSkin: 'cozy'), 'cozy');
+      expect(resolveAppSkin('follow', globalSkin: 'synthwave'), 'synthwave');
+      expect(resolveAppSkin('follow', globalSkin: 'follow'), 'native');
+      expect(resolveAppSkin('follow', globalSkin: 'unknown'), 'native');
+      expect(resolveAppSkin('native', globalSkin: 'cozy'), 'native');
+      expect(resolveAppSkin('terminal', globalSkin: 'cozy'), 'terminal');
+
+      final tmp = Directory.systemTemp.createTempSync('global-skin-');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final env = {'HOME': tmp.path, 'XDG_CONFIG_HOME': '${tmp.path}/config'};
+      expect(chosenGlobalSkin(env), 'native');
+      expect(resolveAppSkin('follow', env: env), 'native');
+      await writeGlobalSkin('terminal', env);
+      expect(chosenGlobalSkin(env), 'terminal');
+      expect(resolveAppSkin('follow', env: env), 'terminal');
+      expect(resolveAppSkin('disco', env: env), 'disco');
+    });
+  });
+
   group('applySkinToTheme and withWindowAlpha composition', () {
     test('native returns base theme untouched', () {
       final base = appTheme(Brightness.light, {'background': '#eff1f5', 'foreground': '#4c4f69', 'accent': '#1e66f5'}, 12);
@@ -172,7 +208,7 @@ void main() {
       await tester.tap(skinDropdown);
       await tester.pumpAndSettle();
 
-      for (final label in ['Native', 'Synthwave', 'Cozy', 'Terminal', 'Disco', 'Zen']) {
+      for (final label in ['Follow Maprisma', 'Native', 'Synthwave', 'Cozy', 'Terminal', 'Disco', 'Zen']) {
         expect(find.text(label), findsWidgets);
       }
       // Each non-native skin has its accent as the swatch dot.
@@ -193,11 +229,31 @@ void main() {
 
       await tester.tap(skinDropdown);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Follow Maprisma').last);
+      await tester.pumpAndSettle();
+
+      expect(calls, contains(('skin', 'follow')));
+
+      await tester.tap(skinDropdown);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Native').last);
       await tester.pumpAndSettle();
 
       expect(calls, contains(('skin', 'native')));
       expect(currentTheme().colorScheme.surface, const Color(0xffeff1f5));
+
+      final globalSkinRow = find.byKey(const ValueKey('settings-global-skin'));
+      expect(globalSkinRow, findsOneWidget);
+      final globalDropdown = find.descendant(of: globalSkinRow, matching: find.byType(DropdownButton<String>));
+      expect(tester.widget<DropdownButton<String>>(globalDropdown).value, chosenGlobalSkin());
+      await tester.tap(globalDropdown);
+      await tester.pumpAndSettle();
+
+      for (final label in ['Native', 'Synthwave', 'Cozy', 'Terminal', 'Disco', 'Zen']) {
+        expect(find.text(label), findsWidgets);
+      }
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
     });
   });
 }

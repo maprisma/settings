@@ -46,7 +46,7 @@ class ManagerHome extends StatefulWidget {
     this.onLanguageChanged,
     this.languageSetting = 'auto',
     this.cornersSetting = 'windows',
-    this.skinSetting = 'native',
+    this.skinSetting = followSkin,
     this.screenshotKey = true,
     this.compatBackground = true,
     this.onSettingsChanged,

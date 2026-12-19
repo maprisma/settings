@@ -61,7 +61,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
 
   /// Settings › Corners (windows, slight, rounded, square), App skin and F12 saves a screenshot.
   late String cornersSetting = widget.settings['corners'] as String? ?? 'windows';
-  late String skinSetting = normalizeSkin(widget.settings[skinKey] as String?);
+  late String skinSetting = normalizeAppSkin(widget.settings[skinKey] as String?);
   late bool screenshotKey = widget.settings['screenshot_key'] != false;
   late bool compatBackground = widget.settings['compat_background'] != false;
   final _navigator = GlobalKey<NavigatorState>();
@@ -72,6 +72,8 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
   Timer? _relook, _lookCooling;
   /// Settings › App windows: see-through windows for all Maprisma apps (window_style.dart).
   WindowStyleWatcher? _windowStyle;
+  /// Settings › All Maprisma apps: global App Skin for apps set to Follow Maprisma.
+  GlobalSkinWatcher? _globalSkin;
   late final Updater _updater;
   late final bool _ownsUpdater;
   final _home = GlobalKey<ManagerHomeState>();
@@ -124,6 +126,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     if (widget.relook case final every?) {
       _relook = Timer.periodic(every, (_) => _reloadLook());
       _windowStyle = WindowStyleWatcher();
+      _globalSkin = GlobalSkinWatcher()..addListener(_titlebar);
     }
     HardwareKeyboard.instance.addHandler(_f12);
     _windowPlace.start();
@@ -156,7 +159,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
       languageSetting = settings['language'] as String? ?? 'auto';
       configureLanguage(languageSetting);
       cornersSetting = settings['corners'] as String? ?? 'windows';
-      skinSetting = normalizeSkin(settings[skinKey] as String?);
+      skinSetting = normalizeAppSkin(settings[skinKey] as String?);
       screenshotKey = settings['screenshot_key'] != false;
       compatBackground = settings['compat_background'] != false;
       if (mounted) setState(() {});
@@ -174,6 +177,8 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     _windowPlace.dispose();
     _relook?.cancel();
     _windowStyle?.dispose();
+    _globalSkin?.removeListener(_titlebar);
+    _globalSkin?.dispose();
     if (_ownsUpdater) {
       _updater.dispose();
     }
@@ -209,9 +214,11 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     }
   }
 
+  String get _effectiveSkin => resolveAppSkin(skinSetting, globalSkin: _globalSkin?.value);
+
   void _titlebar() {
     final platform = WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    final theme = appTheme(platform, look['colors'] as Map? ?? {}, 12, fonts: look['fonts'] as Map?, skin: skinSetting);
+    final theme = appTheme(platform, look['colors'] as Map? ?? {}, 12, fonts: look['fonts'] as Map?, skin: _effectiveSkin);
     final s = theme.colorScheme;
     AppWindow.titlebar(theme.brightness == Brightness.dark, background: hexOf(s.surface), foreground: hexOf(s.onSurface), border: hexOf(s.outlineVariant));
   }
@@ -292,9 +299,12 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final radius = cornerRadius(cornersSetting, look['rounding'] as int?);
-    final style = _windowStyle;
-    if (style == null) return _app(context, radius, 1);
-    return ValueListenableBuilder<double>(valueListenable: style, builder: (context, alpha, _) => _app(context, radius, alpha));
+    final listenables = <Listenable>[?_windowStyle, ?_globalSkin];
+    if (listenables.isEmpty) return _app(context, radius, 1);
+    return ListenableBuilder(
+      listenable: Listenable.merge(listenables),
+      builder: (context, _) => _app(context, radius, _windowStyle?.value ?? 1),
+    );
   }
 
   Widget _app(BuildContext context, double radius, double alpha) {
@@ -308,7 +318,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
       supportedLocales: [for (final code in languageNames.keys) Locale(code)],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
-      theme: withWindowAlpha(appTheme(MediaQuery.platformBrightnessOf(context), look['colors'] as Map? ?? {}, radius, fonts: look['fonts'] as Map?, skin: skinSetting), alpha),
+      theme: withWindowAlpha(appTheme(MediaQuery.platformBrightnessOf(context), look['colors'] as Map? ?? {}, radius, fonts: look['fonts'] as Map?, skin: _effectiveSkin), alpha),
       home: ManagerHome(key: _home, page: widget.page, core: widget.core, jobs: jobs, systemJobs: systemJobs, onRestart: widget.onRestart, checkOnStart: widget.checkOnStart, onLanguageChanged: _loadSettings, languageSetting: languageSetting,
           cornersSetting: cornersSetting, skinSetting: skinSetting, screenshotKey: screenshotKey, compatBackground: compatBackground, onSettingsChanged: _loadSettings, updater: _updater),
     );

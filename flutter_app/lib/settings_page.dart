@@ -19,7 +19,7 @@ class ManagerSettingsPage extends StatefulWidget {
     required this.core,
     required this.languageSetting,
     required this.cornersSetting,
-    this.skinSetting = 'native',
+    this.skinSetting = followSkin,
     required this.screenshotKey,
     this.compatBackground = true,
     this.onLanguageChanged,
@@ -70,6 +70,17 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
       await writeWindowsSetting('style', value);
       WindowStyleWatcher.refreshAll();
       if (mounted) setState(() => windowStyle = value);
+    } on Object {
+      if (mounted) _tell(tr('Could not save the setting.'));
+    }
+  }
+
+  /// Settings › All Maprisma apps: written to the file all Maprisma apps read.
+  Future<void> _globalSkin(String value) async {
+    try {
+      await writeGlobalSkin(value);
+      GlobalSkinWatcher.refreshAll();
+      if (mounted) setState(() {});
     } on Object {
       if (mounted) _tell(tr('Could not save the setting.'));
     }
@@ -130,11 +141,20 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
             SettingsChoice<String>(
               key: const ValueKey('settings-skin'),
               title: tr('App skin'),
-              description: tr('Visual accent for cards and borders; Native keeps your desktop theme untouched.'),
-              value: normalizeSkin(widget.skinSetting),
-              choices: [for (final s in appSkins) (s, skinLabel(s, tr))],
+              description: tr('Visual accent for cards and borders; Follow Maprisma uses the global skin below, Native keeps your desktop theme untouched.'),
+              value: normalizeAppSkin(widget.skinSetting),
+              choices: [for (final s in perAppSkins) (s, skinLabel(s, tr))],
               swatch: (s) => skinStyle(s)?.accent,
               onChanged: (v) => _set(skinKey, v),
+            ),
+            SettingsChoice<String>(
+              key: const ValueKey('settings-global-skin'),
+              title: tr('All Maprisma apps'),
+              description: tr('Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.'),
+              value: chosenGlobalSkin(),
+              choices: [for (final s in appSkins) (s, skinLabel(s, tr))],
+              swatch: (s) => skinStyle(s)?.accent,
+              onChanged: _globalSkin,
             ),
             SettingsToggle(
               key: const ValueKey('settings-screenshot-key'),

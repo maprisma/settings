@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:maprisma_core_kit/files.dart' show atomicPrivateWrite, makePrivateFolder;
+import 'package:maprisma_core_kit/skin.dart' show followSkin;
 
 import 'translations.dart';
 
@@ -48,7 +49,7 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.18.15';
+const coreVersion = '0.18.16';
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);
@@ -576,7 +577,7 @@ final class CoreService {
   /// One setting into settings.json; the others stay (written whole, then renamed into place).
   void _saveSetting(String key, Object? value) {
     final settings = Map<String, dynamic>.of(Settings.load(ctx.paths).values);
-    if ((key == 'skin' && value == 'native') || ((key == 'sidebar_order' || key == 'sidebar_width') && value == null)) {
+    if ((key == 'skin' && value == followSkin) || ((key == 'sidebar_order' || key == 'sidebar_width') && value == null)) {
       settings.remove(key);
     } else if (key == 'sidebar_groups') {
       // The groups replace the older flat order either way.

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:maprisma_core_kit/skin.dart' show normalizeAppSkin, perAppSkins;
 import 'package:path/path.dart' as p;
 
 /// Where things are, all derived from the environment (HOME, XDG_*), so tests run
@@ -248,11 +249,12 @@ final class Settings {
     return cornerSettings.contains(v) ? v as String : 'windows';
   }
 
-  /// App skin: "native" (desktop theme untouched, also for a missing or unknown value), or one of
-  /// synthwave, cozy, terminal, disco, zen.
+  /// App skin: "follow" (follow Maprisma's global skin, default when missing/empty), "native"
+  /// (desktop theme untouched, also for an unknown value), or one of synthwave, cozy, terminal,
+  /// disco, zen.
   String get skin {
     final v = values['skin'];
-    return skinSettings.contains(v) ? v as String : 'native';
+    return normalizeAppSkin(v is String ? v : null);
   }
 
   /// F12 saves a screenshot: on unless switched off.
@@ -266,7 +268,7 @@ final class Settings {
 const cornerSettings = ['windows', 'slight', 'rounded', 'square'];
 
 /// The values of the App skin setting.
-const skinSettings = ['native', 'synthwave', 'cozy', 'terminal', 'disco', 'zen'];
+const skinSettings = perAppSkins;
 
 /// Default candidates for the projects folder after MAPRISMA_PROJECTS and the settings file.
 const defaultProjectCandidates = ['{home}/Projects', '/mnt/Data/Projects'];
