@@ -414,6 +414,19 @@ esac""");
     await settle(tester, 2);
     expect(calls, contains('hide'));
   });
+
+  testWidgets('header legend button opens and closes Navigation & sidebar legend', (tester) async {
+    await open(tester, 'Hyprland', 900);
+    expect(find.byKey(const ValueKey('nav-legend')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nav-legend')));
+    await settle(tester, 2);
+    expect(find.byKey(const ValueKey('sidebar-legend-dialog')), findsOneWidget);
+    expect(find.text('Drag groups & pages'), findsOneWidget);
+    expect(find.text('Pinned pages'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await settle(tester, 2);
+    expect(find.byKey(const ValueKey('sidebar-legend-dialog')), findsNothing);
+  });
 }
 
 final class _Failed {

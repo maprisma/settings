@@ -634,5 +634,21 @@
   "Only on KDE Plasma, COSMIC, or Hyprland": "Only on KDE Plasma, COSMIC, or Hyprland",
   "Requires Maprisma Tiling on KDE Plasma": "Requires Maprisma Tiling on KDE Plasma",
   "COSMIC configuration directory not found": "COSMIC configuration directory not found",
-  "Border width must be between 0 and 16 px": "Border width must be between 0 and 16 px"
+  "Border width must be between 0 and 16 px": "Border width must be between 0 and 16 px",
+  "Navigation & sidebar legend": "Navigation & sidebar legend",
+  "Navigation & sidebar": "Navigation & sidebar",
+  "Drag groups & pages": "Drag groups & pages",
+  "Drag a group heading to reorder groups, or drag a page into another group.": "Drag a group heading to reorder groups, or drag a page into another group.",
+  "Right-click menu": "Right-click menu",
+  "Right-click a group, page, or sidebar background to hide, pin, rename, or switch presets.": "Right-click a group, page, or sidebar background to hide, pin, rename, or switch presets.",
+  "Pinned pages": "Pinned pages",
+  "Pinned pages stay in a quick-access card at the top of the sidebar.": "Pinned pages stay in a quick-access card at the top of the sidebar.",
+  "Hidden items": "Hidden items",
+  "Hidden pages and groups stay out of sight; use the bottom bar to reveal or restore them.": "Hidden pages and groups stay out of sight; use the bottom bar to reveal or restore them.",
+  "Sidebar presets": "Sidebar presets",
+  "Switch between Everyday and Power User views from the sidebar menu or Settings.": "Switch between Everyday and Power User views from the sidebar menu or Settings.",
+  "Quick search": "Quick search",
+  "Press Ctrl+K to jump to any page, including hidden ones.": "Press Ctrl+K to jump to any page, including hidden ones.",
+  "Resize sidebar": "Resize sidebar",
+  "Drag the sidebar edge to resize; double-click to reset to default width.": "Drag the sidebar edge to resize; double-click to reset to default width."
 }

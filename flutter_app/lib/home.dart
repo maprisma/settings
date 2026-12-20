@@ -545,6 +545,15 @@ class ManagerHomeState extends State<ManagerHome> {
     if (picked != null && mounted) open(picked);
   }
 
+  /// Opens the Navigation & sidebar legend dialog.
+  Future<void> openLegend() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const SidebarLegendDialog(),
+    );
+  }
+
   void open(Section s) {
     if (navOpen) setState(() => navOpen = false);
     if (!allSearchSections.contains(s) || s == section) return;
@@ -794,6 +803,7 @@ class ManagerHomeState extends State<ManagerHome> {
                     onChanged: setGroups,
                     onReset: resetOrder,
                     onQuickSearch: openQuickSearch,
+                    onLegend: openLegend,
                     pinnedPages: [for (final p in pinnedPages) if (_shown(p)) p],
                     hiddenPages: hiddenPages,
                     hiddenCount: userHiddenCount,
@@ -828,6 +838,7 @@ class ManagerHomeState extends State<ManagerHome> {
               onChanged: setGroups,
               onReset: resetOrder,
               onQuickSearch: openQuickSearch,
+              onLegend: openLegend,
               pinnedPages: [for (final p in pinnedPages) if (_shown(p)) p],
               hiddenPages: hiddenPages,
               hiddenCount: userHiddenCount,
@@ -875,6 +886,12 @@ class ManagerHomeState extends State<ManagerHome> {
                   ),
                   const SizedBox(width: 4),
                 ],
+                IconButton(
+                  key: const ValueKey('nav-legend-condensed'),
+                  tooltip: tr('Navigation & sidebar legend'),
+                  onPressed: openLegend,
+                  icon: const Icon(Icons.info_outline, size: 20),
+                ),
                 IconButton(
                   key: const ValueKey('nav-quick-search-condensed'),
                   tooltip: tr('Quick search (Ctrl+K)'),
@@ -941,6 +958,7 @@ class Sidebar extends StatefulWidget {
     this.onChanged,
     this.onReset,
     this.onQuickSearch,
+    this.onLegend,
     this.pinnedPages = const [],
     this.hiddenPages = const {},
     this.hiddenCount = 0,
@@ -967,6 +985,7 @@ class Sidebar extends StatefulWidget {
   final ValueChanged<List<NavGroup>>? onChanged;
   final VoidCallback? onReset;
   final VoidCallback? onQuickSearch;
+  final VoidCallback? onLegend;
   final List<String> pinnedPages;
   final Set<String> hiddenPages;
   final int hiddenCount;
@@ -1556,7 +1575,7 @@ class _SidebarState extends State<Sidebar> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.onQuickSearch != null || widget.updater != null) ...[
+            if (widget.onQuickSearch != null || widget.onLegend != null || widget.updater != null) ...[
               Row(
                 children: [
                   if (widget.onQuickSearch != null)
@@ -1594,6 +1613,16 @@ class _SidebarState extends State<Sidebar> {
                           ),
                         ),
                       ),
+                    ),
+                  if (widget.onLegend != null)
+                    IconButton(
+                      key: const ValueKey('nav-legend'),
+                      tooltip: tr('Navigation & sidebar legend'),
+                      onPressed: widget.onLegend,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      icon: Icon(Icons.info_outline, size: 18, color: scheme.onSurfaceVariant),
                     ),
                   if (widget.updater != null)
                     UpdateHeaderButton(
@@ -2058,6 +2087,121 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
                           );
                         },
                       ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SidebarLegendDialog extends StatelessWidget {
+  const SidebarLegendDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final items = [
+      (
+        Icons.drag_indicator,
+        tr('Drag groups & pages'),
+        tr('Drag a group heading to reorder groups, or drag a page into another group.'),
+      ),
+      (
+        Icons.more_vert,
+        tr('Right-click menu'),
+        tr('Right-click a group, page, or sidebar background to hide, pin, rename, or switch presets.'),
+      ),
+      (
+        Icons.push_pin_outlined,
+        tr('Pinned pages'),
+        tr('Pinned pages stay in a quick-access card at the top of the sidebar.'),
+      ),
+      (
+        Icons.visibility_off_outlined,
+        tr('Hidden items'),
+        tr('Hidden pages and groups stay out of sight; use the bottom bar to reveal or restore them.'),
+      ),
+      (
+        Icons.auto_awesome_outlined,
+        tr('Sidebar presets'),
+        tr('Switch between Everyday and Power User views from the sidebar menu or Settings.'),
+      ),
+      (
+        Icons.search,
+        tr('Quick search'),
+        tr('Press Ctrl+K to jump to any page, including hidden ones.'),
+      ),
+      (
+        Icons.swap_horiz,
+        tr('Resize sidebar'),
+        tr('Drag the sidebar edge to resize; double-click to reset to default width.'),
+      ),
+    ];
+    return Dialog(
+      key: const ValueKey('sidebar-legend-dialog'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 540),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.info_outline, size: 20, color: scheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(tr('Navigation & sidebar'), style: theme.textTheme.titleMedium),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (icon, title, desc) in items)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Icon(icon, size: 18, color: scheme.primary),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                                    const SizedBox(height: 2),
+                                    Text(desc, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(tr('Close')),
+                ),
               ),
             ],
           ),
