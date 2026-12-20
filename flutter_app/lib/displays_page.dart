@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
@@ -185,6 +186,12 @@ class _DisplaysState extends State<_Displays> with RoutePage {
       title: tr('Displays'),
       actions: reloadActions(),
       children: [
+        if (all.isNotEmpty)
+          _DisplayArrangementCanvas(
+            monitors: all,
+            enabled: !working,
+            onArrange: (output, pos) => change(output, {'position': pos}),
+          ),
         for (final m in all) _monitor(m, all, d),
         Text(tr('Saved in ~/.config/hypr/hypr-manager.lua, which Hyprland loads after your own config.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
@@ -233,4 +240,255 @@ class _KeepDialogState extends State<_KeepDialog> {
       FilledButton(key: const ValueKey('display-keep'), onPressed: () => Navigator.pop(context, true), child: Text(tr('Keep changes'))),
     ],
   );
+}
+
+class _DisplayArrangementCanvas extends StatefulWidget {
+  const _DisplayArrangementCanvas({
+    required this.monitors,
+    required this.enabled,
+    required this.onArrange,
+  });
+
+  final List<Map> monitors;
+  final bool enabled;
+  final void Function(String output, String position) onArrange;
+
+  @override
+  State<_DisplayArrangementCanvas> createState() => _DisplayArrangementCanvasState();
+}
+
+class _DisplayArrangementCanvasState extends State<_DisplayArrangementCanvas> {
+  String? _dragName;
+  String? _selected;
+  Offset _delta = Offset.zero;
+  Map<String, Rect> _baseRects = const {};
+  Map<String, Rect> _rects = const {};
+
+  static Rect _logicalRect(Map m) {
+    final modeParts = '${m['mode'] ?? '1920x1080'}'.split('@').first.split('x');
+    final mw = double.tryParse(modeParts.isNotEmpty ? modeParts[0] : '') ?? 1920;
+    final mh = double.tryParse(modeParts.length > 1 ? modeParts[1] : '') ?? 1080;
+    final w = (m['width'] as num?)?.toDouble() ?? mw;
+    final h = (m['height'] as num?)?.toDouble() ?? mh;
+    var scale = (m['scale'] as num?)?.toDouble() ?? 1.0;
+    if (scale <= 0) scale = 1.0;
+    var lw = w / scale;
+    var lh = h / scale;
+    final trVal = (m['transform'] as num?)?.toInt() ?? 0;
+    if (trVal == 1 || trVal == 3) {
+      final tmp = lw;
+      lw = lh;
+      lh = tmp;
+    }
+    var x = (m['x'] as num?)?.toDouble();
+    var y = (m['y'] as num?)?.toDouble();
+    if (x == null || y == null) {
+      final posMatch = RegExp(r'^(-?\d+)x(-?\d+)$').firstMatch('${m['position'] ?? ''}');
+      if (posMatch != null) {
+        x ??= double.tryParse(posMatch.group(1)!);
+        y ??= double.tryParse(posMatch.group(2)!);
+      }
+    }
+    return Rect.fromLTWH(x ?? 0.0, y ?? 0.0, math.max(320.0, lw), math.max(200.0, lh));
+  }
+
+  void _computeRects(Size size) {
+    if (size.width <= 20 || size.height <= 20) {
+      _baseRects = const {};
+      _rects = const {};
+      return;
+    }
+    final logical = <String, Rect>{};
+    for (final m in widget.monitors) {
+      final name = '${m['name'] ?? ''}';
+      if (name.isNotEmpty) logical[name] = _logicalRect(m);
+    }
+    if (logical.isEmpty) {
+      _baseRects = const {};
+      _rects = const {};
+      return;
+    }
+    var minX = double.infinity, minY = double.infinity;
+    var maxX = -double.infinity, maxY = -double.infinity;
+    for (final r in logical.values) {
+      minX = math.min(minX, r.left);
+      minY = math.min(minY, r.top);
+      maxX = math.max(maxX, r.right);
+      maxY = math.max(maxY, r.bottom);
+    }
+    final spanW = math.max(maxX - minX, 1.0);
+    final spanH = math.max(maxY - minY, 1.0);
+    const pad = 20.0;
+    final scaleF = math.min((size.width - 2 * pad) / spanW, (size.height - 2 * pad) / spanH);
+    final ox = (size.width - spanW * scaleF) / 2.0 - minX * scaleF;
+    final oy = (size.height - spanH * scaleF) / 2.0 - minY * scaleF;
+    final base = <String, Rect>{};
+    final rendered = <String, Rect>{};
+    for (final entry in logical.entries) {
+      final r = entry.value;
+      final bx = ox + r.left * scaleF;
+      final by = oy + r.top * scaleF;
+      final sw = math.max(36.0, r.width * scaleF);
+      final sh = math.max(24.0, r.height * scaleF);
+      base[entry.key] = Rect.fromLTWH(bx, by, sw, sh);
+      rendered[entry.key] = _dragName == entry.key
+          ? Rect.fromLTWH(bx + _delta.dx, by + _delta.dy, sw, sh)
+          : base[entry.key]!;
+    }
+    _baseRects = base;
+    _rects = rendered;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = _selected ?? (widget.monitors.isNotEmpty ? '${widget.monitors.first['name'] ?? ''}' : '');
+
+    return SettingsSection(
+      key: const ValueKey('display-arrangement-canvas'),
+      title: tr('Display arrangement'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: SizedBox(
+            height: 176,
+            width: double.infinity,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final size = Size(constraints.maxWidth, constraints.maxHeight);
+                _computeRects(size);
+                return GestureDetector(
+                  onPanStart: !widget.enabled
+                      ? null
+                      : (details) {
+                          for (final entry in _baseRects.entries) {
+                            if (entry.value.contains(details.localPosition)) {
+                              setState(() {
+                                _dragName = entry.key;
+                                _selected = entry.key;
+                                _delta = Offset.zero;
+                              });
+                              return;
+                            }
+                          }
+                        },
+                  onPanUpdate: (details) {
+                    if (_dragName != null) setState(() => _delta += details.delta);
+                  },
+                  onPanEnd: (_) {
+                    final name = _dragName;
+                    final d = _delta;
+                    setState(() {
+                      _dragName = null;
+                      _delta = Offset.zero;
+                    });
+                    if (name == null || d.distance < 12 || _baseRects.length < 2) return;
+                    final baseRect = _baseRects[name];
+                    if (baseRect == null) return;
+                    final center = baseRect.center + d;
+                    final others = [for (final e in _baseRects.entries) if (e.key != name) e.value.center];
+                    if (others.isEmpty) return;
+                    final avg = others.reduce((a, b) => a + b) / others.length.toDouble();
+                    final v = center - avg;
+                    final pos = v.dx.abs() >= v.dy.abs()
+                        ? (v.dx >= 0 ? 'auto-right' : 'auto-left')
+                        : (v.dy >= 0 ? 'auto-down' : 'auto-up');
+                    widget.onArrange(name, pos);
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: CustomPaint(
+                      size: size,
+                      painter: _DisplayCanvasPainter(
+                        monitors: widget.monitors,
+                        rects: _rects,
+                        selected: selected,
+                        primary: scheme.primary,
+                        surface: scheme.surfaceContainerHighest,
+                        onSurface: scheme.onSurface,
+                        outline: scheme.outlineVariant,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Text(
+            tr('Drag a display to place it Left, Right, Above, or Below the others.'),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DisplayCanvasPainter extends CustomPainter {
+  _DisplayCanvasPainter({
+    required this.monitors,
+    required this.rects,
+    required this.selected,
+    required this.primary,
+    required this.surface,
+    required this.onSurface,
+    required this.outline,
+  });
+
+  final List<Map> monitors;
+  final Map<String, Rect> rects;
+  final String selected;
+  final Color primary;
+  final Color surface;
+  final Color onSurface;
+  final Color outline;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = surface.withValues(alpha: 0.45));
+    for (final m in monitors) {
+      final name = '${m['name'] ?? ''}';
+      final rect = rects[name];
+      if (rect == null) continue;
+      final enabled = m['enabled'] == true;
+      final isSelected = selected == name;
+      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..color = !enabled
+              ? surface
+              : (isSelected ? primary.withValues(alpha: 0.28) : primary.withValues(alpha: 0.14)),
+      );
+      canvas.drawRRect(
+        rrect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = isSelected ? 2.0 : 1.2
+          ..color = isSelected ? primary : outline,
+      );
+      final tp = TextPainter(
+        text: TextSpan(
+          text: name,
+          style: TextStyle(
+            color: enabled ? onSurface : onSurface.withValues(alpha: 0.5),
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: math.max(0.0, rect.width - 8));
+      tp.paint(
+        canvas,
+        Offset(rect.left + (rect.width - tp.width) / 2, rect.top + (rect.height - tp.height) / 2),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DisplayCanvasPainter old) =>
+      old.rects != rects || old.selected != selected || old.monitors != monitors;
 }

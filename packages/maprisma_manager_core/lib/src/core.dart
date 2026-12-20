@@ -120,6 +120,9 @@ final class CoreService {
           'sidebar_groups': sidebarGroups(settings.values['sidebar_groups']),
           // The sidebar's width as the user dragged it (160…520 px), null: the default.
           'sidebar_width': sidebarWidth(settings.values['sidebar_width']),
+          'hidden_pages': sidebarPageList(settings.values['hidden_pages'], excludeSettings: true),
+          'sidebar_pinned': sidebarPageList(settings.values['sidebar_pinned']),
+          'welcome_seen': settings.values['welcome_seen'] == true,
           // The shortcut overlay dialog's saved [width, height], null when unset.
           'shortcut_dialog_size': shortcutDialogSize(settings.values['shortcut_dialog_size']),
         };
@@ -156,6 +159,9 @@ final class CoreService {
           'sidebar_groups' => value == null || sidebarGroups(value) != null,
           // The sidebar's width; null puts the default back.
           'sidebar_width' => value == null || sidebarWidth(value) != null,
+          'hidden_pages' => value == null || sidebarPageList(value, excludeSettings: true) != null,
+          'sidebar_pinned' => value == null || sidebarPageList(value) != null,
+          'welcome_seen' => value is bool,
           // Resizable shortcut dialog dimensions [width, height].
           'shortcut_dialog_size' => shortcutDialogSize(value) != null,
           _ => false,
@@ -416,6 +422,7 @@ final class CoreService {
       'locale.get': (_) => timeLang.locale(),
       'locale.set': (params) => timeLang.setLocale(params),
       'about.get': (_) => about.get(),
+      'storage.get': (_) => about.storageOverview(),
       // The Plugins page: desktop plugins, Maprisma add-ons, AI agent plugins, Omarchy plugins.
       'plugins.list': (_) => plugins.list(),
       // Switches, updates or removes a plugin: one of the actions plugins.list gave it.
@@ -742,8 +749,8 @@ List<Map<String, Object>>? sidebarGroups(Object? value) {
   final out = <Map<String, Object>>[];
   for (final g in value) {
     if (g is! Map) return null;
-    final name = g['name'] ?? '', collapsed = g['collapsed'] ?? false, pages = g['pages'], topic = g['topic'] ?? '';
-    if (name is! String || name.length > 200 || collapsed is! bool || pages is! List || pages.length > 64) return null;
+    final name = g['name'] ?? '', collapsed = g['collapsed'] ?? false, hidden = g['hidden'] ?? false, pages = g['pages'], topic = g['topic'] ?? '';
+    if (name is! String || name.length > 200 || collapsed is! bool || hidden is! bool || pages is! List || pages.length > 64) return null;
     if (topic is! String || !(topic.isEmpty || RegExp(r'^[a-z]{1,32}$').hasMatch(topic))) return null;
     final clean = name.replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]'), ' ').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
     final names = <String>[];
@@ -751,7 +758,19 @@ List<Map<String, Object>>? sidebarGroups(Object? value) {
       if (p is! String || !RegExp(r'^[A-Za-z]{1,32}$').hasMatch(p) || !seen.add(p)) return null;
       names.add(p);
     }
-    out.add({'name': clean.length > 40 ? clean.substring(0, 40).trim() : clean, if (topic.isNotEmpty) 'topic': topic, 'collapsed': collapsed, 'pages': names});
+    out.add({'name': clean.length > 40 ? clean.substring(0, 40).trim() : clean, if (topic.isNotEmpty) 'topic': topic, 'collapsed': collapsed, if (hidden) 'hidden': true, 'pages': names});
+  }
+  return out;
+}
+
+List<String>? sidebarPageList(Object? value, {bool excludeSettings = false}) {
+  if (value is! List || value.length > 64) return null;
+  final seen = <String>{};
+  final out = <String>[];
+  for (final p in value) {
+    if (p is! String || !RegExp(r'^[A-Za-z]{1,32}$').hasMatch(p)) return null;
+    if (excludeSettings && p == 'settings') continue;
+    if (seen.add(p)) out.add(p);
   }
   return out;
 }

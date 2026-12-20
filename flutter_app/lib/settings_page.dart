@@ -25,6 +25,7 @@ class ManagerSettingsPage extends StatefulWidget {
     this.onLanguageChanged,
     this.onSettingsChanged,
     this.onResetSidebar,
+    this.onApplySidebarPreset,
     this.updater,
   });
   final CoreCall core;
@@ -35,6 +36,7 @@ class ManagerSettingsPage extends StatefulWidget {
 
   /// Settings › Sidebar: the default groups and order back.
   final VoidCallback? onResetSidebar;
+  final ValueChanged<String>? onApplySidebarPreset;
   final Updater? updater;
   @override
   State<ManagerSettingsPage> createState() => ManagerSettingsPageState();
@@ -190,6 +192,33 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
                   child: Text(tr('Reset to default')),
                 ),
               ),
+              if (widget.onApplySidebarPreset != null)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                  title: Text(tr('Sidebar preset')),
+                  subtitle: Text(tr('Everyday hides advanced pages; Power User shows all 22 pages.')),
+                  trailing: Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        key: const ValueKey('settings-sidebar-everyday'),
+                        onPressed: () {
+                          widget.onApplySidebarPreset!('everyday');
+                          _tell(tr('Everyday sidebar applied.'));
+                        },
+                        child: Text(tr('Everyday')),
+                      ),
+                      OutlinedButton(
+                        key: const ValueKey('settings-sidebar-power'),
+                        onPressed: () {
+                          widget.onApplySidebarPreset!('power');
+                          _tell(tr('Power User sidebar applied.'));
+                        },
+                        child: Text(tr('Power User')),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         SettingsSection(

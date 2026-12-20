@@ -20,6 +20,7 @@ import 'power_page.dart';
 import 'presets_page.dart';
 import 'settings_page.dart';
 import 'skin.dart';
+import 'storage_page.dart';
 import 'system_apps_page.dart';
 import 'theme_page.dart';
 import 'theme.dart';
@@ -27,7 +28,7 @@ import 'voice_page.dart';
 import 'window.dart';
 
 /// The window's pages, in the sidebar's order.
-enum Section { systemApps, apps, plugins, network, bluetooth, appearance, theme, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, shortcuts, applications, time, about, settings }
+enum Section { systemApps, apps, plugins, network, bluetooth, appearance, theme, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, shortcuts, applications, time, storage, about, settings }
 
 /// The window as COSMIC Settings lays it out: a sidebar of pages left (icon and name, the open
 /// one highlighted), the page right. Below [condensedBelow] the sidebar hides behind a toggle
@@ -89,6 +90,15 @@ class ManagerHomeState extends State<ManagerHome> {
 
   /// The sidebar's groups ([defaultGroups] until the saved ones load).
   List<NavGroup> groups = defaultGroups();
+  Set<String> hiddenPages = <String>{};
+  List<String> pinnedPages = <String>[];
+  bool showHiddenSidebar = false;
+  bool welcomeSeen = false;
+
+  static const everydayPages = <String>{
+    'systemApps', 'apps', 'network', 'bluetooth', 'appearance', 'theme',
+    'displays', 'sound', 'input', 'power', 'time', 'storage', 'about', 'settings',
+  };
 
   /// The sidebar's width as the user dragged its edge ([Sidebar.defaultWidth] by default).
   double sidebarWidth = Sidebar.defaultWidth;
@@ -115,7 +125,7 @@ class ManagerHomeState extends State<ManagerHome> {
     ('look', [Section.appearance, Section.theme, Section.presets, Section.bar]),
     ('devices', [Section.displays, Section.sound, Section.input]),
     ('ai', [Section.ai, Section.voice]),
-    ('system', [Section.power, Section.optimize, Section.time, Section.about]),
+    ('system', [Section.power, Section.optimize, Section.time, Section.storage, Section.about]),
     ('', [Section.settings]),
   ];
 
@@ -199,6 +209,7 @@ class ManagerHomeState extends State<ManagerHome> {
         name: g['name'] is String ? g['name'] as String : '',
         topic: g['topic'] is String ? g['topic'] as String : '',
         collapsed: g['collapsed'] == true,
+        hidden: g['hidden'] == true,
         pages: [for (final p in (g['pages'] as List?) ?? const []) if (p is String && known.contains(p) && seen.add(p)) p],
       ));
     }
@@ -217,21 +228,69 @@ class ManagerHomeState extends State<ManagerHome> {
     return out;
   }
 
-  bool _shown(String page) => page != Section.bar.name || desktop != 'other';
+  bool _systemShown(String page) => page != Section.bar.name || desktop != 'other';
 
-  /// The sidebar's groups on this desktop (no Bar without a bar of ours).
-  List<NavGroup> get shownGroups => [for (final g in groups) g.copyWith(pages: [for (final p in g.pages) if (_shown(p)) p])];
+  bool _shown(String page) {
+    if (!_systemShown(page)) return false;
+    if (page == Section.settings.name || showHiddenSidebar) return true;
+    if (hiddenPages.contains(page)) return false;
+    for (final g in groups) {
+      if (g.hidden && g.pages.contains(page)) return false;
+    }
+    return true;
+  }
 
-  List<Section> get sections => [for (final g in shownGroups) for (final p in g.pages) Section.values.byName(p)];
+  int get userHiddenCount {
+    final set = <String>{...hiddenPages};
+    var emptyHiddenGroups = 0;
+    for (final g in groups) {
+      if (g.hidden) {
+        if (g.pages.isEmpty) {
+          emptyHiddenGroups++;
+        } else {
+          set.addAll(g.pages);
+        }
+      }
+    }
+    set.remove(Section.settings.name);
+    return set.length + emptyHiddenGroups;
+  }
 
-  /// The sidebar's groups were changed to [shown]: hidden pages stay in their group (or go to
-  /// the first one when it is gone), and the groups are saved.
+  /// The sidebar's groups on this desktop (no Bar without a bar of ours; hidden groups/pages omitted unless Show Hidden is on, except Settings).
+  List<NavGroup> get shownGroups => [
+    for (final g in groups)
+      if (showHiddenSidebar || g.pages.contains(Section.settings.name) || (!g.hidden && (g.pages.isEmpty || g.pages.any(_shown))))
+        g.copyWith(pages: [for (final p in g.pages) if (_shown(p)) p]),
+  ];
+
+  List<Section> get sections => [
+    for (final p in pinnedPages) if (_shown(p)) Section.values.byName(p),
+    for (final g in shownGroups)
+      for (final p in g.pages)
+        if (!pinnedPages.contains(p)) Section.values.byName(p),
+  ];
+
+  List<Section> get allSearchSections => [
+    for (final g in groups)
+      for (final p in g.pages)
+        if (_systemShown(p)) Section.values.byName(p),
+  ];
+
+  /// The sidebar's groups were changed to [shown]: hidden groups and hidden pages stay in their
+  /// place, and the groups are saved.
   void setGroups(List<NavGroup> shown) {
     final next = [for (final g in shown) g.copyWith(pages: List.of(g.pages))];
+    final shownIds = {for (final g in next) g.id};
+    for (final (gi, old) in groups.indexed) {
+      if (!shownIds.contains(old.id) && (old.hidden || old.pages.any((p) => !_shown(p)))) {
+        next.insert(min(gi, next.length), old.copyWith(pages: <String>[]));
+      }
+    }
     if (next.isEmpty) next.add(NavGroup());
     for (final old in groups) {
       for (final (i, p) in old.pages.indexed) {
-        if (_shown(p)) continue;
+        if (next.any((g) => g.pages.contains(p))) continue;
+        if (_shown(p) && !old.hidden) continue;
         final home = next.where((g) => g.id == old.id).firstOrNull ?? next.first;
         home.pages.insert(min(i, home.pages.length), p);
       }
@@ -242,8 +301,104 @@ class ManagerHomeState extends State<ManagerHome> {
 
   /// The default groups and order back (the saved ones are removed).
   void resetOrder() {
-    setState(() => groups = defaultGroups());
+    setState(() {
+      showHiddenSidebar = false;
+      groups = defaultGroups();
+      hiddenPages = <String>{};
+      pinnedPages = <String>[];
+    });
     unawaited(_saveGroups(null));
+    unawaited(_saveSetting('hidden_pages', null));
+    unawaited(_saveSetting('sidebar_pinned', null));
+  }
+
+  Future<void> _saveSetting(String key, Object? value) async {
+    try {
+      await widget.core('settings.set', {'key': key, 'value': value});
+    } catch (_) {}
+  }
+
+  void togglePageHidden(String page) {
+    if (page == Section.settings.name) return;
+    final next = Set<String>.from(hiddenPages);
+    if (!next.add(page)) next.remove(page);
+    setState(() {
+      hiddenPages = next;
+      if (!_shown(section.name)) {
+        section = sections.isNotEmpty ? sections.first : Section.settings;
+      }
+    });
+    unawaited(_saveSetting('hidden_pages', next.toList()));
+  }
+
+  void toggleGroupHidden(int groupId) {
+    final next = [
+      for (final g in groups)
+        if (g.id == groupId && !g.pages.contains(Section.settings.name))
+          g.copyWith(hidden: !g.hidden)
+        else
+          g,
+    ];
+    setState(() {
+      groups = next;
+      if (!_shown(section.name)) {
+        section = sections.isNotEmpty ? sections.first : Section.settings;
+      }
+    });
+    unawaited(_saveGroups(next));
+  }
+
+  void deleteGroup(int groupId) {
+    final gi = groups.indexWhere((g) => g.id == groupId);
+    if (gi < 0 || groups.length <= 1) return;
+    final next = Sidebar.deleted(groups, gi);
+    setState(() => groups = next);
+    unawaited(_saveGroups(next));
+  }
+
+  void togglePagePinned(String page) {
+    final next = List<String>.from(pinnedPages);
+    if (next.contains(page)) {
+      next.remove(page);
+    } else {
+      next.add(page);
+    }
+    setState(() => pinnedPages = next);
+    unawaited(_saveSetting('sidebar_pinned', next));
+  }
+
+  void applySidebarPreset(String preset) {
+    final nextHidden = preset == 'everyday'
+        ? {for (final s in Section.values) if (!everydayPages.contains(s.name) && s != Section.settings) s.name}
+        : <String>{};
+    final nextGroups = [for (final g in groups) g.copyWith(hidden: false)];
+    setState(() {
+      hiddenPages = nextHidden;
+      groups = nextGroups;
+      if (!_shown(section.name)) {
+        section = sections.isNotEmpty ? sections.first : Section.settings;
+      }
+    });
+    unawaited(_saveSetting('hidden_pages', nextHidden.toList()));
+    unawaited(_saveGroups(nextGroups));
+  }
+
+  void restoreHiddenSidebar() {
+    final nextGroups = [for (final g in groups) g.copyWith(hidden: false)];
+    setState(() {
+      showHiddenSidebar = false;
+      hiddenPages = <String>{};
+      groups = nextGroups;
+    });
+    unawaited(_saveSetting('hidden_pages', <String>[]));
+    unawaited(_saveGroups(nextGroups));
+  }
+
+  void toggleShowHiddenSidebar() => setState(() => showHiddenSidebar = !showHiddenSidebar);
+
+  void dismissWelcome() {
+    setState(() => welcomeSeen = true);
+    unawaited(_saveSetting('welcome_seen', true));
   }
 
   Future<void> _saveGroups(List<NavGroup>? value) async {
@@ -263,6 +418,23 @@ class ManagerHomeState extends State<ManagerHome> {
         setState(() => groups = mergeGroups(r['sidebar_groups'] as List));
       } else if (r['sidebar_order'] is List) {
         setState(() => groups = groupsFromOrder(mergeOrder(r['sidebar_order'] as List)));
+      }
+      if (r['hidden_pages'] is List) {
+        final known = {for (final s in Section.values) s.name};
+        setState(() => hiddenPages = {
+          for (final p in r['hidden_pages'] as List)
+            if (p is String && known.contains(p) && p != Section.settings.name) p,
+        });
+      }
+      if (r['sidebar_pinned'] is List) {
+        final known = {for (final s in Section.values) s.name};
+        setState(() => pinnedPages = [
+          for (final p in r['sidebar_pinned'] as List)
+            if (p is String && known.contains(p)) p,
+        ]);
+      }
+      if (r['welcome_seen'] == true) {
+        setState(() => welcomeSeen = true);
       }
     } catch (_) {}
   }
@@ -288,6 +460,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.shortcuts => on ? Icons.keyboard_command_key : Icons.keyboard_command_key_outlined,
     Section.applications => on ? Icons.rocket_launch : Icons.rocket_launch_outlined,
     Section.time => on ? Icons.schedule : Icons.schedule_outlined,
+    Section.storage => on ? Icons.storage : Icons.storage_outlined,
     Section.about => on ? Icons.info : Icons.info_outlined,
     Section.settings => on ? Icons.settings : Icons.settings_outlined,
   };
@@ -313,6 +486,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.shortcuts => tr('Shortcuts'),
     Section.applications => tr('Applications'),
     Section.time => tr('Time & Language'),
+    Section.storage => tr('Storage & System'),
     Section.about => tr('About'),
     Section.settings => tr('Settings'),
   };
@@ -339,6 +513,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.shortcuts => tr('shortcuts keybindings hotkeys keys binds conflicts cheat sheet chords'),
     Section.applications => tr('applications default apps browser terminal file manager autostart'),
     Section.time => tr('time clock timezone ntp date locale language region'),
+    Section.storage => tr('storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space'),
     Section.about => tr('about system hardware cpu gpu memory kernel version os'),
     Section.settings => tr('settings language corners skin screenshot f12 preferences'),
   };
@@ -361,14 +536,18 @@ class ManagerHomeState extends State<ManagerHome> {
     if (!mounted) return;
     final picked = await showDialog<Section>(
       context: context,
-      builder: (_) => QuickSearchDialog(sections: sections, current: section),
+      builder: (_) => QuickSearchDialog(
+        sections: allSearchSections,
+        current: section,
+        hiddenPages: {for (final s in allSearchSections) if (!_shown(s.name)) s},
+      ),
     );
     if (picked != null && mounted) open(picked);
   }
 
   void open(Section s) {
     if (navOpen) setState(() => navOpen = false);
-    if (!sections.contains(s) || s == section) return;
+    if (!allSearchSections.contains(s) || s == section) return;
     final left = section;
     setState(() => section = s);
     // Back on either list: the keyboard goes to its filter again.
@@ -521,6 +700,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.shortcuts => ShortcutsPage(key: const ValueKey('shortcuts-page'), core: widget.core, searchFocus: shortcutsSearchFocus),
     Section.applications => ApplicationsPage(key: const ValueKey('applications-page'), core: widget.core),
     Section.time => TimePage(key: const ValueKey('time-page'), core: widget.core),
+    Section.storage => StoragePage(key: const ValueKey('storage-page'), core: widget.core),
     Section.about => AboutPage(key: const ValueKey('about-page'), core: widget.core),
     Section.plugins => PluginsPage(key: const ValueKey('plugins-page'), core: widget.core, onOpenBar: () => open(Section.bar)),
     Section.settings => ManagerSettingsPage(
@@ -532,6 +712,7 @@ class ManagerHomeState extends State<ManagerHome> {
       screenshotKey: widget.screenshotKey,
       compatBackground: widget.compatBackground,
       onResetSidebar: resetOrder,
+      onApplySidebarPreset: applySidebarPreset,
       onLanguageChanged: () async {
         await widget.onLanguageChanged?.call();
         await Future.wait([
@@ -582,7 +763,21 @@ class ManagerHomeState extends State<ManagerHome> {
           child: ExcludeFocus(excluding: section != Section.apps, child: TickerMode(enabled: section == Section.apps, child: apps)),
         ),
         if (section != Section.systemApps && section != Section.apps)
-          Positioned.fill(child: PageRefreshScope(trigger: _refreshTrigger, child: _page(section))),
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                fit: StackFit.expand,
+                children: [...previousChildren, ?currentChild],
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('page-${section.name}'),
+                child: PageRefreshScope(trigger: _refreshTrigger, child: _page(section)),
+              ),
+            ),
+          ),
         if (condensed && navOpen)
           Positioned.fill(
             child: CallbackShortcuts(
@@ -592,7 +787,29 @@ class ManagerHomeState extends State<ManagerHome> {
                 child: Container(
                   color: Theme.of(context).colorScheme.surface,
                   alignment: Alignment.topLeft,
-                  child: Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, full: true, updater: widget.updater),
+                  child: Sidebar(
+                    groups: shownGroups,
+                    selected: section,
+                    onSelected: open,
+                    onChanged: setGroups,
+                    onReset: resetOrder,
+                    onQuickSearch: openQuickSearch,
+                    pinnedPages: [for (final p in pinnedPages) if (_shown(p)) p],
+                    hiddenPages: hiddenPages,
+                    hiddenCount: userHiddenCount,
+                    showHidden: showHiddenSidebar,
+                    onTogglePin: togglePagePinned,
+                    onToggleHidePage: togglePageHidden,
+                    onToggleHideGroup: toggleGroupHidden,
+                    onDeleteGroup: deleteGroup,
+                    onToggleShowHidden: toggleShowHiddenSidebar,
+                    onRestoreHidden: restoreHiddenSidebar,
+                    onApplyPreset: applySidebarPreset,
+                    welcomeSeen: welcomeSeen,
+                    onDismissWelcome: dismissWelcome,
+                    full: true,
+                    updater: widget.updater,
+                  ),
                 ),
               ),
             ),
@@ -604,7 +821,29 @@ class ManagerHomeState extends State<ManagerHome> {
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Sidebar(groups: shownGroups, selected: section, onSelected: open, onChanged: setGroups, onReset: resetOrder, onQuickSearch: openQuickSearch, width: sidebarWidth, updater: widget.updater),
+            Sidebar(
+              groups: shownGroups,
+              selected: section,
+              onSelected: open,
+              onChanged: setGroups,
+              onReset: resetOrder,
+              onQuickSearch: openQuickSearch,
+              pinnedPages: [for (final p in pinnedPages) if (_shown(p)) p],
+              hiddenPages: hiddenPages,
+              hiddenCount: userHiddenCount,
+              showHidden: showHiddenSidebar,
+              onTogglePin: togglePagePinned,
+              onToggleHidePage: togglePageHidden,
+              onToggleHideGroup: toggleGroupHidden,
+              onDeleteGroup: deleteGroup,
+              onToggleShowHidden: toggleShowHiddenSidebar,
+              onRestoreHidden: restoreHiddenSidebar,
+              onApplyPreset: applySidebarPreset,
+              welcomeSeen: welcomeSeen,
+              onDismissWelcome: dismissWelcome,
+              width: sidebarWidth,
+              updater: widget.updater,
+            ),
             SidebarResizer(onDrag: resizeSidebar, onEnd: saveSidebarWidth, onReset: () => saveSidebarWidth(reset: true)),
             Expanded(child: pages),
           ],
@@ -655,7 +894,7 @@ class ManagerHomeState extends State<ManagerHome> {
 /// A group of the sidebar: an optional name, folded or not, and its pages (Section names).
 /// [id] only tells groups apart while the window runs (it isn't saved).
 class NavGroup {
-  NavGroup({this.name = '', this.topic = '', this.collapsed = false, List<String>? pages, int? id}) : pages = pages ?? [], id = id ?? _next++;
+  NavGroup({this.name = '', this.topic = '', this.collapsed = false, this.hidden = false, List<String>? pages, int? id}) : pages = pages ?? [], id = id ?? _next++;
   static int _next = 0;
   final int id;
 
@@ -665,18 +904,19 @@ class NavGroup {
   /// A built-in group's id ([ManagerHomeState.topics]), '' for one the user made.
   final String topic;
   final bool collapsed;
+  final bool hidden;
   final List<String> pages;
 
-  NavGroup copyWith({String? name, bool? collapsed, List<String>? pages}) =>
-      NavGroup(name: name ?? this.name, topic: topic, collapsed: collapsed ?? this.collapsed, pages: pages ?? List.of(this.pages), id: id);
+  NavGroup copyWith({String? name, bool? collapsed, bool? hidden, List<String>? pages}) =>
+      NavGroup(name: name ?? this.name, topic: topic, collapsed: collapsed ?? this.collapsed, hidden: hidden ?? this.hidden, pages: pages ?? List.of(this.pages), id: id);
 
   /// What the sidebar shows as its name ('' none: a grab bar).
   String get shown => name.isNotEmpty ? name : ManagerHomeState.topicName(topic);
 
-  Map<String, Object> toJson() => {'name': name, if (topic.isNotEmpty) 'topic': topic, 'collapsed': collapsed, 'pages': pages};
+  Map<String, Object> toJson() => {'name': name, if (topic.isNotEmpty) 'topic': topic, 'collapsed': collapsed, if (hidden) 'hidden': true, 'pages': pages};
 
   @override
-  String toString() => 'NavGroup($name, $pages${collapsed ? ', folded' : ''})';
+  String toString() => 'NavGroup($name, $pages${collapsed ? ', folded' : ''}${hidden ? ', hidden' : ''})';
 }
 
 /// A page being dragged in the sidebar.
@@ -693,7 +933,31 @@ class _PageDrag {
 /// on it to start a group with it). Right-click: rename, move, delete, new group, default order.
 /// Every change goes to [onChanged] as the whole new list.
 class Sidebar extends StatefulWidget {
-  const Sidebar({super.key, required this.groups, required this.selected, required this.onSelected, this.onChanged, this.onReset, this.onQuickSearch, this.full = false, this.width = Sidebar.defaultWidth, this.updater});
+  const Sidebar({
+    super.key,
+    required this.groups,
+    required this.selected,
+    required this.onSelected,
+    this.onChanged,
+    this.onReset,
+    this.onQuickSearch,
+    this.pinnedPages = const [],
+    this.hiddenPages = const {},
+    this.hiddenCount = 0,
+    this.showHidden = false,
+    this.onTogglePin,
+    this.onToggleHidePage,
+    this.onToggleHideGroup,
+    this.onDeleteGroup,
+    this.onToggleShowHidden,
+    this.onRestoreHidden,
+    this.onApplyPreset,
+    this.welcomeSeen = true,
+    this.onDismissWelcome,
+    this.full = false,
+    this.width = Sidebar.defaultWidth,
+    this.updater,
+  });
   final List<NavGroup> groups;
 
   /// Its width beside the page (the user drags it with [SidebarResizer]).
@@ -703,6 +967,19 @@ class Sidebar extends StatefulWidget {
   final ValueChanged<List<NavGroup>>? onChanged;
   final VoidCallback? onReset;
   final VoidCallback? onQuickSearch;
+  final List<String> pinnedPages;
+  final Set<String> hiddenPages;
+  final int hiddenCount;
+  final bool showHidden;
+  final ValueChanged<String>? onTogglePin;
+  final ValueChanged<String>? onToggleHidePage;
+  final ValueChanged<int>? onToggleHideGroup;
+  final ValueChanged<int>? onDeleteGroup;
+  final VoidCallback? onToggleShowHidden;
+  final VoidCallback? onRestoreHidden;
+  final ValueChanged<String>? onApplyPreset;
+  final bool welcomeSeen;
+  final VoidCallback? onDismissWelcome;
   final bool full;
   final Updater? updater;
 
@@ -900,7 +1177,11 @@ class _SidebarState extends State<Sidebar> {
       );
       if (sure != true || !mounted || gi >= groups.length) return;
     }
-    _change(Sidebar.deleted(groups, gi));
+    if (widget.onDeleteGroup != null) {
+      widget.onDeleteGroup!(groups[gi].id);
+    } else {
+      _change(Sidebar.deleted(groups, gi));
+    }
   }
 
   RelativeRect _at(Offset at) {
@@ -917,6 +1198,13 @@ class _SidebarState extends State<Sidebar> {
       items: [
         PopupMenuItem(key: const ValueKey('nav-menu-rename'), value: 'rename', child: _MenuLine(Icons.edit, named ? tr('Rename…') : tr('Name this group…'))),
         if (named) PopupMenuItem(key: const ValueKey('nav-menu-fold'), value: 'fold', child: _MenuLine(groups[gi].collapsed ? Icons.unfold_more : Icons.unfold_less, groups[gi].collapsed ? tr('Unfold') : tr('Fold'))),
+        if (widget.onToggleHideGroup != null)
+          PopupMenuItem(
+            key: const ValueKey('nav-menu-hide-group'),
+            value: 'hide',
+            enabled: !groups[gi].pages.contains(Section.settings.name),
+            child: _MenuLine(groups[gi].hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, groups[gi].hidden ? tr('Show group') : tr('Hide group')),
+          ),
         PopupMenuItem(key: const ValueKey('nav-menu-up'), value: 'up', enabled: gi > 0, child: _MenuLine(Icons.arrow_upward, tr('Move up'))),
         PopupMenuItem(key: const ValueKey('nav-menu-down'), value: 'down', enabled: gi < groups.length - 1, child: _MenuLine(Icons.arrow_downward, tr('Move down'))),
         PopupMenuItem(key: const ValueKey('nav-menu-delete'), value: 'delete', enabled: groups.length > 1, child: _MenuLine(Icons.delete_outline, tr('Delete group'))),
@@ -931,6 +1219,8 @@ class _SidebarState extends State<Sidebar> {
         await _rename(gi);
       case 'fold':
         _toggle(gi);
+      case 'hide':
+        widget.onToggleHideGroup?.call(groups[gi].id);
       case 'up':
         _change(Sidebar.movedGroup(groups, gi, gi - 1));
       case 'down':
@@ -944,9 +1234,11 @@ class _SidebarState extends State<Sidebar> {
     }
   }
 
-  /// A page's menu: move it to another group, split the group below it, a new group with it.
+  /// A page's menu: pin/hide, move to another group, split the group below it, a new group with it.
   Future<void> _pageMenu(Offset at, int gi, int index) async {
     final page = groups[gi].pages[index];
+    final isPinned = widget.pinnedPages.contains(page);
+    final isHidden = widget.hiddenPages.contains(page);
     final choice = await showMenu<String>(
       context: context,
       position: _at(at),
@@ -955,11 +1247,24 @@ class _SidebarState extends State<Sidebar> {
           if (i != gi) PopupMenuItem(key: ValueKey('nav-menu-move-$i'), value: 'move-$i', child: _MenuLine(Icons.drive_file_move_outline, trf('Move to “{0}”', [Sidebar.label(groups, i)]))),
         PopupMenuItem(key: const ValueKey('nav-menu-add'), value: 'split', enabled: index < groups[gi].pages.length - 1, child: _MenuLine(Icons.horizontal_rule, tr('Start a new group below'))),
         PopupMenuItem(key: const ValueKey('nav-menu-new-with'), value: 'new', child: _MenuLine(Icons.create_new_folder_outlined, tr('New group with this page…'))),
+        if (widget.onTogglePin != null || widget.onToggleHidePage != null) const PopupMenuDivider(),
+        if (widget.onTogglePin != null)
+          PopupMenuItem(key: const ValueKey('nav-menu-pin'), value: 'pin', child: _MenuLine(Icons.push_pin_outlined, isPinned ? tr('Unpin') : tr('Pin to top'))),
+        if (widget.onToggleHidePage != null)
+          PopupMenuItem(key: const ValueKey('nav-menu-hide-page'), value: 'hide', enabled: page != Section.settings.name, child: _MenuLine(isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, isHidden ? tr('Show page') : tr('Hide page'))),
         const PopupMenuDivider(),
         PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default groups by topic'))),
       ],
     );
     if (!mounted || choice == null) return;
+    if (choice == 'pin') {
+      widget.onTogglePin?.call(page);
+      return;
+    }
+    if (choice == 'hide') {
+      widget.onToggleHidePage?.call(page);
+      return;
+    }
     if (choice.startsWith('move-')) {
       final to = int.parse(choice.substring(5));
       if (to < groups.length) _change(Sidebar.movedPage(groups, page, to, groups[to].pages.length));
@@ -1308,8 +1613,40 @@ class _SidebarState extends State<Sidebar> {
                   final need = _contentWidth(context);
                   final inner = need > box.maxWidth ? need + 16 : box.maxWidth;
                   final width = inner;
+                  if (groups.isEmpty && widget.pinnedPages.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(tr('All categories are hidden.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant), textAlign: TextAlign.center),
+                            const SizedBox(height: 8),
+                            OutlinedButton(
+                              key: const ValueKey('nav-restore-all'),
+                              onPressed: widget.onRestoreHidden,
+                              child: Text(tr('Restore all')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
                   if (!canMove) {
-                    return _scrollSideways(ListView(children: [for (var gi = 0; gi < groups.length; gi++) _group(context, gi, r, width)]), box.maxWidth, inner, box.maxHeight);
+                    return _scrollSideways(
+                      ListView(
+                        children: [
+                          if (widget.pinnedPages.isNotEmpty) ...[
+                            _pinnedGroup(context, r),
+                            const SizedBox(height: Sidebar.gap),
+                          ],
+                          for (var gi = 0; gi < groups.length; gi++) _group(context, gi, r, width),
+                        ],
+                      ),
+                      box.maxWidth,
+                      inner,
+                      box.maxHeight,
+                    );
                   }
                   return _scrollSideways(GestureDetector(
                     behavior: HitTestBehavior.translucent,
@@ -1319,18 +1656,37 @@ class _SidebarState extends State<Sidebar> {
                         position: _at(d.globalPosition),
                         items: [
                           PopupMenuItem(key: const ValueKey('nav-menu-new'), value: 'new', child: _MenuLine(Icons.add, tr('New group…'))),
+                          if (widget.onApplyPreset != null) ...[
+                            PopupMenuItem(key: const ValueKey('nav-menu-preset-everyday'), value: 'everyday', child: _MenuLine(Icons.filter_list, tr('Everyday sidebar'))),
+                            PopupMenuItem(key: const ValueKey('nav-menu-preset-power'), value: 'power', child: _MenuLine(Icons.apps, tr('Power User sidebar'))),
+                          ],
                           PopupMenuItem(key: const ValueKey('nav-menu-reset'), value: 'reset', child: _MenuLine(Icons.restart_alt, tr('Default groups by topic'))),
                         ],
                       );
                       if (choice == 'new') await _newGroup();
+                      if (choice == 'everyday') widget.onApplyPreset?.call('everyday');
+                      if (choice == 'power') widget.onApplyPreset?.call('power');
                       if (choice == 'reset') widget.onReset?.call();
                     },
                     child: ReorderableListView.builder(
                       buildDefaultDragHandles: false,
+                      header: widget.pinnedPages.isNotEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.only(bottom: Sidebar.gap),
+                              child: _pinnedGroup(context, r),
+                            )
+                          : null,
                       itemCount: groups.length,
                       itemBuilder: (context, gi) => KeyedSubtree(key: ValueKey('nav-groupitem-${groups[gi].id}'), child: _group(context, gi, r, width)),
                       onReorderItem: (from, to) => _change(Sidebar.movedGroup(groups, from, to)),
-                      footer: _newGroupButton(context, r),
+                      footer: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _newGroupButton(context, r),
+                          if (!widget.welcomeSeen && widget.onDismissWelcome != null) _welcomeCard(context, r),
+                        ],
+                      ),
                       proxyDecorator: (child, _, _) => Material(
                         color: scheme.surfaceContainerHighest,
                         elevation: 3,
@@ -1342,8 +1698,132 @@ class _SidebarState extends State<Sidebar> {
                 },
               ),
             ),
+            if (widget.hiddenCount > 0 || widget.showHidden)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        key: const ValueKey('nav-toggle-hidden'),
+                        onPressed: widget.onToggleShowHidden,
+                        style: TextButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
+                        child: Text(
+                          widget.showHidden ? tr('Hide hidden') : trf('{0} hidden', [widget.hiddenCount]),
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey('nav-restore-hidden'),
+                      onPressed: widget.onRestoreHidden,
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                      child: Text(tr('Restore'), style: Theme.of(context).textTheme.labelSmall),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
+      ),
+    );
+  }
+  Widget _welcomeCard(BuildContext context, double r) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('welcome-banner'),
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(r),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.auto_awesome_outlined, size: 14, color: scheme.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Tooltip(
+              message: tr('New here? Drag sidebar groups, right-click any item to hide or pin it, or press Ctrl+K to search.'),
+              child: Text(
+                tr('Tip: right-click to hide/pin'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+          ),
+          if (widget.onApplyPreset != null)
+            TextButton(
+              key: const ValueKey('welcome-everyday-btn'),
+              onPressed: () {
+                widget.onApplyPreset!('everyday');
+                widget.onDismissWelcome?.call();
+              },
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(tr('Everyday'), style: Theme.of(context).textTheme.labelSmall),
+            ),
+          const SizedBox(width: 2),
+          InkWell(
+            key: const ValueKey('welcome-dismiss-btn'),
+            onTap: widget.onDismissWelcome,
+            child: Icon(Icons.close, size: 14, color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pinnedGroup(BuildContext context, double r) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('nav-pinned-group'),
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(r + 2),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
+            child: Row(
+              children: [
+                Icon(Icons.push_pin_outlined, size: 13, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Text(tr('Pinned'), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          for (final (idx, p) in widget.pinnedPages.indexed)
+            GestureDetector(
+              onSecondaryTapUp: (d) async {
+                final choice = await showMenu<String>(
+                  context: context,
+                  position: _at(d.globalPosition),
+                  items: [PopupMenuItem(value: 'unpin', child: _MenuLine(Icons.push_pin_outlined, tr('Unpin')))],
+                );
+                if (choice == 'unpin') widget.onTogglePin?.call(p);
+              },
+              child: Padding(
+                padding: EdgeInsets.only(bottom: idx == widget.pinnedPages.length - 1 ? 0 : Sidebar.gap),
+                child: _Entry(
+                  section: Section.values.byName(p),
+                  on: p == widget.selected.name,
+                  onTap: () => widget.onSelected(Section.values.byName(p)),
+                  radius: r,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1430,9 +1910,10 @@ class SidebarResizer extends StatelessWidget {
 
 /// Modal Quick-Search / Command Palette (Ctrl+K) indexing all sidebar sections and keywords.
 class QuickSearchDialog extends StatefulWidget {
-  const QuickSearchDialog({super.key, required this.sections, required this.current});
+  const QuickSearchDialog({super.key, required this.sections, required this.current, this.hiddenPages = const {}});
   final List<Section> sections;
   final Section current;
+  final Set<Section> hiddenPages;
 
   @override
   State<QuickSearchDialog> createState() => _QuickSearchDialogState();
@@ -1562,7 +2043,7 @@ class _QuickSearchDialogState extends State<QuickSearchDialog> {
                               color: active || isCurrent ? scheme.primary : scheme.onSurfaceVariant,
                             ),
                             title: Text(
-                              ManagerHomeState.name(s),
+                              widget.hiddenPages.contains(s) ? '${ManagerHomeState.name(s)} · ${tr('Hidden')}' : ManagerHomeState.name(s),
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: active || isCurrent ? FontWeight.w600 : FontWeight.w400,
                               ),

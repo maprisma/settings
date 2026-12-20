@@ -115,4 +115,230 @@ final class AboutService {
       'session': ctx.environment['XDG_SESSION_TYPE'] ?? '',
     };
   }
+
+  static int _asInt(Object? raw) {
+    if (raw is int) return raw < 0 ? 0 : raw;
+    if (raw is num) return raw < 0 ? 0 : raw.toInt();
+    if (raw is String) return int.tryParse(raw.trim()) ?? 0;
+    return 0;
+  }
+
+  static int? _asPct(Object? raw) {
+    if (raw is num) return raw.round().clamp(0, 100);
+    if (raw is String) {
+      final s = raw.trim().replaceAll('%', '');
+      final v = int.tryParse(s);
+      if (v != null) return v.clamp(0, 100);
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> parseMeminfo(String text) {
+    final vals = <String, int>{};
+    for (final line in text.split('\n')) {
+      final m = RegExp(r'^(\w+):\s+(\d+)\s+kB').firstMatch(line);
+      if (m != null) vals[m.group(1)!] = int.parse(m.group(2)!) * 1024;
+    }
+    final total = vals['MemTotal'] ?? 0;
+    final avail = vals['MemAvailable'] ?? vals['MemFree'] ?? 0;
+    final used = total > 0 ? (total - avail).clamp(0, total) : 0;
+    final swapTotal = vals['SwapTotal'] ?? 0;
+    final swapFree = vals['SwapFree'] ?? 0;
+    final swapUsed = swapTotal > 0 ? (swapTotal - swapFree).clamp(0, swapTotal) : 0;
+    return {
+      'total_bytes': total,
+      'used_bytes': used,
+      'avail_bytes': avail,
+      'use_pct': total > 0 ? (used * 100 / total).round() : 0,
+      'swap_total_bytes': swapTotal,
+      'swap_used_bytes': swapUsed,
+      'swap_pct': swapTotal > 0 ? (swapUsed * 100 / swapTotal).round() : 0,
+    };
+  }
+
+  static Map<String, Map<String, Object>> parseMountsOptions(String text) {
+    final out = <String, Map<String, Object>>{};
+    for (final line in text.split('\n')) {
+      final parts = line.trim().split(RegExp(r'\s+'));
+      if (parts.length < 4) continue;
+      final mp = parts[1].replaceAll(r'\040', ' ');
+      final opts = parts[3].split(',').toSet();
+      var compress = '';
+      for (final o in opts) {
+        if (o.startsWith('compress=') || o.startsWith('compress-force=')) {
+          compress = o.split('=')[1].split(':').first;
+          break;
+        }
+      }
+      out[mp] = {
+        'fstype': parts[2],
+        'compress': compress,
+        'readonly': opts.contains('ro'),
+      };
+    }
+    return out;
+  }
+
+  static Set<String> parseFstabMounts(String text) {
+    final out = <String>{};
+    for (final line in text.split('\n')) {
+      final s = line.trim();
+      if (s.isEmpty || s.startsWith('#')) continue;
+      final parts = s.split(RegExp(r'\s+'));
+      if (parts.length >= 2) out.add(parts[1].replaceAll(r'\040', ' '));
+    }
+    return out;
+  }
+
+  static List<(Map<String, dynamic>, bool)> _collectLeaves(Map<String, dynamic> node, [bool encrypted = false]) {
+    final enc = encrypted || node['fstype'] == 'crypto_LUKS' || node['type'] == 'crypt';
+    final children = node['children'] is List
+        ? [for (final c in node['children'] as List) if (c is Map) Map<String, dynamic>.from(c)]
+        : const <Map<String, dynamic>>[];
+    if (children.isEmpty) return [(node, enc)];
+    return [
+      for (final child in children) ..._collectLeaves(child, enc),
+    ];
+  }
+
+  static (Map<String, dynamic>, List<Map<String, dynamic>>) _resolvePartitionVolumes(
+    Map<String, dynamic> node,
+    Map<String, Map<String, Object>> mountsInfo,
+    Set<String> fstabMounts,
+  ) {
+    final leaves = _collectLeaves(node);
+    final physSize = _asInt(node['size']);
+    final partName = '${node['name'] ?? ''}'.trim();
+    final volumes = <Map<String, dynamic>>[];
+    int? maxPct;
+    var totalUsed = 0;
+    var totalFs = 0;
+
+    for (final (leaf, enc) in leaves) {
+      final leafSize = _asInt(leaf['size']) > 0 ? _asInt(leaf['size']) : physSize;
+      final usedB = _asInt(leaf['fsused']);
+      final availB = _asInt(leaf['fsavail']);
+      var pct = _asPct(leaf['fsuse%']);
+      if (pct == null && usedB > 0 && (usedB + availB) > 0) {
+        pct = (usedB * 100 / (usedB + availB)).round();
+      }
+      final mp = '${leaf['mountpoint'] ?? ''}';
+      final fstype = '${leaf['fstype'] ?? node['fstype'] ?? ''}'.trim();
+      final label = '${leaf['label'] ?? node['label'] ?? ''}'.trim();
+      final minfo = mountsInfo[mp];
+      if (pct != null) maxPct = maxPct == null ? pct : (pct > maxPct ? pct : maxPct);
+      totalUsed += usedB;
+      totalFs += (usedB + availB) > 0 ? (usedB + availB) : leafSize;
+      volumes.add({
+        'name': '${leaf['name'] ?? partName}'.trim(),
+        'part_name': partName,
+        'label': label,
+        'fstype': fstype,
+        'size_bytes': leafSize,
+        'used_bytes': usedB,
+        'avail_bytes': availB,
+        'use_pct': pct,
+        'mountpoint': mp,
+        'encrypted': enc,
+        'compress': '${minfo?['compress'] ?? ''}',
+        'readonly': node['ro'] == true || leaf['ro'] == true || minfo?['readonly'] == true,
+        'fstab': mp.isNotEmpty && fstabMounts.contains(mp),
+      });
+    }
+    final segPct = (volumes.length > 1 && totalFs > 0) ? (totalUsed * 100 / totalFs).round() : maxPct;
+    final barSeg = {'name': partName, 'size_bytes': physSize, 'use_pct': segPct};
+    return (barSeg, volumes);
+  }
+
+  static List<Map<String, dynamic>> parseLsblkDrives(
+    String rawJson,
+    Map<String, Map<String, Object>> mountsInfo,
+    Set<String> fstabMounts,
+  ) {
+    if (rawJson.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map || decoded['blockdevices'] is! List) return const [];
+      final drives = <Map<String, dynamic>>[];
+      for (final raw in decoded['blockdevices'] as List) {
+        if (raw is! Map) continue;
+        final dev = Map<String, dynamic>.from(raw);
+        final name = '${dev['name'] ?? ''}'.trim();
+        if (dev['type'] != 'disk' || name.startsWith('zram') || name.startsWith('loop') || name.startsWith('ram')) {
+          continue;
+        }
+        final children = dev['children'] is List ? dev['children'] as List : const [];
+        final segments = <Map<String, dynamic>>[];
+        final volumes = <Map<String, dynamic>>[];
+        for (final c in children) {
+          if (c is Map) {
+            final (seg, vols) = _resolvePartitionVolumes(Map<String, dynamic>.from(c), mountsInfo, fstabMounts);
+            segments.add(seg);
+            volumes.addAll(vols);
+          }
+        }
+        if (children.isEmpty && dev['fstype'] != null) {
+          final (seg, vols) = _resolvePartitionVolumes(dev, mountsInfo, fstabMounts);
+          segments.add(seg);
+          volumes.addAll(vols);
+        }
+        drives.add({
+          'name': name,
+          'model': '${dev['model'] ?? ''}'.trim(),
+          'transport': '${dev['tran'] ?? ''}'.trim(),
+          'removable': dev['rm'] == true,
+          'size_bytes': _asInt(dev['size']),
+          'segments': segments,
+          'partitions': volumes,
+        });
+      }
+      return drives;
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  Future<Map<String, dynamic>> storageOverview() async {
+    final mem = parseMeminfo(_proc('meminfo'));
+    final mountsInfo = parseMountsOptions(_proc('mounts'));
+    final fstabMounts = parseFstabMounts(_read('/etc/fstab'));
+
+    final lsblkOut = await _out([
+      'lsblk', '-J', '-b', '-o',
+      'NAME,KNAME,SIZE,FSTYPE,FSUSED,FSAVAIL,FSUSE%,MOUNTPOINT,LABEL,TYPE,RO,RM,TRAN,MODEL',
+    ]);
+    final drives = parseLsblkDrives(lsblkOut, mountsInfo, fstabMounts);
+
+    final base = await get();
+    final pacOut = await _out(['pacman', '-Qq']);
+    final pkgCount = pacOut.isEmpty
+        ? ''
+        : '${pacOut.split('\n').where((l) => l.trim().isNotEmpty).length}';
+    final audioSrv = ctx.runner.which('pw-cli') != null
+        ? 'PipeWire'
+        : (ctx.runner.which('pactl') != null ? 'PulseAudio' : '');
+    final netSrv = ctx.runner.which('nmcli') != null
+        ? 'NetworkManager'
+        : (ctx.runner.which('iwctl') != null ? 'iwd' : '');
+
+    return {
+      'hardware': {
+        'model': base['model'] ?? '',
+        'cpu': base['processor'] ?? '',
+        'graphics': base['graphics'] ?? const [],
+        'memory': mem,
+      },
+      'software': {
+        'os': base['os'] ?? '',
+        'kernel': base['kernel'] ?? '',
+        'arch': base['arch'] ?? '',
+        'desktop': base['desktop'] ?? '',
+        'session': base['session'] ?? '',
+        'packages': pkgCount,
+        'audio': audioSrv,
+        'network': netSrv,
+      },
+      'drives': drives,
+    };
+  }
 }
