@@ -196,7 +196,7 @@ class ManagerSettingsPageState extends State<ManagerSettingsPage> {
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   title: Text(tr('Sidebar preset')),
-                  subtitle: Text(tr('Everyday hides advanced pages; Power User shows all 22 pages.')),
+                  subtitle: Text(tr('Everyday hides advanced pages; Power User shows all available pages.')),
                   trailing: Wrap(
                     spacing: 8,
                     children: [

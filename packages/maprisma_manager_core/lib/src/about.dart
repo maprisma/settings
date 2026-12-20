@@ -222,28 +222,40 @@ final class AboutService {
       if (pct == null && usedB > 0 && (usedB + availB) > 0) {
         pct = (usedB * 100 / (usedB + availB)).round();
       }
-      final mp = '${leaf['mountpoint'] ?? ''}';
+      final rawMps = leaf['mountpoints'];
+      final mps = <String>[];
+      if (rawMps is List) {
+        for (final m in rawMps) {
+          if (m is String && m.isNotEmpty && !mps.contains(m)) mps.add(m);
+        }
+      }
+      if (mps.isEmpty) {
+        final single = '${leaf['mountpoint'] ?? ''}';
+        mps.add(single);
+      }
       final fstype = '${leaf['fstype'] ?? node['fstype'] ?? ''}'.trim();
       final label = '${leaf['label'] ?? node['label'] ?? ''}'.trim();
-      final minfo = mountsInfo[mp];
       if (pct != null) maxPct = maxPct == null ? pct : (pct > maxPct ? pct : maxPct);
       totalUsed += usedB;
       totalFs += (usedB + availB) > 0 ? (usedB + availB) : leafSize;
-      volumes.add({
-        'name': '${leaf['name'] ?? partName}'.trim(),
-        'part_name': partName,
-        'label': label,
-        'fstype': fstype,
-        'size_bytes': leafSize,
-        'used_bytes': usedB,
-        'avail_bytes': availB,
-        'use_pct': pct,
-        'mountpoint': mp,
-        'encrypted': enc,
-        'compress': '${minfo?['compress'] ?? ''}',
-        'readonly': node['ro'] == true || leaf['ro'] == true || minfo?['readonly'] == true,
-        'fstab': mp.isNotEmpty && fstabMounts.contains(mp),
-      });
+      for (final mp in mps) {
+        final minfo = mountsInfo[mp];
+        volumes.add({
+          'name': '${leaf['name'] ?? partName}'.trim(),
+          'part_name': partName,
+          'label': label,
+          'fstype': fstype,
+          'size_bytes': leafSize,
+          'used_bytes': usedB,
+          'avail_bytes': availB,
+          'use_pct': pct,
+          'mountpoint': mp,
+          'encrypted': enc,
+          'compress': '${minfo?['compress'] ?? ''}',
+          'readonly': node['ro'] == true || leaf['ro'] == true || minfo?['readonly'] == true,
+          'fstab': mp.isNotEmpty && fstabMounts.contains(mp),
+        });
+      }
     }
     final segPct = (volumes.length > 1 && totalFs > 0) ? (totalUsed * 100 / totalFs).round() : maxPct;
     final barSeg = {'name': partName, 'size_bytes': physSize, 'use_pct': segPct};
@@ -305,7 +317,7 @@ final class AboutService {
 
     final lsblkOut = await _out([
       'lsblk', '-J', '-b', '-o',
-      'NAME,KNAME,SIZE,FSTYPE,FSUSED,FSAVAIL,FSUSE%,MOUNTPOINT,LABEL,TYPE,RO,RM,TRAN,MODEL',
+      'NAME,KNAME,SIZE,FSTYPE,FSUSED,FSAVAIL,FSUSE%,MOUNTPOINTS,LABEL,TYPE,RO,RM,TRAN,MODEL',
     ]);
     final drives = parseLsblkDrives(lsblkOut, mountsInfo, fstabMounts);
 
