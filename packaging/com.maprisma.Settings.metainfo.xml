@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.19.0" date="2026-12-20">
+      <description>
+        <p>Add interactive Display arrangement canvas, Storage &amp; System Overview page, sidebar hide/pin/presets, and Navigation &amp; sidebar header legend dialog.</p>
+      </description>
+    </release>
     <release version="0.18.16" date="2026-12-19">
       <description>
         <p>Add global and per-app App Skin support via maprisma-kit 0.8.12.</p>
