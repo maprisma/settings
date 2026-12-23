@@ -217,22 +217,55 @@ final class AnimationsService {
     };
   }
 
+  static Object? _validatedValue(String key, Object? value) {
+    final type = keys[key];
+    if (type == null) throw RouteError('bad_params', 'key');
+    if (value == null) return null;
+    final ok = switch (type) {
+      'bool' => value is bool,
+      'speed' => value is num && speeds.contains(value.toDouble()),
+      'style' => value is String && validStyle(key.split('.').first, value),
+      _ => false,
+    };
+    if (!ok) throw RouteError('bad_params', 'value');
+    return type == 'speed' ? (value as num).toDouble() : value;
+  }
+
+  static void _applyEntry(Map<String, dynamic> anim, String key, Object? value) {
+    if (key == 'enabled') {
+      value == null ? anim.remove('enabled') : anim['enabled'] = value;
+      return;
+    }
+    final [group, field] = key.split('.');
+    final g = anim[group] is Map ? Map<String, dynamic>.from(anim[group] as Map) : <String, dynamic>{};
+    value == null ? g.remove(field) : g[field] = value;
+    g.isEmpty ? anim.remove(group) : anim[group] = g;
+  }
+
   /// `animations.set` {key, value}; `value: null` takes the Manager's value out.
   Future<Map<String, dynamic>> set(Map<String, dynamic> params) async {
     hypr.need();
     final key = params['key'];
-    final type = keys[key];
-    if (key is! String || type == null) throw RouteError('bad_params', 'key');
-    final value = params['value'];
-    if (value != null) {
-      final ok = switch (type) {
-        'bool' => value is bool,
-        'speed' => value is num && speeds.contains(value.toDouble()),
-        'style' => value is String && validStyle(key.split('.').first, value),
-        _ => false,
-      };
-      if (!ok) throw RouteError('bad_params', 'value');
+    if (key is! String) throw RouteError('bad_params', 'key');
+    final value = _validatedValue(key, params['value']);
+    return _writeEntries({key: value});
+  }
+
+  /// `animations.setMany` {values: {key: value, ...}}: applies multiple keys in one write & reload.
+  Future<Map<String, dynamic>> setMany(Map<String, dynamic> params) async {
+    hypr.need();
+    final raw = params['values'];
+    if (raw is! Map || raw.isEmpty) throw RouteError('bad_params', 'values');
+    final entries = <String, Object?>{};
+    for (final e in raw.entries) {
+      if (e.key is! String) throw RouteError('bad_params', 'key');
+      final k = e.key as String;
+      entries[k] = _validatedValue(k, e.value);
     }
+    return _writeEntries(entries);
+  }
+
+  Future<Map<String, dynamic>> _writeEntries(Map<String, Object?> entries) {
     if (!writable) throw RouteError('refused', tr('The Hyprland config cannot be written'));
     return _serial(() => hypr.locked(() async {
       final state = hypr.read();
@@ -243,13 +276,8 @@ final class AnimationsService {
         final on = await hypr.option('animations.enabled');
         anim['baseEnabled'] = on is bool ? on : true;
       }
-      if (key == 'enabled') {
-        value == null ? anim.remove('enabled') : anim['enabled'] = value;
-      } else {
-        final [group, field] = key.split('.');
-        final g = anim[group] is Map ? Map<String, dynamic>.from(anim[group] as Map) : <String, dynamic>{};
-        value == null ? g.remove(field) : g[field] = type == 'speed' ? (value as num).toDouble() : value;
-        g.isEmpty ? anim.remove(group) : anim[group] = g;
+      for (final e in entries.entries) {
+        _applyEntry(anim, e.key, e.value);
       }
       if (_stored(anim).isEmpty) {
         anim

@@ -696,5 +696,10 @@
   "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Standaardthema voor elke Maprisma-app op Maprisma volgen; Natief laat je bureaubladthema ongewijzigd.",
   "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "opslag schijf partitie nvme ssd luks btrfs fstab ram geheugen cpu gpu vrije ruimte",
   "Tip: right-click to hide/pin": "Tip: rechtsklik om te verbergen of vast te pinnen",
-  "Kernel": "Kernel"
+  "Kernel": "Kernel",
+  "Preset": "Voorinstelling",
+  "Snappy": "Vlot",
+  "Smooth": "Vloeiend",
+  "Above": "Boven",
+  "Below": "Onder"
 }

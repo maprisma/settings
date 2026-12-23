@@ -169,4 +169,24 @@ hl.animation({ leaf = "fadeLayersOut", enabled = false, speed = 5, bezier = "sta
     expect(lua(), contains('style = "gnomed"'));
     expect(lua(), contains('leaf = "workspaces", enabled = false'));
   });
+
+  test('animations.setMany applies a preset in a single write and reload', () async {
+    w.writeFile(p.join(w.home, '.config/hypr/hypr-user.lua'), '-- mine\n');
+    final core = w.core(desktop: 'Hyprland');
+    await core.call('animations.setMany', {
+      'values': {
+        'enabled': true,
+        'windows.enabled': true,
+        'workspaces.enabled': true,
+        'layers.enabled': true,
+        'windows.style': 'popin 85%',
+        'windows.speed': 1.5,
+        'workspaces.style': 'slide',
+        'workspaces.speed': 1.5,
+      },
+    });
+    expect(reloads(), 1);
+    expect(lua(), contains('style = "popin 85%"'));
+    expect(lua(), contains('leaf = "workspaces", enabled = true'));
+  });
 }

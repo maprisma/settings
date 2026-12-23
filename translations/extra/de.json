@@ -696,5 +696,10 @@
   "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Standard-Skin für jede Maprisma-App auf Maprisma folgen; Nativ lässt dein Desktop-Theme unverändert.",
   "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "speicher laufwerk partition nvme ssd luks btrfs fstab ram arbeitsspeicher cpu gpu freier platz",
   "Tip: right-click to hide/pin": "Tipp: Rechtsklick zum Ausblenden/Anheften",
-  "Kernel": "Kernel"
+  "Kernel": "Kernel",
+  "Preset": "Voreinstellung",
+  "Snappy": "Zackig",
+  "Smooth": "Sanft",
+  "Above": "Darüber",
+  "Below": "Darunter"
 }

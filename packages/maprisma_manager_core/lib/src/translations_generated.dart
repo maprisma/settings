@@ -2240,7 +2240,12 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space",
     "Tip: right-click to hide/pin": "Tip: right-click to hide/pin",
-    "Kernel": "Kernel"
+    "Kernel": "Kernel",
+    "Preset": "Preset",
+    "Snappy": "Snappy",
+    "Smooth": "Smooth",
+    "Above": "Above",
+    "Below": "Below"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4482,7 +4487,12 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Standard-Skin für jede Maprisma-App auf Maprisma folgen; Nativ lässt dein Desktop-Theme unverändert.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "speicher laufwerk partition nvme ssd luks btrfs fstab ram arbeitsspeicher cpu gpu freier platz",
     "Tip: right-click to hide/pin": "Tipp: Rechtsklick zum Ausblenden/Anheften",
-    "Kernel": "Kernel"
+    "Kernel": "Kernel",
+    "Preset": "Voreinstellung",
+    "Snappy": "Zackig",
+    "Smooth": "Sanft",
+    "Above": "Darüber",
+    "Below": "Darunter"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6724,7 +6734,12 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Style par défaut pour chaque appli Maprisma réglée sur Suivre Maprisma ; Natif laisse le thème du bureau intact.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "stockage disque partition nvme ssd luks btrfs fstab ram mémoire cpu gpu espace libre",
     "Tip: right-click to hide/pin": "Astuce : clic droit pour masquer ou épingler",
-    "Kernel": "Noyau"
+    "Kernel": "Noyau",
+    "Preset": "Préréglage",
+    "Snappy": "Vif",
+    "Smooth": "Fluide",
+    "Above": "Au-dessus",
+    "Below": "En dessous"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -8966,7 +8981,12 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Aspecto predeterminado para cada app de Maprisma en Seguir a Maprisma; Nativo mantiene el tema del escritorio sin cambios.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "almacenamiento disco partición nvme ssd luks btrfs fstab ram memoria cpu gpu espacio libre",
     "Tip: right-click to hide/pin": "Consejo: clic derecho para ocultar o fijar",
-    "Kernel": "Kernel"
+    "Kernel": "Kernel",
+    "Preset": "Preajuste",
+    "Snappy": "Rápido",
+    "Smooth": "Suave",
+    "Above": "Arriba",
+    "Below": "Abajo"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -11208,7 +11228,12 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Stile predefinito per ogni app Maprisma impostata su Segui Maprisma; Nativo lascia intatto il tema del desktop.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "archiviazione disco partizione nvme ssd luks btrfs fstab ram memoria cpu gpu spazio libero",
     "Tip: right-click to hide/pin": "Suggerimento: clic destro per nascondere o fissare",
-    "Kernel": "Kernel"
+    "Kernel": "Kernel",
+    "Preset": "Preimpostazione",
+    "Snappy": "Scattante",
+    "Smooth": "Fluido",
+    "Above": "Sopra",
+    "Below": "Sotto"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -13450,7 +13475,12 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Estilo predefinido para cada app Maprisma definida como Seguir Maprisma; Nativo mantém o tema do ambiente intacto.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "armazenamento disco partição nvme ssd luks btrfs fstab ram memória cpu gpu espaço livre",
     "Tip: right-click to hide/pin": "Dica: clique com o botão direito para ocultar ou fixar",
-    "Kernel": "Kernel"
+    "Kernel": "Kernel",
+    "Preset": "Predefinição",
+    "Snappy": "Ágil",
+    "Smooth": "Suave",
+    "Above": "Acima",
+    "Below": "Abaixo"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -15692,7 +15722,12 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Standaardthema voor elke Maprisma-app op Maprisma volgen; Natief laat je bureaubladthema ongewijzigd.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "opslag schijf partitie nvme ssd luks btrfs fstab ram geheugen cpu gpu vrije ruimte",
     "Tip: right-click to hide/pin": "Tip: rechtsklik om te verbergen of vast te pinnen",
-    "Kernel": "Kernel"
+    "Kernel": "Kernel",
+    "Preset": "Voorinstelling",
+    "Snappy": "Vlot",
+    "Smooth": "Vloeiend",
+    "Above": "Boven",
+    "Below": "Onder"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -17934,6 +17969,11 @@ const catalogs = <String, Map<String, String>>{
     "Default skin for every Maprisma app set to Follow Maprisma; Native keeps your desktop theme untouched.": "Domyślny styl dla każdej aplikacji Maprisma ustawionej na Zgodnie z Maprismą; Natywny pozostawia motyw pulpitu bez zmian.",
     "storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space": "pamięć dysk partycja nvme ssd luks btrfs fstab ram cpu gpu wolne miejsce",
     "Tip: right-click to hide/pin": "Wskazówka: kliknij prawym, aby ukryć lub przypiąć",
-    "Kernel": "Jądro"
+    "Kernel": "Jądro",
+    "Preset": "Ustawienie",
+    "Snappy": "Żwawe",
+    "Smooth": "Płynne",
+    "Above": "Powyżej",
+    "Below": "Poniżej"
   }
 };

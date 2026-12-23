@@ -519,7 +519,7 @@ final List<AppEntry> builtinCatalog = [
     appIcon: 'com.maprisma.PriceWatch',
     name: 'Maprisma Price Watch',
     kind: 'flutter + rust',
-    inputs: [Input('maprisma-price-watch', github: 'maprisma/price-watch')],
+    inputs: [Input('maprisma-price-watch', github: 'maprisma/price-watch', note: 'a private repo: updates from GitHub need your gh login, else the local folder')],
     components: [
       Component(
         id: 'main',

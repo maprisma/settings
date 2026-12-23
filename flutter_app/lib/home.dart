@@ -96,9 +96,12 @@ class ManagerHomeState extends State<ManagerHome> {
   bool welcomeSeen = false;
 
   static const everydayPages = <String>{
-    'systemApps', 'apps', 'network', 'bluetooth', 'appearance', 'theme',
+    'systemApps', 'apps', 'applications', 'shortcuts', 'network', 'bluetooth', 'appearance', 'theme',
     'displays', 'sound', 'input', 'power', 'time', 'storage', 'about', 'settings',
   };
+
+  final List<Section> _navHistory = <Section>[Section.systemApps];
+  int _navIndex = 0;
 
   /// The sidebar's width as the user dragged its edge ([Sidebar.defaultWidth] by default).
   double sidebarWidth = Sidebar.defaultWidth;
@@ -554,10 +557,18 @@ class ManagerHomeState extends State<ManagerHome> {
     );
   }
 
-  void open(Section s) {
+  void open(Section s, {bool fromHistory = false}) {
     if (navOpen) setState(() => navOpen = false);
     if (!allSearchSections.contains(s) || s == section) return;
     final left = section;
+    if (!fromHistory) {
+      if (_navIndex < _navHistory.length - 1) {
+        _navHistory.removeRange(_navIndex + 1, _navHistory.length);
+      }
+      _navHistory.add(s);
+      if (_navHistory.length > 40) _navHistory.removeAt(0);
+      _navIndex = _navHistory.length - 1;
+    }
     setState(() => section = s);
     // Back on either list: the keyboard goes to its filter again.
     if (s == Section.systemApps) WidgetsBinding.instance.addPostFrameCallback((_) => systemAppsKey.currentState?.filterFocus.requestFocus());
@@ -566,12 +577,36 @@ class ManagerHomeState extends State<ManagerHome> {
     if (left == Section.bar) unawaited(appsKey.currentState?.reload());
   }
 
+  void navBack() {
+    if (_navIndex > 0) {
+      _navIndex -= 1;
+      open(_navHistory[_navIndex], fromHistory: true);
+    }
+  }
+
+  void navForward() {
+    if (_navIndex < _navHistory.length - 1) {
+      _navIndex += 1;
+      open(_navHistory[_navIndex], fromHistory: true);
+    }
+  }
+
   bool _keys(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     // Only while no dialog or menu is above the window.
     if (ModalRoute.of(context)?.isCurrent == false) return false;
     final hw = HardwareKeyboard.instance;
     final k = event.logicalKey;
+    if (hw.isAltPressed && !hw.isControlPressed && !hw.isMetaPressed && !hw.isShiftPressed) {
+      if (k == LogicalKeyboardKey.arrowLeft) {
+        navBack();
+        return true;
+      }
+      if (k == LogicalKeyboardKey.arrowRight) {
+        navForward();
+        return true;
+      }
+    }
     if (k == LogicalKeyboardKey.f5 && !hw.isControlPressed && !hw.isShiftPressed && !hw.isAltPressed && !hw.isMetaPressed) {
       refreshCurrentPage();
       return true;
@@ -625,6 +660,10 @@ class ManagerHomeState extends State<ManagerHome> {
     unawaited(_loadOrder());
     final first = sectionNamed(widget.page);
     if (first != null) section = first;
+    _navHistory
+      ..clear()
+      ..add(section);
+    _navIndex = 0;
     AppWindow.onOpen((words) {
       final s = sectionNamed(AppWindow.pageOf(words));
       if (s != null && mounted) open(s);

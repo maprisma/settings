@@ -69,6 +69,45 @@ class _AnimationsCardState extends State<AnimationsCard> with RoutePage {
 
   Future<void> set(String key, Object? value) => act('animations.set', {'key': key, 'value': value});
 
+  Future<void> _applyPreset(String preset) {
+    if (preset == 'off') return set('enabled', false);
+    final values = switch (preset) {
+      'snappy' => <String, Object?>{
+        'enabled': true,
+        'windows.enabled': true,
+        'workspaces.enabled': true,
+        'layers.enabled': true,
+        'windows.style': 'popin 85%',
+        'windows.speed': 1.5,
+        'workspaces.style': 'slide',
+        'workspaces.speed': 1.5,
+      },
+      'balanced' => <String, Object?>{
+        'enabled': true,
+        'windows.enabled': true,
+        'workspaces.enabled': true,
+        'layers.enabled': true,
+        'windows.style': 'popin 80%',
+        'windows.speed': 1.0,
+        'workspaces.style': 'slide',
+        'workspaces.speed': 1.0,
+      },
+      'smooth' => <String, Object?>{
+        'enabled': true,
+        'windows.enabled': true,
+        'workspaces.enabled': true,
+        'layers.enabled': true,
+        'windows.style': 'slide',
+        'windows.speed': 0.75,
+        'workspaces.style': 'slidefade 20%',
+        'workspaces.speed': 0.75,
+      },
+      _ => null,
+    };
+    if (values == null) return Future.value();
+    return act('animations.setMany', {'values': values});
+  }
+
   List<Widget> _group(Map d, String group, {required bool on, required String title, required String what}) {
     final g = d[group] as Map;
     final enabled = g['enabled'] == true;
@@ -141,6 +180,24 @@ class _AnimationsCardState extends State<AnimationsCard> with RoutePage {
       title: tr('Animations (Hyprland)'),
       note: writable ? tr('Saved in ~/.config/hypr/hypr-manager.lua; Hyprland reloads its config.') : tr('The Hyprland config cannot be written'),
       children: [
+        SettingsItem(
+          title: tr('Preset'),
+          trailing: Wrap(
+            spacing: 4,
+            children: [
+              for (final (key, lbl) in [
+                ('snappy', tr('Snappy')),
+                ('balanced', tr('Balanced')),
+                ('smooth', tr('Smooth')),
+                ('off', tr('Off')),
+              ])
+                TextButton(
+                  onPressed: writable && !working ? () => unawaited(_applyPreset(key)) : null,
+                  child: Text(lbl),
+                ),
+            ],
+          ),
+        ),
         SettingsToggle(
           key: const ValueKey('anim-enabled'),
           title: tr('Animations'),

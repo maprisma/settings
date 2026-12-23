@@ -360,6 +360,7 @@ final class CoreService {
       // Hyprland's animations on the Appearance page (hypr-manager.lua, animations.dart).
       'animations.get': (_) => animations.get(),
       'animations.set': (params) => animations.set(params),
+      'animations.setMany': (params) => animations.setMany(params),
       'animations.reset': (_) => animations.reset(),
       // Active window border thickness (KDE maprisma-tiling, COSMIC active_hint, Hyprland border_size).
       'appearance.border.get': (_) => windowBorder.get(),

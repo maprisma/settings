@@ -339,6 +339,28 @@ class _DisplayArrangementCanvasState extends State<_DisplayArrangementCanvas> {
     _rects = rendered;
   }
 
+  String? _proposedPos(String name, Offset d) {
+    if (d.distance < 12 || _baseRects.length < 2) return null;
+    final baseRect = _baseRects[name];
+    if (baseRect == null) return null;
+    final center = baseRect.center + d;
+    final others = [for (final e in _baseRects.entries) if (e.key != name) e.value.center];
+    if (others.isEmpty) return null;
+    final avg = others.reduce((a, b) => a + b) / others.length.toDouble();
+    final v = center - avg;
+    return v.dx.abs() >= v.dy.abs()
+        ? (v.dx >= 0 ? 'auto-right' : 'auto-left')
+        : (v.dy >= 0 ? 'auto-down' : 'auto-up');
+  }
+
+  static String _posBadge(String pos) => switch (pos) {
+    'auto-left' => '← ${tr('Left')}',
+    'auto-right' => '→ ${tr('Right')}',
+    'auto-up' => '↑ ${tr('Above')}',
+    'auto-down' => '↓ ${tr('Below')}',
+    _ => pos,
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -357,6 +379,7 @@ class _DisplayArrangementCanvasState extends State<_DisplayArrangementCanvas> {
               builder: (context, constraints) {
                 final size = Size(constraints.maxWidth, constraints.maxHeight);
                 _computeRects(size);
+                final dragPos = _dragName != null ? _proposedPos(_dragName!, _delta) : null;
                 return GestureDetector(
                   onPanStart: !widget.enabled
                       ? null
@@ -382,17 +405,9 @@ class _DisplayArrangementCanvasState extends State<_DisplayArrangementCanvas> {
                       _dragName = null;
                       _delta = Offset.zero;
                     });
-                    if (name == null || d.distance < 12 || _baseRects.length < 2) return;
-                    final baseRect = _baseRects[name];
-                    if (baseRect == null) return;
-                    final center = baseRect.center + d;
-                    final others = [for (final e in _baseRects.entries) if (e.key != name) e.value.center];
-                    if (others.isEmpty) return;
-                    final avg = others.reduce((a, b) => a + b) / others.length.toDouble();
-                    final v = center - avg;
-                    final pos = v.dx.abs() >= v.dy.abs()
-                        ? (v.dx >= 0 ? 'auto-right' : 'auto-left')
-                        : (v.dy >= 0 ? 'auto-down' : 'auto-up');
+                    if (name == null) return;
+                    final pos = _proposedPos(name, d);
+                    if (pos == null) return;
                     widget.onArrange(name, pos);
                   },
                   child: ClipRRect(
@@ -403,7 +418,10 @@ class _DisplayArrangementCanvasState extends State<_DisplayArrangementCanvas> {
                         monitors: widget.monitors,
                         rects: _rects,
                         selected: selected,
+                        dragName: _dragName,
+                        dragBadge: dragPos != null ? _posBadge(dragPos) : null,
                         primary: scheme.primary,
+                        onPrimary: scheme.onPrimary,
                         surface: scheme.surfaceContainerHighest,
                         onSurface: scheme.onSurface,
                         outline: scheme.outlineVariant,
@@ -415,6 +433,27 @@ class _DisplayArrangementCanvasState extends State<_DisplayArrangementCanvas> {
             ),
           ),
         ),
+        if (widget.monitors.length >= 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final (pos, lbl) in [
+                  ('auto-left', tr('Left')),
+                  ('auto-right', tr('Right')),
+                  ('auto-up', tr('Above')),
+                  ('auto-down', tr('Below')),
+                ])
+                  TextButton(
+                    onPressed: widget.enabled && selected.isNotEmpty ? () => widget.onArrange(selected, pos) : null,
+                    child: Text(lbl),
+                  ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Text(
@@ -433,15 +472,21 @@ class _DisplayCanvasPainter extends CustomPainter {
     required this.rects,
     required this.selected,
     required this.primary,
+    required this.onPrimary,
     required this.surface,
     required this.onSurface,
     required this.outline,
+    this.dragName,
+    this.dragBadge,
   });
 
   final List<Map> monitors;
   final Map<String, Rect> rects;
   final String selected;
+  final String? dragName;
+  final String? dragBadge;
   final Color primary;
+  final Color onPrimary;
   final Color surface;
   final Color onSurface;
   final Color outline;
@@ -486,9 +531,32 @@ class _DisplayCanvasPainter extends CustomPainter {
         Offset(rect.left + (rect.width - tp.width) / 2, rect.top + (rect.height - tp.height) / 2),
       );
     }
+    if (dragName != null && dragBadge != null && rects[dragName!] != null) {
+      final rect = rects[dragName!]!;
+      final bp = TextPainter(
+        text: TextSpan(
+          text: dragBadge,
+          style: TextStyle(color: onPrimary, fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final bw = bp.width + 14;
+      final bh = 20.0;
+      final bx = (rect.center.dx - bw / 2).clamp(6.0, math.max(6.0, size.width - bw - 6.0)).toDouble();
+      final by = (rect.top > bh + 10 ? rect.top - bh - 6 : rect.bottom + 6).clamp(6.0, math.max(6.0, size.height - bh - 6.0)).toDouble();
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(bx, by, bw, bh), const Radius.circular(6)),
+        Paint()..color = primary.withValues(alpha: 0.94),
+      );
+      bp.paint(canvas, Offset(bx + 7, by + (bh - bp.height) / 2));
+    }
   }
 
   @override
   bool shouldRepaint(covariant _DisplayCanvasPainter old) =>
-      old.rects != rects || old.selected != selected || old.monitors != monitors;
+      old.rects != rects ||
+      old.selected != selected ||
+      old.monitors != monitors ||
+      old.dragName != dragName ||
+      old.dragBadge != dragBadge;
 }
