@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.19.1" date="2026-12-23">
+      <description>
+        <p>Add live drag snap-preview and keyboard placement buttons to Displays, one-click Hyprland animation presets (single-write), Alt+Left/Alt+Right navigation history, and 8-language translations.</p>
+      </description>
+    </release>
     <release version="0.19.0" date="2026-12-20">
       <description>
         <p>Add interactive Display arrangement canvas, Storage &amp; System Overview page, sidebar hide/pin/presets, and Navigation &amp; sidebar header legend dialog.</p>
