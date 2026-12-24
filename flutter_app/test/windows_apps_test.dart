@@ -1,3 +1,5 @@
+import 'package:maprisma_manager/windows_portable.dart';
+
 import 'dart:io';
 
 import 'package:archive/archive.dart';
@@ -101,6 +103,78 @@ void main() {
       expect(manager.updates(data), isEmpty);
       manager.automatic = false;
       expect(manager.automatic, isFalse);
+    },
+  );
+
+  test(
+    'Restore preserves newer version, pauses updates and supports resume',
+    () async {
+      await install('v1.0.0');
+      await install('v2.0.0');
+      final old = manager.history().single;
+      expect(() => manager.restore(old, null), throwsStateError);
+      expect(manager.installed('mail'), 'v2.0.0');
+      manager.restore(old, 'v2.0.0');
+      expect(manager.installed('mail'), 'v1.0.0');
+      expect(manager.history().single.tag, 'v2.0.0');
+      expect(manager.paused('mail'), isTrue);
+      final next = (
+        name: 'Mail',
+        tag: 'v2.0.0',
+        uri: Uri.https(
+          'github.com',
+          '/maprisma/mail/releases/download/v2.0.0/package.zip',
+        ),
+      );
+      final data = (failed: 0, releases: [next]);
+      expect(manager.updates(data), isEmpty);
+      manager.resume('mail');
+      expect(manager.updates(data), [next]);
+      manager.remove('mail', 'v1.0.0');
+      expect(manager.history(), hasLength(2));
+      manager.restore(
+        manager.history().firstWhere((b) => b.tag == 'v2.0.0'),
+        null,
+      );
+      expect(manager.installed('mail'), 'v2.0.0');
+    },
+  );
+  test('Restore rejects unrelated folders and malformed receipts', () async {
+    await install('v1.0.0');
+    final source = manager.remove('mail', 'v1.0.0');
+    final backup = manager.history().single;
+    manager.folder('mail').createSync();
+    expect(() => manager.restore(backup, null), throwsStateError);
+    expect(source.existsSync(), isTrue);
+    File('${source.path}/${ManagedApps.marker}').writeAsStringSync('invalid');
+    expect(manager.history(), isEmpty);
+  });
+  test(
+    'Link, detect and forget a portable app without changing its files',
+    () async {
+      final links = PortableLinks(Directory('${temp.path}/managed'));
+      final exe = File('${temp.path}/maprisma_mail.exe')
+        ..writeAsStringSync('portable');
+      File('${temp.path}/data/flutter_assets/version.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"version":"1.2.3+4"}');
+      await links.add(exe.path);
+      File('${links.root.path}/Links/radio.txt').writeAsBytesSync([255]);
+      expect((await links.read()).single.version, '1.2.3');
+      links.forget('mail');
+      expect(await links.read(), isEmpty);
+      expect(exe.readAsStringSync(), 'portable');
+      await links.add(exe.path);
+      exe.deleteSync();
+      expect((await links.read()).single.missing, isTrue);
+      await expectLater(
+        links.add('${links.root.path}/maprisma.exe'),
+        throwsFormatException,
+      );
+      await expectLater(
+        links.add('${temp.path}/unrelated.exe'),
+        throwsFormatException,
+      );
     },
   );
 }

@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 import 'windows_catalog.dart';
 import 'windows_apps.dart';
+import 'windows_local_dialog.dart';
 
 const destinations = [
   (
@@ -247,12 +248,6 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                         ),
                       ),
                     ),
-                    if (manager?.backups.existsSync() == true)
-                      IconButton(
-                        tooltip: t('Open backups', 'Sicherungen anzeigen'),
-                        icon: const Icon(Icons.folder_copy_outlined),
-                        onPressed: () => open(manager!.backups.uri),
-                      ),
                     FutureBuilder(
                       future: catalog,
                       builder: (context, s) => IconButton(
@@ -268,6 +263,39 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                     ),
                   ],
                 ),
+                if (manager != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Builder(
+                      builder: (ctx) => OutlinedButton.icon(
+                        icon: const Icon(Icons.folder_copy_outlined),
+                        label: Text(
+                          t(
+                            'Local apps and backups',
+                            'Lokale Apps und Sicherungen',
+                          ),
+                        ),
+                        onPressed: busy != null
+                            ? null
+                            : () async {
+                                setState(() => busy = 'local');
+                                try {
+                                  await showDialog<void>(
+                                    context: ctx,
+                                    builder: (_) => LocalAppsDialog(
+                                      store: manager!,
+                                      t: t,
+                                      open: open,
+                                      catalog: catalog,
+                                    ),
+                                  );
+                                } finally {
+                                  if (mounted) setState(() => busy = null);
+                                }
+                              },
+                      ),
+                    ),
+                  ),
                 if (manager != null)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
@@ -601,6 +629,34 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                           : "${t('Installed', 'Installiert')} $current${update ? ' → ${release.tag}' : ''}",
                     ),
                     const SizedBox(height: 8),
+                    if (current != null && manager!.paused(repo))
+                      TextButton(
+                        onPressed: busy != null
+                            ? null
+                            : () {
+                                try {
+                                  manager!.resume(repo);
+                                  setState(() {});
+                                } on FileSystemException {
+                                  messenger.currentState?.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        t(
+                                          'Check folder permissions.',
+                                          'Ordnerrechte kontrollieren.',
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                        child: Text(
+                          t(
+                            'Updates paused - resume',
+                            'Updates pausiert - fortsetzen',
+                          ),
+                        ),
+                      ),
                     if (busy == repo)
                       LinearProgressIndicator(
                         value: progress == 0 || progress == 1 ? null : progress,

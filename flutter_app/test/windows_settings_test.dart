@@ -119,4 +119,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(dir.listSync(), isEmpty);
   });
+
+  testWidgets('Local apps opens offline and shows a restorable backup', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('settings-local-ui-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = ManagedApps(dir);
+    store.folder('mail').createSync();
+    store.executable('mail').createSync();
+    File('${store.folder("mail").path}/${ManagedApps.marker}')
+        .writeAsStringSync('{"repo":"mail","tag":"v1.0.0"}');
+    store.remove('mail', 'v1.0.0');
+    await tester.pumpWidget(
+      WindowsSettings(
+        createManager: () => store,
+        fetch: () async => (failed: 1, releases: <WinRelease>[]),
+      ),
+    );
+    await tester.tap(find.text('Maprisma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.folder_copy_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byIcon(Icons.add_link), findsOneWidget);
+    await tester.ensureVisible(find.byIcon(Icons.restore));
+    await tester.tap(find.byIcon(Icons.restore));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(
+      find.textContaining(RegExp(r'^(Restore|Wiederherstellen)$')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(store.installed('mail'), 'v1.0.0');
+  });
 }

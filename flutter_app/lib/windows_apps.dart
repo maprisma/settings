@@ -152,6 +152,8 @@ void unpack(String path, String digest, String destination) {
   }
 }
 
+typedef AppBackup = ({String repo, String tag, String path, DateTime date});
+
 class ManagedApps {
   ManagedApps(this.root, {this.download = downloadRelease});
   static ManagedApps? local() {
@@ -178,7 +180,9 @@ class ManagedApps {
       final repo = release.uri.pathSegments[1];
       if (!executables.containsKey(repo)) continue;
       final current = installed(repo);
-      if (current != null && newer(release.tag, current)) yield release;
+      if (current != null && !paused(repo) && newer(release.tag, current)) {
+        yield release;
+      }
     }
   }
 
@@ -196,16 +200,27 @@ class ManagedApps {
   static const marker = '.maprisma-settings.json';
 
   String? installed(String repo) {
+    return _receipt(folder(repo), repo);
+  }
+
+  String? _receipt(Directory dir, String repo) {
     try {
-      final dir = folder(repo);
       if (FileSystemEntity.typeSync(dir.path, followLinks: false) !=
               FileSystemEntityType.directory ||
-          !executable(repo).existsSync()) {
+          FileSystemEntity.typeSync(
+                p.join(dir.path, executables[repo]!),
+                followLinks: false,
+              ) !=
+              FileSystemEntityType.file) {
         return null;
       }
-      final info = jsonDecode(
-        File(p.join(dir.path, marker)).readAsStringSync(),
-      );
+      final receipt = File(p.join(dir.path, marker));
+      if (FileSystemEntity.typeSync(receipt.path, followLinks: false) !=
+              FileSystemEntityType.file ||
+          receipt.lengthSync() > 4096) {
+        return null;
+      }
+      final info = jsonDecode(receipt.readAsStringSync());
       if (info is Map &&
           info['repo'] == repo &&
           info['tag'] is String &&
@@ -234,9 +249,17 @@ class ManagedApps {
     if (installed(repo) != expected) throw StateError('App changed');
     final backups = Directory(p.join(root.path, 'Backups'))
       ..createSync(recursive: true);
-    return folder(repo).renameSync(
-      p.join(backups.path, '$repo-${DateTime.now().microsecondsSinceEpoch}'),
-    );
+    if (FileSystemEntity.typeSync(backups.path, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      throw StateError('Invalid backup directory');
+    }
+    var time = DateTime.now().microsecondsSinceEpoch;
+    String target;
+    do {
+      target = p.join(backups.path, '$repo-${time++}');
+    } while (FileSystemEntity.typeSync(target, followLinks: false) !=
+        FileSystemEntityType.notFound);
+    return folder(repo).renameSync(target);
   }
 
   Future<void> install(
@@ -244,7 +267,7 @@ class ManagedApps {
     WinRelease release,
     void Function(double) progress,
   ) async {
-    final dir = folder(repo);
+    folder(repo);
     final previous = installed(repo);
     if (release.name != windowsApps[repo] ||
         parseTag(release.tag) == null ||
@@ -264,25 +287,91 @@ class ManagedApps {
       }
       File(p.join(stage.path, marker))
           .writeAsStringSync(jsonEncode({'repo': repo, 'tag': release.tag}));
-      final backup = previous == null ? null : remove(repo, previous);
-      try {
-        if (FileSystemEntity.typeSync(dir.path, followLinks: false) !=
-            FileSystemEntityType.notFound) {
-          throw StateError('Folder occupied');
-        }
-        stage.renameSync(dir.path);
-      } catch (_) {
-        if (backup != null && !occupied(repo)) {
-          try {
-            backup.renameSync(dir.path);
-          } on FileSystemException {
-            // Preserve the original failure. The previous version stays in Backups.
-          }
-        }
-        rethrow;
-      }
+      _activate(repo, previous, stage);
     } finally {
       if (work.existsSync()) work.deleteSync(recursive: true);
+    }
+  }
+
+  void _activate(String repo, String? previous, Directory stage) {
+    final dir = folder(repo);
+    final backup = previous == null ? null : remove(repo, previous);
+    try {
+      if (FileSystemEntity.typeSync(dir.path, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw StateError('Folder occupied');
+      }
+      stage.renameSync(dir.path);
+    } catch (_) {
+      if (backup != null && !occupied(repo)) {
+        try {
+          backup.renameSync(dir.path);
+        } on FileSystemException {
+          // Preserve the original failure. The previous version stays in Backups.
+        }
+      }
+      rethrow;
+    }
+  }
+
+  static const _hold = '.pause-updates';
+  bool paused(String repo) =>
+      File(p.join(folder(repo).path, _hold)).existsSync();
+
+  void resume(String repo) {
+    if (installed(repo) != null && paused(repo)) {
+      File(p.join(folder(repo).path, _hold)).deleteSync();
+    }
+  }
+
+  List<AppBackup> history() {
+    final entries = <AppBackup>[];
+    if (FileSystemEntity.typeSync(backups.path, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      return entries;
+    }
+    for (final dir
+        in backups.listSync(followLinks: false).whereType<Directory>()) {
+      final name = p.basename(dir.path);
+      final pos = name.lastIndexOf('-');
+      if (pos <= 0) continue;
+      final repo = name.substring(0, pos);
+      final time = int.tryParse(name.substring(pos + 1));
+      if (!executables.containsKey(repo) ||
+          time == null ||
+          time < 0 ||
+          time > 8640000000000000000) {
+        continue;
+      }
+      final tag = _receipt(dir, repo);
+      if (tag != null) {
+        entries.add((
+          repo: repo,
+          tag: tag,
+          path: dir.path,
+          date: DateTime.fromMicrosecondsSinceEpoch(time),
+        ));
+      }
+    }
+    return entries..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  void restore(AppBackup selected, String? expected) {
+    final repo = selected.repo;
+    if (!history().contains(selected) ||
+        installed(repo) != expected ||
+        (expected == null && occupied(repo))) {
+      throw StateError('Backup or installation changed');
+    }
+    final source = Directory(selected.path);
+    final hold = File(p.join(source.path, _hold));
+    final created = !hold.existsSync();
+    if (created) hold.createSync(exclusive: true);
+    try {
+      _activate(repo, expected, source);
+    } catch (_) {
+      if (created && hold.existsSync()) hold.deleteSync();
+      rethrow;
     }
   }
 }
