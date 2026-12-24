@@ -1,0 +1,83 @@
+name: Settings Windows and Linux
+
+on:
+  push:
+    branches: [main, 'win/**']
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Test Flutter and build the Linux desktop app
+        working-directory: flutter_app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub --reporter expanded
+          flutter build linux --release --no-pub
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Test Windows shortcuts in an isolated folder
+        working-directory: flutter_app/windows
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /std:c++17 /EHsc test\app_links_test.cpp runner\app_links.cpp ole32.lib uuid.lib || exit /b 1
+          app_links_test.exe
+      - name: Test, build and verify x64 package
+        run: ./tools/build-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Maprisma-Settings-Windows-x64
+          path: flutter_app/build/Maprisma-Settings-Windows-x64.zip*
+          if-no-files-found: error
+
+  attach:
+    needs: [linux, windows]
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify published tag and all package versions
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: python3 tools/check-release.py --tag "$TAG"
+      - uses: actions/download-artifact@v4
+        with:
+          name: Maprisma-Settings-Windows-x64
+      - name: Attach verified files without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          sha256sum --check Maprisma-Settings-Windows-x64.zip.sha256
+          gh release upload "$TAG" Maprisma-Settings-Windows-x64.zip Maprisma-Settings-Windows-x64.zip.sha256
