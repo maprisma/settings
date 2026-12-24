@@ -10,6 +10,84 @@ import 'windows_catalog.dart';
 import 'windows_apps.dart';
 import 'windows_local_dialog.dart';
 import 'windows_dashboard.dart';
+import 'windows_hardware.dart';
+
+const sections = [
+  ('Windows', 'Windows', Icons.space_dashboard_outlined, <String>{}),
+  ('Maprisma', 'Maprisma', Icons.apps_outlined, <String>{}),
+  (
+    'Devices',
+    'Geräte',
+    Icons.devices_outlined,
+    {'display', 'sound', 'bluetooth', 'mousetouchpad'},
+  ),
+  ('Network', 'Netzwerk', Icons.wifi, {'network-wifi', 'network-status'}),
+  (
+    'Appearance',
+    'Darstellung',
+    Icons.palette_outlined,
+    {'personalization', 'easeofaccess-display', 'notifications'},
+  ),
+  (
+    'System',
+    'System',
+    Icons.settings_outlined,
+    {
+      'powersleep',
+      'storagesense',
+      'appsfeatures',
+      'startupapps',
+      'regionlanguage',
+      'dateandtime',
+      'privacy',
+      'windowsupdate',
+      'about',
+    },
+  ),
+];
+
+const appDetails = {
+  'maprisma': (
+    Icons.account_tree_outlined,
+    'Explore projects and work with AI',
+    'Projekte erkunden und mit KI arbeiten',
+  ),
+  'ai-monitor': (
+    Icons.auto_stories_outlined,
+    'Review your AI activity',
+    'KI-Aktivitäten ansehen',
+  ),
+  'radio': (
+    Icons.radio_outlined,
+    'Listen to stations worldwide',
+    'Radiosender weltweit hören',
+  ),
+  'bluetooth-monitor': (
+    Icons.bluetooth_searching,
+    'Monitor Bluetooth devices',
+    'Bluetooth-Geräte überwachen',
+  ),
+  'chords': (
+    Icons.music_note_outlined,
+    'Identify chords in songs',
+    'Akkorde in Musik erkennen',
+  ),
+  'llm-monitor': (
+    Icons.memory,
+    'Monitor local AI models',
+    'Lokale KI-Modelle überwachen',
+  ),
+  'mail': (
+    Icons.mail_outline,
+    'Read and organize email',
+    'E-Mails lesen und organisieren',
+  ),
+  'wlan-monitor': (
+    Icons.wifi,
+    'Monitor wireless networks',
+    'WLAN-Netze überwachen',
+  ),
+};
 
 const destinations = [
   (
@@ -119,13 +197,164 @@ class WindowsSettings extends StatefulWidget {
 }
 
 class _WindowsSettingsState extends State<WindowsSettings> {
-  bool apps = false;
+  int section = 0;
+  bool get apps => section == 1;
+  int filter = 0;
+  ThemeMode appearance = ThemeMode.system;
+  File? get preference =>
+      manager == null ? null : File('${manager!.root.path}/appearance.txt');
+
+  void setAppearance(ThemeMode mode) {
+    try {
+      final file = preference;
+      if (file == null) throw const FileSystemException();
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(mode.name);
+    } on FileSystemException {
+      messenger.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              'Theme applies to this session only.',
+              'Design gilt nur für diese Sitzung.',
+            ),
+          ),
+        ),
+      );
+    }
+    setState(() => appearance = mode);
+  }
+
+  Widget themePicker() => PopupMenuButton<ThemeMode>(
+    tooltip: t('Settings theme', 'Design der Einstellungen'),
+    initialValue: appearance,
+    onSelected: setAppearance,
+    icon: Icon(switch (appearance) {
+      ThemeMode.system => Icons.brightness_auto_outlined,
+      ThemeMode.light => Icons.light_mode_outlined,
+      ThemeMode.dark => Icons.dark_mode_outlined,
+    }),
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: ThemeMode.system,
+        child: Text(t('Use Windows theme', 'Windows-Design übernehmen')),
+      ),
+      PopupMenuItem(value: ThemeMode.light, child: Text(t('Light', 'Hell'))),
+      PopupMenuItem(value: ThemeMode.dark, child: Text(t('Dark', 'Dunkel'))),
+    ],
+  );
+
+  Widget navigation(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 24, 12, 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 4, 22),
+            child: Row(
+              children: [
+                Icon(Icons.tune, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    t('Settings', 'Einstellungen'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (int i = 0; i < sections.length; i++) ...[
+            if (i == 2) const Divider(height: 28),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                selected: section == i,
+                selectedTileColor: colors.secondaryContainer,
+                selectedColor: colors.onSecondaryContainer,
+                leading: Icon(sections[i].$3, size: 21),
+                title: Text(t(sections[i].$1, sections[i].$2)),
+                onTap: () => selectSection(i),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget header(BuildContext context, bool wide) => Row(
+    children: [
+      Expanded(
+        child: wide
+            ? Text(
+                section == 0
+                    ? t('Overview', 'Übersicht')
+                    : section == 1
+                    ? t('Maprisma apps', 'Maprisma-Apps')
+                    : t(sections[section].$1, sections[section].$2),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              )
+            : DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  isExpanded: true,
+                  value: section,
+                  onChanged: (v) {
+                    if (v != null) selectSection(v);
+                  },
+                  items: [
+                    for (int i = 0; i < sections.length; i++)
+                      DropdownMenuItem(
+                        value: i,
+                        child: Text(t(sections[i].$1, sections[i].$2)),
+                      ),
+                  ],
+                ),
+              ),
+      ),
+      themePicker(),
+    ],
+  );
+
+  Widget filters() => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      for (final item in [
+        (0, t('All', 'Alle')),
+        (1, t('Installed', 'Installiert')),
+        (2, t('Available', 'Verfügbar')),
+        (3, 'Updates'),
+      ])
+        ChoiceChip(
+          showCheckmark: false,
+          selected: filter == item.$1,
+          label: Text(item.$2),
+          onSelected: (_) => setState(() => filter = item.$1),
+        ),
+    ],
+  );
+
   String query = '';
   Future<Catalog>? catalog;
   Future<Catalog>? overview;
   @override
   void initState() {
     super.initState();
+    try {
+      final name = preference?.readAsStringSync().trim();
+      appearance =
+          ThemeMode.values.where((v) => v.name == name).firstOrNull ??
+          ThemeMode.system;
+    } on FileSystemException {
+      /* New profile. */
+    }
     final store = manager;
     if (store != null &&
         windowsApps.keys.any((repo) => store.installed(repo) != null)) {
@@ -133,8 +362,9 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     }
   }
 
-  void selectTab(bool value) => setState(() {
-    apps = value;
+  void selectSection(int value) => setState(() {
+    section = value;
+    filter = 0;
     search.clear();
     query = '';
     if (apps) catalog ??= checkCatalog();
@@ -186,6 +416,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     supportedLocales: const [Locale('en'), Locale('de')],
     debugShowCheckedModeBanner: false,
     title: 'Maprisma Settings',
+    themeMode: appearance,
     theme: light,
     darkTheme: dark,
     home: Scaffold(
@@ -200,203 +431,233 @@ class _WindowsSettingsState extends State<WindowsSettings> {
           }),
         },
         child: LayoutBuilder(
-          builder: (context, c) => ListView(
-            padding: EdgeInsets.symmetric(
-              vertical: 20,
-              horizontal: c.maxWidth > 960 ? (c.maxWidth - 920) / 2 : 20,
-            ),
-            children: [
-              const Text(
-                'Maprisma Settings',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 18),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(
-                    value: false,
-                    label: Text('Windows'),
-                    icon: Icon(Icons.desktop_windows_outlined),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text('Maprisma'),
-                    icon: Icon(Icons.apps),
-                  ),
-                ],
-                showSelectedIcon: false,
-                selected: {apps},
-                onSelectionChanged: (v) => selectTab(v.single),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                focusNode: focus,
-                controller: search,
-                onChanged: (s) =>
-                    setState(() => query = s.trim().toLowerCase()),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: t('Search', 'Suchen'),
-                  suffixIcon: query.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: t('Clear', 'Löschen'),
-                          icon: const Icon(Icons.close),
-                          onPressed: () => setState(() {
-                            search.clear();
-                            query = '';
-                          }),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              if (apps) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t(
-                          'Windows x64 - Only apps installed here are managed.',
-                          'Windows x64 - Nur hier installierte Apps werden verwaltet.',
-                        ),
+          builder: (context, c) {
+            final wide = c.maxWidth >= 760;
+            return Row(
+              children: [
+                if (wide) SizedBox(width: 206, child: navigation(context)),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 16, 0),
+                        child: header(context, wide),
                       ),
-                    ),
-                    FutureBuilder(
-                      future: catalog,
-                      builder: (context, s) => IconButton(
-                        tooltip: t(
-                          'Refresh (15 min cache)',
-                          'Aktualisieren (15 Min. Cache)',
-                        ),
-                        onPressed: s.connectionState == ConnectionState.waiting
-                            ? null
-                            : () => setState(() => catalog = checkCatalog()),
-                        icon: const Icon(Icons.refresh),
-                      ),
-                    ),
-                  ],
-                ),
-                if (manager != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Builder(
-                      builder: (ctx) => OutlinedButton.icon(
-                        icon: const Icon(Icons.folder_copy_outlined),
-                        label: Text(
-                          t(
-                            'Local apps and backups',
-                            'Lokale Apps und Sicherungen',
+                      Expanded(
+                        child: ListView(
+                          key: ValueKey(section),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 16,
+                            horizontal: 20,
                           ),
-                        ),
-                        onPressed: busy != null
-                            ? null
-                            : () async {
-                                setState(() => busy = 'local');
-                                try {
-                                  await showDialog<void>(
-                                    context: ctx,
-                                    builder: (_) => LocalAppsDialog(
-                                      store: manager!,
-                                      t: t,
-                                      open: open,
-                                      catalog: catalog,
+                          children: [
+                            TextField(
+                              focusNode: focus,
+                              controller: search,
+                              onChanged: (s) => setState(
+                                () => query = s.trim().toLowerCase(),
+                              ),
+                              decoration: InputDecoration(
+                                prefixIcon: const Icon(Icons.search),
+                                hintText: t('Search', 'Suchen'),
+                                suffixIcon: query.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: t('Clear', 'Löschen'),
+                                        icon: const Icon(Icons.close),
+                                        onPressed: () => setState(() {
+                                          search.clear();
+                                          query = '';
+                                        }),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            if (apps) ...[
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      t(
+                                        'Windows x64 - Only apps installed here are managed.',
+                                        'Windows x64 - Nur hier installierte Apps werden verwaltet.',
+                                      ),
                                     ),
-                                  );
-                                } finally {
-                                  if (mounted) setState(() => busy = null);
-                                }
-                              },
-                      ),
-                    ),
-                  ),
-                if (manager != null)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: manager!.automatic,
-                    title: Text(
-                      t(
-                        'Automatically update managed apps on the next catalog check',
-                        'Verwaltete Apps bei der nächsten Katalogprüfung automatisch aktualisieren',
-                      ),
-                    ),
-                    subtitle: Text(
-                      t(
-                        'Close apps first. Previous versions stay in Backups.',
-                        'Apps vorher schließen. Vorherige Versionen bleiben in den Sicherungen.',
-                      ),
-                    ),
-                    onChanged: busy != null
-                        ? null
-                        : (value) {
-                            try {
-                              manager!.automatic = value == true;
-                              setState(() {});
-                            } on FileSystemException {
-                              messenger.currentState?.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    t(
-                                      'Could not save this setting.',
-                                      'Einstellung konnte nicht gespeichert werden.',
+                                  ),
+                                  FutureBuilder(
+                                    future: catalog,
+                                    builder: (context, s) => IconButton(
+                                      tooltip: t(
+                                        'Refresh (15 min cache)',
+                                        'Aktualisieren (15 Min. Cache)',
+                                      ),
+                                      onPressed:
+                                          s.connectionState ==
+                                              ConnectionState.waiting
+                                          ? null
+                                          : () => setState(
+                                              () => catalog = checkCatalog(),
+                                            ),
+                                      icon: const Icon(Icons.refresh),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (manager != null)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Builder(
+                                    builder: (ctx) => OutlinedButton.icon(
+                                      icon: const Icon(
+                                        Icons.folder_copy_outlined,
+                                      ),
+                                      label: Text(
+                                        t(
+                                          'Local apps and backups',
+                                          'Lokale Apps und Sicherungen',
+                                        ),
+                                      ),
+                                      onPressed: busy != null
+                                          ? null
+                                          : () async {
+                                              setState(() => busy = 'local');
+                                              try {
+                                                await showDialog<void>(
+                                                  context: ctx,
+                                                  builder: (_) =>
+                                                      LocalAppsDialog(
+                                                        store: manager!,
+                                                        t: t,
+                                                        open: open,
+                                                        catalog: catalog,
+                                                      ),
+                                                );
+                                              } finally {
+                                                if (mounted)
+                                                  setState(() => busy = null);
+                                              }
+                                            },
                                     ),
                                   ),
                                 ),
-                              );
-                            }
-                          },
-                  ),
-                FutureBuilder<Catalog>(
-                  future: catalog,
-                  builder: (context, s) {
-                    final data = s.data;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (s.connectionState != ConnectionState.done)
-                          const LinearProgressIndicator(),
-                        if (s.connectionState == ConnectionState.done &&
-                            (data == null || data.failed > 0))
-                          Text(
-                            t(
-                              'Check your connection or retry later. Some versions may be out of date.',
-                              'Einige Versionen konnten nicht geprüft werden. Später erneut versuchen.',
-                            ),
-                          ),
-                        appList(data),
-                      ],
-                    );
-                  },
-                ),
-              ] else ...[
-                if (query.isEmpty)
-                  WindowsDashboard(
-                    store: manager,
-                    t: t,
-                    catalog: catalog ?? overview,
-                    showApps: () => selectTab(true),
-                    open: open,
-                  ),
-                Text(
-                  t(
-                    'Opens the corresponding page in Windows Settings.',
-                    'Öffnet die passende Seite in den Windows-Einstellungen.',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                tiles([
-                  for (final d in destinations)
-                    if ('${d.$1} ${d.$2} ${d.$5}'.toLowerCase().contains(query))
-                      tile(
-                        t(d.$1, d.$2),
-                        null,
-                        d.$4,
-                        Uri.parse('ms-settings:${d.$3}'),
+                              if (manager != null)
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  value: manager!.automatic,
+                                  title: Text(
+                                    t(
+                                      'Automatically update managed apps on the next catalog check',
+                                      'Verwaltete Apps bei der nächsten Katalogprüfung automatisch aktualisieren',
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    t(
+                                      'Close apps first. Previous versions stay in Backups.',
+                                      'Apps vorher schließen. Vorherige Versionen bleiben in den Sicherungen.',
+                                    ),
+                                  ),
+                                  onChanged: busy != null
+                                      ? null
+                                      : (value) {
+                                          try {
+                                            manager!.automatic = value == true;
+                                            setState(() {});
+                                          } on FileSystemException {
+                                            messenger.currentState
+                                                ?.showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      t(
+                                                        'Could not save this setting.',
+                                                        'Einstellung konnte nicht gespeichert werden.',
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                          }
+                                        },
+                                ),
+                              if (manager != null) filters(),
+                              const SizedBox(height: 8),
+                              FutureBuilder<Catalog>(
+                                future: catalog,
+                                builder: (context, s) {
+                                  final data = s.data;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (s.connectionState !=
+                                          ConnectionState.done)
+                                        const LinearProgressIndicator(),
+                                      if (s.connectionState ==
+                                              ConnectionState.done &&
+                                          (data == null || data.failed > 0))
+                                        Text(
+                                          t(
+                                            'Check your connection or retry later. Some versions may be out of date.',
+                                            'Einige Versionen konnten nicht geprüft werden. Später erneut versuchen.',
+                                          ),
+                                        ),
+                                      appList(data),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ] else ...[
+                              if (query.isEmpty &&
+                                  const [2, 3, 5].contains(section))
+                                HardwareCard(
+                                  key: ValueKey(section),
+                                  page: switch (section) {
+                                    2 => 'devices',
+                                    3 => 'radios',
+                                    _ => 'power',
+                                  },
+                                  t: t,
+                                  open: open,
+                                ),
+                              if (section == 0 && query.isEmpty)
+                                WindowsDashboard(
+                                  store: manager,
+                                  t: t,
+                                  catalog: catalog ?? overview,
+                                  showApps: () => selectSection(1),
+                                  open: open,
+                                ),
+                              Text(
+                                t(
+                                  'Opens the corresponding page in Windows Settings.',
+                                  'Öffnet die passende Seite in den Windows-Einstellungen.',
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              tiles([
+                                for (final d in destinations)
+                                  if (section == 0 ||
+                                      sections[section].$4.contains(d.$3))
+                                    if ('${d.$1} ${d.$2} ${d.$5}'
+                                        .toLowerCase()
+                                        .contains(query))
+                                      tile(
+                                        t(d.$1, d.$2),
+                                        null,
+                                        d.$4,
+                                        Uri.parse('ms-settings:${d.$3}'),
+                                      ),
+                              ]),
+                            ],
+                          ],
+                        ),
                       ),
-                ]),
+                    ],
+                  ),
+                ),
               ],
-            ],
-          ),
+            );
+          },
         ),
       ),
     ),
@@ -577,6 +838,13 @@ class _WindowsSettingsState extends State<WindowsSettings> {
           .contains(query)) {
         continue;
       }
+      final update =
+          current != null && release != null && newer(release.tag, current);
+      if ((filter == 1 && current == null) ||
+          (filter == 2 && current != null) ||
+          (filter == 3 && !update))
+        continue;
+      final detail = appDetails[repo] ?? (Icons.apps, entry.value, entry.value);
       if (manager == null) {
         items.add(
           tile(
@@ -588,8 +856,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         );
         continue;
       }
-      final update =
-          current != null && release != null && newer(release.tag, current);
+
       items.add(
         Builder(
           builder: (context) {
@@ -608,6 +875,11 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                   children: [
                     Row(
                       children: [
+                        CircleAvatar(
+                          radius: 18,
+                          child: Icon(detail.$1, size: 20),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             entry.value,
@@ -646,6 +918,11 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                         ),
                       ],
                     ),
+                    Text(
+                      t(detail.$2, detail.$3),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       current == null
                           ? release!.tag
@@ -703,9 +980,16 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         ),
       );
     }
-    if (items.isEmpty && (data == null || data.failed > 0) && query.isEmpty) {
+    if (items.isEmpty &&
+        (data == null || (data.failed > 0 && filter == 0)) &&
+        query.isEmpty) {
       return const SizedBox.shrink();
     }
+    if (items.isEmpty && filter == 3 && query.isEmpty && data?.failed == 0)
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(t('No updates available', 'Keine Updates verfügbar')),
+      );
     return tiles(items);
   }
 

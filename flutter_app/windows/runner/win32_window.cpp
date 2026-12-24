@@ -7,6 +7,22 @@
 
 namespace {
 
+constexpr wchar_t kSettingsKey[] = L"Software\\Maprisma\\Settings";
+constexpr wchar_t kPlacement[] = L"WindowPlacement";
+
+void SavePlacement(HWND window) {
+  WINDOWPLACEMENT saved{};
+  saved.length = sizeof(saved);
+  if (!GetWindowPlacement(window, &saved)) return;
+  saved.showCmd = (saved.showCmd == SW_SHOWMAXIMIZED ||
+                   (saved.flags & WPF_RESTORETOMAXIMIZED))
+                      ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  saved.flags = 0;
+  RegSetKeyValueW(HKEY_CURRENT_USER, kSettingsKey, kPlacement, REG_BINARY,
+                  &saved, sizeof(saved));
+}
+
+
 /// Window attribute that enables dark mode window decorations.
 ///
 /// Redefined in case the developer's machine has a Windows SDK older than
@@ -150,6 +166,18 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
+  WINDOWPLACEMENT saved{};
+  DWORD bytes = sizeof(saved);
+  if (RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, kPlacement, RRF_RT_REG_BINARY,
+                   nullptr, &saved, &bytes) == ERROR_SUCCESS &&
+      bytes == sizeof(saved) && saved.length == sizeof(saved) &&
+      (saved.showCmd == SW_SHOWNORMAL || saved.showCmd == SW_SHOWMAXIMIZED) &&
+      saved.flags == 0 &&
+      static_cast<long long>(saved.rcNormalPosition.right) - saved.rcNormalPosition.left >= 360 &&
+      static_cast<long long>(saved.rcNormalPosition.bottom) - saved.rcNormalPosition.top >= 320 &&
+      SetWindowPlacement(window_handle_, &saved)) {
+    return true;
+  }
   return ShowWindow(window_handle_, SW_SHOWNORMAL);
 }
 
@@ -179,7 +207,12 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_ENDSESSION:
+      if (wparam) SavePlacement(hwnd);
+      break;
+
     case WM_DESTROY:
+      SavePlacement(hwnd);
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {
