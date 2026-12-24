@@ -9,6 +9,7 @@ import 'theme.dart';
 import 'windows_catalog.dart';
 import 'windows_apps.dart';
 import 'windows_local_dialog.dart';
+import 'windows_dashboard.dart';
 
 const destinations = [
   (
@@ -121,6 +122,23 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   bool apps = false;
   String query = '';
   Future<Catalog>? catalog;
+  Future<Catalog>? overview;
+  @override
+  void initState() {
+    super.initState();
+    final store = manager;
+    if (store != null &&
+        windowsApps.keys.any((repo) => store.installed(repo) != null)) {
+      overview = widget.fetch();
+    }
+  }
+
+  void selectTab(bool value) => setState(() {
+    apps = value;
+    search.clear();
+    query = '';
+    if (apps) catalog ??= checkCatalog();
+  });
   final focus = FocusNode();
   final search = TextEditingController();
   final messenger = GlobalKey<ScaffoldMessengerState>();
@@ -208,12 +226,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                 ],
                 showSelectedIcon: false,
                 selected: {apps},
-                onSelectionChanged: (v) => setState(() {
-                  apps = v.single;
-                  search.clear();
-                  query = '';
-                  if (apps) catalog ??= checkCatalog();
-                }),
+                onSelectionChanged: (v) => selectTab(v.single),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -356,6 +369,14 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                   },
                 ),
               ] else ...[
+                if (query.isEmpty)
+                  WindowsDashboard(
+                    store: manager,
+                    t: t,
+                    catalog: catalog ?? overview,
+                    showApps: () => selectTab(true),
+                    open: open,
+                  ),
                 Text(
                   t(
                     'Opens the corresponding page in Windows Settings.',
@@ -386,7 +407,9 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   double progress = 0;
 
   Future<Catalog> checkCatalog() async {
-    final data = await widget.fetch();
+    final first = overview;
+    overview = null;
+    final data = await (first ?? widget.fetch());
     final store = manager;
     if (mounted && store != null && store.automatic) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {

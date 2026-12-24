@@ -130,3 +130,56 @@ class PortableLinks {
     return apps;
   }
 }
+
+/// Only inspect known executable names at the root and in Maprisma folders.
+/// Do not follow directory links, scan recursively or run discovered files.
+Future<List<File>> discoverPortable(
+  Directory managed, {
+  List<Directory>? locations,
+}) async {
+  final env = Platform.environment;
+  final roots =
+      locations ??
+      [
+        if (env['USERPROFILE'] case final String home) ...[
+          for (final name in ['Downloads', 'Desktop', 'Apps'])
+            Directory(p.join(home, name)),
+        ],
+        if (env['LOCALAPPDATA'] case final String local)
+          Directory(p.join(local, 'Programs')),
+        if (env['ProgramFiles'] case final String programs) Directory(programs),
+      ];
+  final found = <String, File>{};
+  final names = executables.values.map((name) => name.toLowerCase()).toSet();
+  Future<void> scan(Directory dir, int depth) async {
+    if (p.equals(dir.path, managed.path) ||
+        p.isWithin(managed.path, dir.path)) {
+      return;
+    }
+    try {
+      if (await FileSystemEntity.type(dir.path, followLinks: false) !=
+          FileSystemEntityType.directory) {
+        return;
+      }
+      await for (final entry in dir.list(followLinks: false)) {
+        final name = p.basename(entry.path).toLowerCase();
+        if (entry is File && names.contains(name)) {
+          found[p.normalize(entry.path)] = entry;
+        }
+        if (entry is Directory &&
+            depth < 2 &&
+            (name.startsWith('maprisma') ||
+                p.basename(dir.path).toLowerCase() == 'maprisma')) {
+          await scan(entry, depth + 1);
+        }
+      }
+    } on FileSystemException {
+      return;
+    }
+  }
+
+  for (final dir in roots) {
+    await scan(dir, 0);
+  }
+  return found.values.toList()..sort((a, b) => a.path.compareTo(b.path));
+}

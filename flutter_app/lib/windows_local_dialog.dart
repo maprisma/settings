@@ -26,6 +26,7 @@ class LocalAppsDialog extends StatefulWidget {
 class _LocalAppsDialogState extends State<LocalAppsDialog> {
   late final links = PortableLinks(widget.store.root);
   late Future<List<PortableApp>> portable = links.read();
+  late final discovered = discoverPortable(widget.store.root);
   bool working = false;
   String? error;
   String t(String en, String de) => widget.t(en, de);
@@ -185,6 +186,58 @@ class _LocalAppsDialogState extends State<LocalAppsDialog> {
                   builder: (context, data) => Column(
                     children: [
                       for (final app in s.data!) linked(app, data.data),
+                      FutureBuilder(
+                        future: discovered,
+                        builder: (context, found) {
+                          if (found.hasError) {
+                            return Text(
+                              t(
+                                'Automatic search unavailable.',
+                                'Automatische Suche nicht verfügbar.',
+                              ),
+                            );
+                          }
+                          if (!found.hasData) {
+                            return const LinearProgressIndicator();
+                          }
+                          final candidates = found.data!
+                              .where(
+                                (file) => !s.data!.any(
+                                  (app) =>
+                                      app.repo == links.repoFor(file.path) &&
+                                      !app.missing,
+                                ),
+                              )
+                              .toList();
+                          if (candidates.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t('Found on this PC', 'Auf diesem PC gefunden'),
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              for (final file in candidates)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(
+                                    windowsApps[links.repoFor(file.path)]!,
+                                  ),
+                                  subtitle: Text(file.path),
+                                  trailing: IconButton(
+                                    tooltip: t('Link', 'Verknüpfen'),
+                                    icon: const Icon(Icons.link),
+                                    onPressed: working
+                                        ? null
+                                        : () => run(() => links.add(file.path)),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
                     ],
                   ),
                 );

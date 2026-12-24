@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart';
+import 'package:maprisma_manager/windows_portable.dart';
+
 import 'dart:io';
 
 import 'package:maprisma_manager/windows_apps.dart';
@@ -152,6 +155,91 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    expect(store.installed('mail'), 'v1.0.0');
+  });
+
+  test(
+    'Discovery stays in common app folders, skips managed and unrelated copies',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('settings-discover-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final managed = Directory('${dir.path}/Maprisma-managed');
+      final expected = File(
+        '${dir.path}/Maprisma-Mail-Windows-x64/maprisma_mail.exe',
+      )..createSync(recursive: true);
+      File('${dir.path}/Other/maprisma.exe').createSync(recursive: true);
+      File('${managed.path}/maprisma.exe').createSync(recursive: true);
+      File('${dir.path}/unknown.exe').createSync();
+      final result = await discoverPortable(managed, locations: [dir, dir]);
+      expect(
+        FileSystemEntity.identicalSync(result.single.path, expected.path),
+        isTrue,
+      );
+    },
+  );
+  testWidgets('Dashboard reads the PC and changes sound only on interaction', (
+    tester,
+  ) async {
+    const channel = MethodChannel('maprisma/settings/system');
+    final bridge =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    bridge.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return {
+        'memory': 8589934592,
+        'free': 1073741824,
+        'capacity': 2147483648,
+        'volume': 0.5,
+        'muted': call.method == 'mute',
+      };
+    });
+    addTearDown(() => bridge.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(WindowsSettings(createManager: () => null));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('8.0 GiB RAM'), findsOneWidget);
+    expect(find.text('50%'), findsOneWidget);
+    expect(calls.single.method, 'snapshot');
+    await tester.tap(find.byIcon(Icons.volume_up));
+    await tester.pumpAndSettle();
+    expect(calls.last.method, 'mute');
+    expect(calls.last.arguments, true);
+    await tester.drag(find.byType(Slider), const Offset(70, 0));
+    await tester.pumpAndSettle();
+    expect(calls.last.method, 'volume');
+    expect(calls.last.arguments, isA<double>());
+  });
+  testWidgets('Dashboard shows pending managed updates without applying them', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('settings-overview-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = ManagedApps(dir);
+    store.folder('mail').createSync();
+    store.executable('mail').createSync();
+    File('${store.folder("mail").path}/${ManagedApps.marker}')
+        .writeAsStringSync('{"repo":"mail","tag":"v1.0.0"}');
+    store.automatic = true;
+    await tester.pumpWidget(
+      WindowsSettings(
+        createManager: () => store,
+        fetch: () async => (
+          failed: 0,
+          releases: [
+            (
+              name: 'Mail',
+              tag: 'v2.0.0',
+              uri: Uri.https(
+                'github.com',
+                '/maprisma/mail/releases/download/v2.0.0/package.zip',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp('1 [Uu]pdate')), findsOneWidget);
     expect(store.installed('mail'), 'v1.0.0');
   });
 }
