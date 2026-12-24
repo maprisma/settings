@@ -8,6 +8,7 @@ function Invoke-SettingsFlutter([string[]]$Arguments) {
 Push-Location (Join-Path $PSScriptRoot '../flutter_app')
 try {
   if (!$BundleOnly) {
+    & "$PSScriptRoot/test-shortcuts.ps1"
     Invoke-SettingsFlutter @('pub', 'get', '--enforce-lockfile')
     $tests = @(Get-ChildItem -LiteralPath test -Filter 'windows_*_test.dart' -File | ForEach-Object { "test/$($_.Name)" })
     if (!$tests.Count) { throw 'No Windows test files found' }

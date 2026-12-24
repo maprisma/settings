@@ -15,7 +15,11 @@ int wmain() {
   assert(SUCCEEDED(CoCreateGuid(&guid)) && StringFromGUID2(guid, name, 40));
   const auto dir = fs::temp_directory_path() / name;
   assert(fs::create_directory(dir));
-  const auto exe = dir / L"app.exe";
+  // CI often uses an 8.3 profile path. Exercise both spellings when available.
+  wchar_t short_dir[MAX_PATH]{};
+  const DWORD size = GetShortPathNameW(dir.c_str(), short_dir, MAX_PATH);
+  const auto target_dir = size && size < MAX_PATH ? fs::path(short_dir) : dir;
+  const auto exe = target_dir / L"app.exe";
   const auto file = dir / L"Maprisma Test.lnk";
   std::ofstream(exe) << "test";
   auto action = [&](const char* command) {

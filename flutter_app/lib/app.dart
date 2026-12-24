@@ -8,7 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart'
-    show tr, trf, configureLanguage, currentLanguage, languageNames, homeShort, saveScreenshot, saveScreenshotNote, screenshotFolder, screenshotNoteLimit;
+    show coreVersion, tr, trf, configureLanguage, currentLanguage, languageNames, homeShort, saveScreenshot, saveScreenshotNote, screenshotFolder, screenshotNoteLimit;
 import 'package:maprisma_ui/update.dart';
 import 'package:maprisma_ui/window.dart';
 import 'package:maprisma_ui/window_style.dart';
@@ -116,7 +116,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
             id: 'settings',
             repo: 'maprisma/settings',
             assetPrefix: 'Maprisma-Settings',
-            version: _readInstalledAppVersion(),
+            version: coreVersion,
           ),
           language: currentLanguage,
         );
@@ -132,25 +132,6 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     _windowPlace.start();
     _titlebar();
     _loadSettings();
-  }
-
-  static String _readInstalledAppVersion({String fallback = '0.18.12'}) {
-    try {
-      final exeDir = File(Platform.resolvedExecutable).parent.path;
-      final file = File('$exeDir/data/flutter_assets/version.json');
-      if (file.existsSync()) {
-        final decoded = jsonDecode(file.readAsStringSync());
-        if (decoded is Map) {
-          final raw = decoded['version'];
-          if (raw is String && raw.trim().isNotEmpty) {
-            return raw.trim().split('+').first;
-          }
-        }
-      }
-    } on Object {
-      // Fall back to compile-time fallback (e.g. under flutter_tester).
-    }
-    return fallback;
   }
 
   Future<void> _loadSettings() async {

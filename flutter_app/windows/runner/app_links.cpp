@@ -6,10 +6,30 @@
 
 using Microsoft::WRL::ComPtr;
 
+namespace {
+// Explorer expands short profile paths when saving links. Expand the existing
+// prefix even after an uninstall has moved the app directory to Backups.
+std::wstring LongTarget(const std::wstring& input) {
+  namespace fs = std::filesystem;
+  fs::path current = fs::path(input).lexically_normal().make_preferred();
+  fs::path suffix;
+  while (current.has_relative_path()) {
+    wchar_t buffer[MAX_PATH]{};
+    const DWORD size = GetLongPathNameW(current.c_str(), buffer, MAX_PATH);
+    if (size && size < MAX_PATH) {
+      return suffix.empty() ? buffer : (fs::path(buffer) / suffix).wstring();
+    }
+    suffix = suffix.empty() ? current.filename() : current.filename() / suffix;
+    current = current.parent_path();
+  }
+  return input;
+}
+}  // namespace
+
 LinkState ManageLink(const std::wstring& directory, const std::wstring& title,
                      const std::wstring& input, const std::string& action) {
   namespace fs = std::filesystem;
-  const auto target = fs::path(input).lexically_normal().make_preferred().wstring();
+  const auto target = LongTarget(input);
   if (!fs::path(target).is_absolute() || title.size() > 128 ||
       directory.empty() || target.empty() || title.empty() ||
       title.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -") !=

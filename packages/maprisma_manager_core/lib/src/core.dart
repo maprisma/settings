@@ -49,7 +49,25 @@ import 'system_apps.dart';
 import 'time_lang.dart';
 import 'voice.dart';
 
-const coreVersion = '0.19.1';
+/// The CLI lives under bin/ and Flutter lives at the bundle root.
+final String coreVersion = _bundleVersion();
+
+String _bundleVersion() {
+  final dir = File(Platform.resolvedExecutable).parent;
+  final root = dir.path.endsWith('${Platform.pathSeparator}bin') ? dir.parent : dir;
+  try {
+    final metadata = jsonDecode(File('${root.path}/data/flutter_assets/version.json').readAsStringSync());
+    if (metadata is Map && metadata['version'] is String) {
+      final value = (metadata['version'] as String).trim().split('+').first;
+      if (value.isNotEmpty) return value;
+    }
+  } on FileSystemException {
+    // Source runs and standalone test binaries have no Flutter bundle.
+  } on FormatException {
+    // Do not guess the installed version from malformed metadata.
+  }
+  return const String.fromEnvironment('MAPRISMA_SETTINGS_VERSION', defaultValue: 'unknown');
+}
 
 /// How long a fetch counts as fresh (plan: "fetch at most every 30 min unless forced").
 const fetchInterval = Duration(minutes: 30);

@@ -20,7 +20,7 @@ def versions(root: Path) -> dict[str, str]:
     match = re.search(r'^  maprisma_manager_core:\n(?:^    .*\n)*?^    version: "([^"]+)"', lock, re.M)
     if not match:
         raise ValueError("Missing Settings core lock entry")
-    result["flutter_app/pubspec.lock"] = match[1]
+    result["flutter_app/pubspec.lock"] = match[1].split("+", 1)[0]
     packages = tomllib.loads((root / "bar/Cargo.lock").read_text(encoding="utf-8"))["package"]
     for member in ("applet", "tray"):
         path = f"bar/{member}/Cargo.toml"
