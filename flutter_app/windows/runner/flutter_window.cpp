@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 #include "system_controls.h"
+#include "shell_actions.h"
 
 #include <optional>
 
@@ -26,6 +27,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  RegisterShellActions(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterSystemControls(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -54,6 +56,11 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DESTROY) ClearUpdateNotice(hwnd);
+  if (message == kUpdateNotice && flutter_controller_ && flutter_controller_->engine()) {
+    HandleUpdateNotice(hwnd, wparam, lparam, flutter_controller_->engine()->messenger());
+    return 0;
+  }
   if (message == kDeviceReady) {
     FinishDeviceRequest(wparam);
     return 0;
@@ -70,7 +77,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   switch (message) {
     case WM_FONTCHANGE:
-      flutter_controller_->engine()->ReloadSystemFonts();
+      if (flutter_controller_ && flutter_controller_->engine()) {
+        flutter_controller_->engine()->ReloadSystemFonts();
+      }
       break;
   }
 

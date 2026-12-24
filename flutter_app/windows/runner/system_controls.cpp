@@ -230,6 +230,23 @@ void FinishDeviceRequest(WPARAM id) {
 
 void CancelDeviceRequests() { pending.clear(); }
 
+void RunWindowsTask(HWND window,
+                    std::unique_ptr<flutter::MethodResult<EncodableValue>> result,
+                    std::function<EncodableValue()> operation) {
+  const auto id = ++next_request;
+  std::packaged_task<EncodableValue()> task(std::move(operation));
+  pending.emplace(id, Pending{std::move(result), task.get_future()});
+  try {
+    std::thread([window, id, work = std::move(task)]() mutable {
+      work();
+      PostMessageW(window, kDeviceReady, id, 0);
+    }).detach();
+  } catch (const std::system_error&) {
+    pending.at(id).reply->Error("devices", "Worker unavailable");
+    pending.erase(id);
+  }
+}
+
 void RegisterSystemControls(flutter::BinaryMessenger* messenger, HWND window) {
   flutter::MethodChannel<EncodableValue> channel(
       messenger, "maprisma/settings/system",
@@ -240,21 +257,10 @@ void RegisterSystemControls(flutter::BinaryMessenger* messenger, HWND window) {
       return;
     }
     if (call.method_name() == "devices" || call.method_name() == "radios") {
-      const auto id = ++next_request;
       const bool wireless = call.method_name() == "radios";
       const auto arg = call.arguments() ? *call.arguments() : EncodableValue();
-      std::packaged_task<EncodableValue()> task(
-          [wireless, arg] { return ReadDevices(wireless, arg); });
-      pending.emplace(id, Pending{std::move(result), task.get_future()});
-      try {
-        std::thread([window, id, work = std::move(task)]() mutable {
-          work();
-          PostMessageW(window, kDeviceReady, id, 0);
-        }).detach();
-      } catch (const std::system_error&) {
-        pending.at(id).reply->Error("devices", "Worker unavailable");
-        pending.erase(id);
-      }
+      RunWindowsTask(window, std::move(result),
+                     [wireless, arg] { return ReadDevices(wireless, arg); });
       return;
     }
     auto audio = DefaultOutput();

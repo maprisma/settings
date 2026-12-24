@@ -177,8 +177,12 @@ class ManagedApps {
 
   Iterable<WinRelease> updates(Catalog catalog) sync* {
     for (final release in catalog.releases) {
-      final repo = release.uri.pathSegments[1];
-      if (!executables.containsKey(repo)) continue;
+      final parts = release.uri.pathSegments;
+      if (parts.length < 2 || parts.first != 'maprisma') continue;
+      final repo = parts[1];
+      if (!executables.containsKey(repo) || windowsApps[repo] != release.name) {
+        continue;
+      }
       final current = installed(repo);
       if (current != null && !paused(repo) && newer(release.tag, current)) {
         yield release;

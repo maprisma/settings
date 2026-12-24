@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'windows_shell.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -318,6 +322,20 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                 ),
               ),
       ),
+      if (Platform.isWindows)
+        IconButton(
+          icon: const Icon(Icons.add_to_home_screen_outlined),
+          tooltip: t('Settings shortcuts', 'Verknüpfungen für Einstellungen'),
+          onPressed: busy == null
+              ? () => shortcuts(
+                  context,
+                  AppShortcuts(
+                    'Maprisma Settings',
+                    Platform.resolvedExecutable,
+                  ),
+                )
+              : null,
+        ),
       themePicker(),
     ],
   );
@@ -344,6 +362,224 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   String query = '';
   Future<Catalog>? catalog;
   Future<Catalog>? overview;
+  UpdateNotices? notices;
+  String? batchStatus;
+
+  void setupNotices(ManagedApps store) {
+    final service = UpdateNotices(
+      store,
+      widget.fetch,
+      (names) async {
+        if (!mounted) return false;
+        final text = t(
+          'Updates available for ${names.join(", ")}',
+          'Updates verfügbar für ${names.join(", ")}',
+        );
+        try {
+          if (await shellChannel.invokeMethod<bool>('notify', {'text': text}) ==
+              true) {
+            return true;
+          }
+        } on Exception {
+          /* Fall back to the in-app notice. */
+        }
+        if (!mounted || messenger.currentState == null) return false;
+        messenger.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(text),
+            action: SnackBarAction(label: 'Updates', onPressed: showUpdates),
+          ),
+        );
+        return true;
+      },
+      (data) {
+        if (!mounted || busy != null) return false;
+        setState(() {
+          if (catalog == null) {
+            overview = Future.value(data);
+          } else {
+            catalog = Future.value(data);
+          }
+        });
+        return true;
+      },
+    );
+    notices = service;
+    shellChannel.setMethodCallHandler((call) async {
+      if (call.method == 'showUpdates' && mounted) showUpdates();
+    });
+    service.schedule();
+    final initial = overview;
+    if (initial != null && service.enabled) {
+      initial.then((data) {
+        if (mounted && !(apps && store.automatic)) {
+          unawaited(service.check(data));
+        }
+      }, onError: (Object _) {});
+    }
+  }
+
+  void showUpdates() {
+    if (!mounted) return;
+    selectSection(1);
+    setState(() => filter = 3);
+  }
+
+  Future<void> shortcuts(BuildContext context, AppShortcuts links) async {
+    if (busy != null) return;
+    setState(() => busy = 'shortcuts');
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ShortcutDialog(links: links, t: t),
+      );
+    } finally {
+      if (mounted) setState(() => busy = null);
+    }
+  }
+
+  bool changingNotices = false;
+  Widget noticeOption() => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(t('Update notifications', 'Update-Benachrichtigungen')),
+    subtitle: Text(
+      t(
+        'Check hourly while Settings is open or minimized.',
+        'Stündlich prüfen, solange die Einstellungen geöffnet oder minimiert sind.',
+      ),
+    ),
+    value: notices!.enabled,
+    onChanged: busy != null || changingNotices
+        ? null
+        : (value) async {
+            setState(() => changingNotices = true);
+            try {
+              notices!.enable(value);
+              if (value) {
+                Catalog? data;
+                try {
+                  data = await catalog;
+                } on Exception {
+                  /* Retry directly. */
+                }
+                if (mounted) await notices!.check(data);
+              }
+            } on FileSystemException {
+              messenger.currentState?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    t(
+                      'Could not save notification preference.',
+                      'Benachrichtigungseinstellung konnte nicht gespeichert werden.',
+                    ),
+                  ),
+                ),
+              );
+            } finally {
+              if (mounted) setState(() => changingNotices = false);
+            }
+          },
+  );
+
+  Widget batchButton(BuildContext context, Catalog data) {
+    final pending = manager!.updates(data).toList();
+    if (pending.isEmpty && batchStatus == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: batchStatus != null
+            ? Text(batchStatus!)
+            : FilledButton.icon(
+                onPressed: busy != null
+                    ? null
+                    : () => confirmBatch(context, pending),
+                icon: const Icon(Icons.system_update_alt),
+                label: Text(
+                  '${t("Update all", "Alle aktualisieren")} (${pending.length})',
+                ),
+              ),
+      ),
+    );
+  }
+
+  Future<void> confirmBatch(
+    BuildContext context,
+    List<WinRelease> approved,
+  ) async {
+    if (busy != null) return;
+    setState(() => busy = 'confirm');
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(t('Update all', 'Alle aktualisieren')),
+          scrollable: true,
+          content: Text(
+            [
+              t(
+                'Close these apps first. Previous versions will be backed up. Paused and linked apps are skipped.',
+                'Diese Apps zuerst schließen. Vorherige Versionen werden gesichert. Pausierte und verknüpfte Apps werden übersprungen.',
+              ),
+              for (final r in approved) '${r.name}  →  ${r.tag}',
+            ].join('\n\n'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('Cancel', 'Abbrechen')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t('Update', 'Aktualisieren')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      final outcome = await updateBatch(manager!, approved, (r, value) {
+        if (!mounted) return;
+        final repo = r.uri.pathSegments[1];
+        if (busy != repo || value == 1 || value - progress >= 0.02) {
+          setState(() {
+            busy = repo;
+            progress = value;
+            batchStatus =
+                '${approved.indexOf(r) + 1}/${approved.length}  ·  ${r.name}  ${(value * 100).round()}%';
+          });
+        }
+      }, active: () => mounted);
+      if (!mounted) return;
+      final message = [
+        t(
+          '${outcome.updated.length} updated',
+          '${outcome.updated.length} aktualisiert',
+        ),
+        if (outcome.skipped.isNotEmpty)
+          t(
+            'Skipped: ${outcome.skipped.join(", ")}',
+            'Übersprungen: ${outcome.skipped.join(", ")}',
+          ),
+        if (outcome.failed.isNotEmpty)
+          t(
+            'Failed: ${outcome.failed.join(", ")}. Close these apps and try again.',
+            'Fehlgeschlagen: ${outcome.failed.join(", ")}. Apps schließen und erneut versuchen.',
+          ),
+      ].join('\n');
+      messenger.currentState?.showSnackBar(SnackBar(content: Text(message)));
+      if (outcome.updated.isNotEmpty) await notices?.clear();
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = null;
+          batchStatus = null;
+          progress = 0;
+        });
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -360,6 +596,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         windowsApps.keys.any((repo) => store.installed(repo) != null)) {
       overview = widget.fetch();
     }
+    if (store != null) setupNotices(store);
   }
 
   void selectSection(int value) => setState(() {
@@ -377,6 +614,8 @@ class _WindowsSettingsState extends State<WindowsSettings> {
 
   @override
   void dispose() {
+    if (notices != null) shellChannel.setMethodCallHandler(null);
+    notices?.dispose();
     focus.dispose();
     search.dispose();
     super.dispose();
@@ -533,51 +772,66 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                                                       ),
                                                 );
                                               } finally {
-                                                if (mounted)
+                                                if (mounted) {
                                                   setState(() => busy = null);
+                                                }
                                               }
                                             },
                                     ),
                                   ),
                                 ),
                               if (manager != null)
-                                CheckboxListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  controlAffinity:
-                                      ListTileControlAffinity.leading,
-                                  value: manager!.automatic,
+                                ExpansionTile(
+                                  tilePadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.settings_outlined),
                                   title: Text(
                                     t(
-                                      'Automatically update managed apps on the next catalog check',
-                                      'Verwaltete Apps bei der nächsten Katalogprüfung automatisch aktualisieren',
+                                      'Updates and notifications',
+                                      'Updates und Benachrichtigungen',
                                     ),
                                   ),
-                                  subtitle: Text(
-                                    t(
-                                      'Close apps first. Previous versions stay in Backups.',
-                                      'Apps vorher schließen. Vorherige Versionen bleiben in den Sicherungen.',
-                                    ),
-                                  ),
-                                  onChanged: busy != null
-                                      ? null
-                                      : (value) {
-                                          try {
-                                            manager!.automatic = value == true;
-                                            setState(() {});
-                                          } on FileSystemException {
-                                            messenger.currentState
-                                                ?.showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      t(
-                                                        'Could not save this setting.',
-                                                        'Einstellung konnte nicht gespeichert werden.',
+                                  children: [
+                                    CheckboxListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      controlAffinity:
+                                          ListTileControlAffinity.leading,
+                                      value: manager!.automatic,
+                                      title: Text(
+                                        t(
+                                          'Automatically update managed apps on the next catalog check',
+                                          'Verwaltete Apps bei der nächsten Katalogprüfung automatisch aktualisieren',
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        t(
+                                          'Close apps first. Previous versions stay in Backups.',
+                                          'Apps vorher schließen. Vorherige Versionen bleiben in den Sicherungen.',
+                                        ),
+                                      ),
+                                      onChanged: busy != null
+                                          ? null
+                                          : (value) {
+                                              try {
+                                                manager!.automatic =
+                                                    value == true;
+                                                setState(() {});
+                                              } on FileSystemException {
+                                                messenger.currentState
+                                                    ?.showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          t(
+                                                            'Could not save this setting.',
+                                                            'Einstellung konnte nicht gespeichert werden.',
+                                                          ),
+                                                        ),
                                                       ),
-                                                    ),
-                                                  ),
-                                                );
-                                          }
-                                        },
+                                                    );
+                                              }
+                                            },
+                                    ),
+                                    noticeOption(),
+                                  ],
                                 ),
                               if (manager != null) filters(),
                               const SizedBox(height: 8),
@@ -601,6 +855,8 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                                             'Einige Versionen konnten nicht geprüft werden. Später erneut versuchen.',
                                           ),
                                         ),
+                                      if (manager != null && data != null)
+                                        batchButton(context, data),
                                       appList(data),
                                     ],
                                   );
@@ -701,6 +957,10 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     if (busy != null) return;
     final store = manager!;
     final name = windowsApps[repo]!;
+    if (action == 'shortcuts') {
+      await shortcuts(context, AppShortcuts.managed(store, repo));
+      return;
+    }
     if (action == 'zip') {
       await open(release!.uri);
       return;
@@ -735,40 +995,51 @@ class _WindowsSettingsState extends State<WindowsSettings> {
           : installed == null
           ? t('Install', 'Installieren')
           : t('Update', 'Aktualisieren');
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('$verb · $name'),
-          content: SingleChildScrollView(
-            child: Text(
-              [
-                if (!remove)
-                  t(
-                    'Install ${release!.tag} from GitHub for this Windows account?',
-                    '${release.tag} von GitHub für dieses Windows-Konto installieren?',
-                  ),
-                store.folder(repo).path,
-                if (installed != null)
-                  t(
-                    'Close the app first. Its current folder will move to Backups.',
-                    'App zuerst schließen. Der bisherige Ordner wird nach Backups verschoben.',
-                  ),
-              ].join('\n\n'),
+      setState(() => busy = 'confirm');
+      bool? ok;
+      try {
+        ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('$verb · $name'),
+            content: SingleChildScrollView(
+              child: Text(
+                [
+                  if (!remove)
+                    t(
+                      'Install ${release!.tag} from GitHub for this Windows account?',
+                      '${release.tag} von GitHub für dieses Windows-Konto installieren?',
+                    ),
+                  store.folder(repo).path,
+                  if (remove)
+                    t(
+                      'Shortcuts created here will also be removed.',
+                      'Hier erstellte Verknüpfungen werden ebenfalls entfernt.',
+                    ),
+                  if (installed != null)
+                    t(
+                      'Close the app first. Its current folder will move to Backups.',
+                      'App zuerst schließen. Der bisherige Ordner wird nach Backups verschoben.',
+                    ),
+                ].join('\n\n'),
+              ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(t('Cancel', 'Abbrechen')),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(verb),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(t('Cancel', 'Abbrechen')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(verb),
-            ),
-          ],
-        ),
-      );
-      if (ok != true || !mounted || busy != null) return;
+        );
+      } finally {
+        if (mounted) setState(() => busy = null);
+      }
+      if (ok != true || !mounted) return;
     }
     setState(() {
       busy = repo;
@@ -779,6 +1050,19 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         await store.launch(repo);
       } else if (remove) {
         store.remove(repo, installed!);
+        final cleaned = await AppShortcuts.managed(store, repo).removeOwned();
+        if (!cleaned && mounted) {
+          messenger.currentState?.showSnackBar(
+            SnackBar(
+              content: Text(
+                t(
+                  'Check for leftover shortcuts.',
+                  'Verbleibende Verknüpfungen prüfen.',
+                ),
+              ),
+            ),
+          );
+        }
       } else {
         await store.install(repo, release!, (value) {
           if (mounted && (value - progress >= 0.02 || value == 1)) {
@@ -787,6 +1071,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         });
       }
       if (!mounted || launch) return;
+      if (notices?.enabled == true) unawaited(notices!.clear());
       messenger.currentState?.showSnackBar(
         SnackBar(
           content: Text(
@@ -842,8 +1127,9 @@ class _WindowsSettingsState extends State<WindowsSettings> {
           current != null && release != null && newer(release.tag, current);
       if ((filter == 1 && current == null) ||
           (filter == 2 && current != null) ||
-          (filter == 3 && !update))
+          (filter == 3 && !update)) {
         continue;
+      }
       final detail = appDetails[repo] ?? (Icons.apps, entry.value, entry.value);
       if (manager == null) {
         items.add(
@@ -903,6 +1189,15 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                                 ),
                               ),
                             if (current != null) ...[
+                              PopupMenuItem(
+                                value: 'shortcuts',
+                                child: Text(
+                                  t(
+                                    'Start menu and desktop',
+                                    'Startmenü und Desktop',
+                                  ),
+                                ),
+                              ),
                               PopupMenuItem(
                                 value: 'folder',
                                 child: Text(
@@ -985,11 +1280,12 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         query.isEmpty) {
       return const SizedBox.shrink();
     }
-    if (items.isEmpty && filter == 3 && query.isEmpty && data?.failed == 0)
+    if (items.isEmpty && filter == 3 && query.isEmpty && data?.failed == 0) {
       return Padding(
         padding: const EdgeInsets.all(24),
         child: Text(t('No updates available', 'Keine Updates verfügbar')),
       );
+    }
     return tiles(items);
   }
 
