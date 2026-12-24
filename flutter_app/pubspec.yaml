@@ -29,6 +29,9 @@ dependencies:
   flutter_svg: ^2.3.2
   path: ^1.9.1
   url_launcher: ^6.3.3
+  archive: ^4.8.0
+  crypto: ^3.0.8
+  pub_semver: ^2.2.1
 
 dev_dependencies:
   flutter_test:

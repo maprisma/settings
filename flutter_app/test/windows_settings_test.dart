@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:maprisma_manager/windows_apps.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_manager/windows_catalog.dart';
@@ -40,6 +43,7 @@ void main() {
       final uri = Uri.https('github.com', '/example');
       await tester.pumpWidget(
         WindowsSettings(
+          createManager: () => null,
           fetch: () async {
             calls++;
             return (failed: 0, releases: [(name: 'Mail', tag: 'v1', uri: uri)]);
@@ -64,7 +68,10 @@ void main() {
   );
   testWidgets('Offline catalog gives one recovery message', (tester) async {
     await tester.pumpWidget(
-      WindowsSettings(fetch: () async => (failed: 1, releases: <WinRelease>[])),
+      WindowsSettings(
+        createManager: () => null,
+        fetch: () async => (failed: 1, releases: <WinRelease>[]),
+      ),
     );
     await tester.tap(find.text('Maprisma'));
     await tester.pumpAndSettle();
@@ -76,5 +83,40 @@ void main() {
       find.textContaining(RegExp('No results|Keine Treffer')),
       findsNothing,
     );
+  });
+  testWidgets('Managed card asks before installing and lets the user cancel', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('settings-widget-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = ManagedApps(dir);
+    await tester.pumpWidget(
+      WindowsSettings(
+        createManager: () => store,
+        fetch: () async => (
+          failed: 0,
+          releases: [
+            (
+              name: 'Mail',
+              tag: 'v1.0.0',
+              uri: Uri.https(
+                'github.com',
+                '/maprisma/mail/releases/download/v1.0.0/app.zip',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.text('Maprisma'));
+    await tester.pumpAndSettle();
+    final button = find.textContaining(RegExp(r'^Install(ieren)?$'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.textContaining(RegExp('Cancel|Abbrechen')));
+    await tester.pumpAndSettle();
+    expect(dir.listSync(), isEmpty);
   });
 }
