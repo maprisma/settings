@@ -122,11 +122,19 @@ class AppKeys {
     tmp.renameSync(file.path);
   }
 
-  Future<void> remove(String repo) async {
-    if (saved.remove(repo) == null) return;
+  bool reserved(String repo, int chord) =>
+      saved.entries.any((entry) => entry.key != repo && entry.value == chord);
+
+  Future<bool> remove(String repo) async {
+    if (saved.remove(repo) == null) return true;
     conflicts.remove(repo);
-    await bind(repo, 0);
-    persist();
+    final released = await bind(repo, 0);
+    try {
+      persist();
+      return released;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   Future<void> edit(BuildContext context, String repo, Labels t) async {
@@ -204,7 +212,7 @@ class AppKeys {
     );
     if (result == null || disposed) return;
     String? error;
-    if (!await bind(repo, result)) {
+    if (reserved(repo, result) || !await bind(repo, result)) {
       error = t(
         'Hotkey unavailable. Choose another combination.',
         'Tastenkürzel nicht verfügbar. Andere Kombination wählen.',

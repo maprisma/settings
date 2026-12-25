@@ -1096,9 +1096,9 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         await store.launch(repo);
       } else if (remove) {
         store.remove(repo, installed!);
-        await hotkeys.remove(repo);
+        final keyRemoved = await hotkeys.remove(repo);
         final cleaned = await AppShortcuts.managed(store, repo).removeOwned();
-        if (!cleaned && mounted) {
+        if ((!cleaned || !keyRemoved) && mounted) {
           messenger.currentState?.showSnackBar(
             SnackBar(
               content: Text(

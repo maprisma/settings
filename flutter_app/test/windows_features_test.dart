@@ -220,7 +220,10 @@ void main() {
       await keys.restore(_Apps(root), (_) {});
       expect(keys.label('mail', en), 'Ctrl + Alt + A');
       expect(keys.label('radio', en), contains('in use'));
-      await keys.remove('mail');
+      expect(keys.reserved('mail', 834), isTrue);
+      expect(keys.reserved('radio', 834), isFalse);
+      Directory('${root.path}/hotkeys.json.tmp').createSync();
+      expect(await keys.remove('mail'), isFalse);
       expect(keys.saved.keys, ['radio']);
       keys.dispose();
     },

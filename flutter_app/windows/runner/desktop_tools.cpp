@@ -16,6 +16,7 @@ std::map<int,int> keys;
 constexpr UINT_PTR kRevert = 0x4D50;
 std::wstring pending;
 DEVMODEW previous{};
+unsigned restoreAttempts = 0;
 bool Restore(HWND window) {
   if (pending.empty()) return true;
   const bool restored =
@@ -24,8 +25,13 @@ bool Restore(HWND window) {
       ChangeDisplaySettingsExW(pending.c_str(), nullptr, nullptr, 0, nullptr)
           == DISP_CHANGE_SUCCESSFUL;
   KillTimer(window,kRevert);
+  if (!restored) {
+    // Keep the original mode for an explicit retry or final window cleanup.
+    if (++restoreAttempts < 4) SetTimer(window,kRevert,1000,nullptr);
+    return false;
+  }
   pending.clear();
-  return restored;
+  return true;
 }
 
 bool Bind(HWND window,int id,int chord) {
@@ -99,6 +105,7 @@ bool Display(HWND window,const std::string& name,int index) {
     next.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY | DM_BITSPERPEL;
     if (ChangeDisplaySettingsExW(device.DeviceName,&next,nullptr,CDS_TEST,nullptr) != DISP_CHANGE_SUCCESSFUL ||
         !SetTimer(window,kRevert,15000,nullptr)) return false;
+    restoreAttempts = 0;
     pending = device.DeviceName;
     if (ChangeDisplaySettingsExW(device.DeviceName,&next,nullptr,0,nullptr) == DISP_CHANGE_SUCCESSFUL) return true;
     Restore(window);
@@ -108,7 +115,7 @@ bool Display(HWND window,const std::string& name,int index) {
 }
 
 bool Keep(HWND window) {
-  if (pending.empty()) return false;
+  if (pending.empty() || restoreAttempts != 0) return false;
   DEVMODEW current{};
   current.dmSize = sizeof(current);
   if (!EnumDisplaySettingsW(pending.c_str(),ENUM_CURRENT_SETTINGS,&current) ||
