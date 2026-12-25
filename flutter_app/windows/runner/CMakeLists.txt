@@ -10,7 +10,6 @@ add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "system_controls.cpp"
   "desktop_tools.cpp"
-  "tray_host.cpp"
   "app_links.cpp"
   "shell_actions.cpp"
   "main.cpp"
@@ -43,3 +42,12 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# Build a standalone tray worker so closing the Flutter UI leaves icons alive.
+find_program(TRAY_CSC csc.exe PATHS "$ENV{WINDIR}/Microsoft.NET/Framework64/v4.0.30319" NO_DEFAULT_PATH REQUIRED)
+add_custom_target(maprisma_tray ALL
+  COMMAND "${CMAKE_COMMAND}" -E env --unset=LIB "${TRAY_CSC}" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001
+    /reference:System.Web.Extensions.dll /win32manifest:runner.exe.manifest
+    "/out:$<TARGET_FILE_DIR:${BINARY_NAME}>/MaprismaTray.exe" Tray.cs TrayMenu.cs
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  VERBATIM)

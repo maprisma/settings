@@ -354,12 +354,6 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                 )
               : null,
         ),
-      if (tray?.enabled.isNotEmpty == true)
-        IconButton(
-          icon: const Icon(Icons.keyboard_double_arrow_down),
-          tooltip: t('Hide Settings to tray', 'In den Infobereich ausblenden'),
-          onPressed: busy == null ? tray!.hide : null,
-        ),
       themePicker(),
     ],
   );
@@ -648,7 +642,6 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         () {
           if (mounted) setState(() {});
         },
-        () => busy != null,
       );
       unawaited(tray!.start());
     }
@@ -1304,14 +1297,16 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                         avatar: const Icon(Icons.notifications_none, size: 18),
                         label: Text(t('Tray icon', 'Infobereich')),
                         tooltip: t(
-                          'While Settings runs. Use the down arrows to hide Settings.',
-                          'Solange Einstellungen läuft. Mit dem Doppelpfeil ausblenden.',
+                          'Keep this icon available after closing Settings.',
+                          'Das Symbol bleibt nach dem Schließen der Einstellungen sichtbar.',
                         ),
                         selected: tray!.enabled.contains(repo),
-                        onSelected: busy == null
+                        onSelected: busy == null && !tray!.pending.contains(repo)
                             ? (value) => tray!.set(repo, value)
                             : null,
                       ),
+                    if (tray?.enabled.contains(repo) == true)
+                      TrayStartup(host: tray!, repo: repo, disabled: busy != null),
                     if (current != null)
                       ActionChip(
                         avatar: const Icon(Icons.keyboard, size: 18),

@@ -9,6 +9,15 @@ Push-Location (Join-Path $PSScriptRoot '../flutter_app')
 try {
   if (!$BundleOnly) {
     & "$PSScriptRoot/test-shortcuts.ps1"
+    $trayTest = Join-Path $env:TEMP "tray-test-$([guid]::NewGuid()).exe"
+    try {
+      & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /main:TrayTest /codepage:65001 /reference:System.Web.Extensions.dll "/out:$trayTest" windows\runner\Tray.cs windows\runner\TrayMenu.cs windows\test\TrayTest.cs
+      if ($LASTEXITCODE) { throw 'Cannot compile tray tests' }
+      & $trayTest
+      if ($LASTEXITCODE) { throw 'Tray tests failed' }
+    } finally {
+      Remove-Item -LiteralPath $trayTest -ErrorAction SilentlyContinue
+    }
     Invoke-SettingsFlutter @('pub', 'get', '--enforce-lockfile')
     Invoke-SettingsFlutter @('test', '--no-pub', '--reporter', 'expanded')
     Invoke-SettingsFlutter @('build', 'windows', '--release', '--no-pub')
@@ -36,7 +45,7 @@ try {
     $archive = [IO.Compression.ZipFile]::OpenRead($temporary)
     try {
       $files = $archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') }
-      foreach ($required in @($exe.Name, 'flutter_windows.dll', 'file_selector_windows_plugin.dll',
+      foreach ($required in @($exe.Name, 'MaprismaTray.exe', 'flutter_windows.dll', 'file_selector_windows_plugin.dll',
           'url_launcher_windows_plugin.dll', 'data/app.so', 'data/icudtl.dat',
           'data/flutter_assets/version.json', 'LICENSE.txt')) {
         if ($files -notcontains $required) { throw "Missing $required in $name" }
