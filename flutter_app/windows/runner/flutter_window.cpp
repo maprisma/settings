@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 #include "system_controls.h"
 #include "desktop_tools.h"
+#include "tray_host.h"
 #include "shell_actions.h"
 
 #include <optional>
@@ -31,6 +32,7 @@ bool FlutterWindow::OnCreate() {
   RegisterShellActions(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterSystemControls(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterDesktopTools(flutter_controller_->engine()->messenger(), GetHandle());
+  RegisterTray(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -58,6 +60,7 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (TrayMessage(hwnd, message, wparam, lparam)) return 0;
   if (DesktopMessage(hwnd, message, wparam)) return 0;
   if (message == WM_DESTROY) ClearUpdateNotice(hwnd);
   if (message == kUpdateNotice && flutter_controller_ && flutter_controller_->engine()) {

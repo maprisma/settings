@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'windows_shell.dart';
 import 'windows_features.dart';
+import 'windows_tray.dart';
 
 import 'dart:io';
 
@@ -211,6 +212,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   int filter = 0;
   bool grouped = false;
   late final hotkeys = AppKeys();
+  TrayHost? tray;
   Future<void> startKeys(ManagedApps store) async {
     await hotkeys.restore(store, (repo) {
       if (mounted && busy == null && store.installed(repo) != null) {
@@ -351,6 +353,12 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                   ),
                 )
               : null,
+        ),
+      if (tray?.enabled.isNotEmpty == true)
+        IconButton(
+          icon: const Icon(Icons.keyboard_double_arrow_down),
+          tooltip: t('Hide Settings to tray', 'In den Infobereich ausblenden'),
+          onPressed: busy == null ? tray!.hide : null,
         ),
       themePicker(),
     ],
@@ -631,6 +639,18 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     if (store != null) {
       setupNotices(store);
       unawaited(startKeys(store));
+      tray = TrayHost(
+        store,
+        t,
+        (message) => messenger.currentState?.showSnackBar(
+          SnackBar(content: Text(message)),
+        ),
+        () {
+          if (mounted) setState(() {});
+        },
+        () => busy != null,
+      );
+      unawaited(tray!.start());
     }
     if (apps) catalog ??= checkCatalog();
   }
@@ -651,6 +671,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   @override
   void dispose() {
     if (notices != null) shellChannel.setMethodCallHandler(null);
+    tray?.dispose();
     hotkeys.dispose();
     notices?.dispose();
     focus.dispose();
@@ -1096,6 +1117,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         await store.launch(repo);
       } else if (remove) {
         store.remove(repo, installed!);
+        if (tray?.enabled.contains(repo) == true) await tray!.set(repo, false);
         final keyRemoved = await hotkeys.remove(repo);
         final cleaned = await AppShortcuts.managed(store, repo).removeOwned();
         if ((!cleaned || !keyRemoved) && mounted) {
@@ -1277,6 +1299,19 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                           : "${t('Installed', 'Installiert')} $current${update ? ' → ${release.tag}' : ''}",
                     ),
                     const SizedBox(height: 8),
+                    if (current != null && tray != null)
+                      FilterChip(
+                        avatar: const Icon(Icons.notifications_none, size: 18),
+                        label: Text(t('Tray icon', 'Infobereich')),
+                        tooltip: t(
+                          'While Settings runs. Use the down arrows to hide Settings.',
+                          'Solange Einstellungen läuft. Mit dem Doppelpfeil ausblenden.',
+                        ),
+                        selected: tray!.enabled.contains(repo),
+                        onSelected: busy == null
+                            ? (value) => tray!.set(repo, value)
+                            : null,
+                      ),
                     if (current != null)
                       ActionChip(
                         avatar: const Icon(Icons.keyboard, size: 18),
