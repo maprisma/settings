@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr;
 import 'package:maprisma_ui/settings.dart';
 
 import 'backend.dart' show ServiceError;
@@ -55,6 +55,10 @@ class _EffectsCardState extends State<EffectsCard> with PageRefreshListener {
         _groups = list;
         _loadError = null;
       });
+      if (list.length == 1 && !_expanded.contains(list.first)) {
+        _expanded.add(list.first);
+        unawaited(_loadGroup(list.first));
+      }
     } on ServiceError catch (e) {
       if (!mounted) return;
       if (e.code == 'unavailable') {
@@ -177,12 +181,13 @@ class _EffectsCardState extends State<EffectsCard> with PageRefreshListener {
     }
 
     final isPercent = kind == 'percent';
+    final isLevel = kind == 'level';
     final scale = isPercent ? 100.0 : 1.0;
     final min = ((item['low'] as num).toDouble() * scale).round();
     final max = ((item['high'] as num).toDouble() * scale).round();
     final serverVal = ((item['value'] as num).toDouble() * scale).round().clamp(min, max);
     final current = (_drafts[key]?.round() ?? serverVal).clamp(min, max);
-    final unit = isPercent ? '%' : ' px';
+    final unit = isPercent ? '%' : (isLevel ? '' : ' px');
 
     return SettingsItem(
       key: ValueKey('effect-$key'),
@@ -255,6 +260,7 @@ class _EffectsCardState extends State<EffectsCard> with PageRefreshListener {
         for (final group in _groups!)
           ExpansionTile(
             key: ValueKey('effects-group-$group'),
+            initiallyExpanded: _groups!.length == 1,
             title: Text(tr(group)),
             shape: const Border(),
             collapsedShape: const Border(),

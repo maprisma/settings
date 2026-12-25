@@ -202,6 +202,45 @@ bool matches(App a, String query) {
   return '${a['name']}'.toLowerCase().contains(q) || '${a['id']}'.toLowerCase().contains(q);
 }
 
+/// High-level functional category for grouping Maprisma apps into category cards.
+enum AppCategory { ai, office, media, desktop, other }
+
+const List<AppCategory> appCategoryOrder = [
+  AppCategory.ai,
+  AppCategory.office,
+  AppCategory.media,
+  AppCategory.desktop,
+  AppCategory.other,
+];
+
+String appCategoryTitle(AppCategory c) => switch (c) {
+  AppCategory.ai => tr('AI & Agents'),
+  AppCategory.office => tr('Office & Productivity'),
+  AppCategory.media => tr('Media & Audio'),
+  AppCategory.desktop => tr('Desktop & System'),
+  AppCategory.other => tr('Other'),
+};
+
+AppCategory appCategory(App a) {
+  final id = canonicalAppId('${a['id']}');
+  return switch (id) {
+    'maprisma' || 'playground' || 'ai-monitor' || 'llm' || 'dictation' || 'narrator' || 'video' => AppCategory.ai,
+    'mail' || 'clipboard' || 'screenshot' || 'notifier' || 'pricewatch' => AppCategory.office,
+    'chords' || 'radio' => AppCategory.media,
+    'control' || 'launcher' || 'theme' || 'tiling' || 'icons' || 'shell' || 'settings' || 'display' || 'bluetooth' || 'hue' || 'wlan' => AppCategory.desktop,
+    _ => AppCategory.other,
+  };
+}
+
+/// Whether an installed app has an available update, compatibility issue, or needs repair.
+bool needsAttention(App a, {Map<String, dynamic> compat = const {}}) {
+  if (!installed(a)) return false;
+  return updateReasons(a).isNotEmpty ||
+      compatFindingsFor(compat, '${a['id']}').isNotEmpty ||
+      needsRepair(a) ||
+      a['state'] == 'partial';
+}
+
 String shortCommit(Object? c) => c is String && c.length > 8 ? c.substring(0, 8) : '${c ?? ''}';
 
 /// One step of "Update all": the job to start for an app.

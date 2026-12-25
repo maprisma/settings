@@ -20,6 +20,8 @@ import 'shortcuts_page.dart' show openAddShortcutForApp;
 import 'theme.dart';
 import 'window.dart';
 
+enum _AppsTab { all, categories, updates, newInstall, installed }
+
 /// The Maprisma apps in one filterable list, as Maprisma Launcher's Plugins page lists Omarchy's
 /// plugins: sections by bar state, a ⋮ menu per app (also on right-click), update marks with the
 /// number of new commits, and the log sheet of the jobs at the bottom.
@@ -57,9 +59,10 @@ class AppsPageState extends State<AppsPage> {
   String? error;
   String query = '';
 
-  /// The legend's choice: only apps with this mark (legendMarks); null: all. Esc or a second
+/// The legend's choice: only apps with this mark (legendMarks); null: all. Esc or a second
   /// click clears it, as in Maprisma Launcher.
   String? markFilter;
+  _AppsTab _tab = _AppsTab.all;
   bool sheet = false;
   final filter = TextEditingController();
   final filterFocus = FocusNode();
@@ -1014,6 +1017,243 @@ class AppsPageState extends State<AppsPage> {
     return KeyEventResult.ignored;
   }
 
+  Widget _categoryCard(AppCategory category, List<App> items, {required bool narrow, required bool running}) {
+    final scheme = Theme.of(context).colorScheme;
+    final title = appCategoryTitle(category);
+    final plan = updateAllPlan(items);
+    final n = plan.steps.length;
+    final icon = switch (category) {
+      AppCategory.ai => Icons.auto_awesome_outlined,
+      AppCategory.office => Icons.work_outline,
+      AppCategory.media => Icons.music_note_outlined,
+      AppCategory.desktop => Icons.desktop_windows_outlined,
+      AppCategory.other => Icons.apps_outlined,
+    };
+    return Card(
+      key: ValueKey('apps-category-${category.name}'),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: true,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: Icon(icon, size: 20, color: scheme.primary),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text('${items.length}', style: Theme.of(context).textTheme.labelSmall),
+            ),
+          ],
+        ),
+        trailing: n > 0
+            ? TextButton.icon(
+                key: ValueKey('category-update-all-${category.name}'),
+                style: TextButton.styleFrom(
+                  foregroundColor: markColors(context).update,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: running ? null : () => updateAll(items),
+                icon: Icon(Icons.arrow_circle_up, size: 16, color: running ? null : markColors(context).update),
+                label: Text(narrow ? '$n' : trf('Update all ({0})', [n])),
+              )
+            : null,
+        children: [
+          for (final x in items) _row(x),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabChip(_AppsTab tab, String label, {int? count}) {
+    final selected = _tab == tab;
+    return ChoiceChip(
+      key: ValueKey('apps-tab-${tab.name}'),
+      label: Text(count != null && count > 0 ? '$label ($count)' : label),
+      selected: selected,
+      visualDensity: VisualDensity.compact,
+      onSelected: (_) => setState(() => _tab = tab),
+    );
+  }
+
+  Widget _buildTabList({
+    required List<App> shown,
+    required List<(String, List<App>)> secs,
+    required List<Map<String, dynamic>> shownNew,
+    required List<Map<String, dynamic>> shownGithubNotInstalled,
+    required List<Map<String, dynamic>> shownLocalNew,
+    required String notInstalledTitle,
+    required bool narrow,
+    required bool running,
+    required ColorScheme scheme,
+  }) {
+    if (_tab == _AppsTab.categories) {
+      return ListView(
+        key: const ValueKey('app-list'),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        children: [
+          for (final cat in appCategoryOrder)
+            if (shown.any((a) => appCategory(a) == cat))
+              _categoryCard(
+                cat,
+                [for (final a in shown) if (appCategory(a) == cat) a],
+                narrow: narrow,
+                running: running,
+              ),
+          if (shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(trf('No app matches "{0}"', [query]), style: TextStyle(color: scheme.onSurfaceVariant))),
+            ),
+        ],
+      );
+    }
+    if (_tab == _AppsTab.updates) {
+      final needsUpdate = [for (final a in shown) if (needsAttention(a, compat: compat)) a];
+      return ListView(
+        key: const ValueKey('app-list'),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        children: [
+          if (needsUpdate.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  query.trim().isNotEmpty
+                      ? trf('No app matches "{0}"', [query])
+                      : (markFilter != null ? tr('No matching apps') : tr('Everything is up to date')),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            )
+          else
+            for (final cat in appCategoryOrder)
+              if (needsUpdate.any((a) => appCategory(a) == cat))
+                _categoryCard(
+                  cat,
+                  [for (final a in needsUpdate) if (appCategory(a) == cat) a],
+                  narrow: narrow,
+                  running: running,
+                ),
+        ],
+      );
+    }
+    if (_tab == _AppsTab.newInstall) {
+      final notInstalled = [for (final a in shown) if (!installed(a)) a];
+      return ListView(
+        key: const ValueKey('app-list'),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        children: [
+          for (final cat in appCategoryOrder)
+            if (notInstalled.any((a) => appCategory(a) == cat))
+              _categoryCard(
+                cat,
+                [for (final a in notInstalled) if (appCategory(a) == cat) a],
+                narrow: narrow,
+                running: running,
+              ),
+          if (shownGithubNotInstalled.isNotEmpty) ...[
+            _sectionLine(tr('New from GitHub'), const [], narrow: narrow, running: running, showRefresh: true),
+            for (final n in shownGithubNotInstalled) _newRow(n),
+          ],
+          if (shownLocalNew.isNotEmpty) ...[
+            _sectionLine(tr('New, not in the catalog'), const [], narrow: narrow, running: running, showRefresh: true),
+            for (final n in shownLocalNew) _newRow(n),
+          ],
+          if (notInstalled.isEmpty && shownGithubNotInstalled.isEmpty && shownLocalNew.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  query.trim().isNotEmpty
+                      ? trf('No app matches "{0}"', [query])
+                      : (markFilter != null ? tr('No matching apps') : tr('All catalog apps are installed')),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    if (_tab == _AppsTab.installed) {
+      final inst = [for (final a in shown) if (installed(a)) a];
+      return ListView(
+        key: const ValueKey('app-list'),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        children: [
+          for (final cat in appCategoryOrder)
+            if (inst.any((a) => appCategory(a) == cat))
+              _categoryCard(
+                cat,
+                [for (final a in inst) if (appCategory(a) == cat) a],
+                narrow: narrow,
+                running: running,
+              ),
+          if (inst.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(trf('No app matches "{0}"', [query]), style: TextStyle(color: scheme.onSurfaceVariant))),
+            ),
+        ],
+      );
+    }
+    return ListView(
+      key: const ValueKey('app-list'),
+      padding: EdgeInsets.symmetric(horizontal: 8),
+      children: [
+        for (final (title, items) in secs)
+          if (items.isNotEmpty || (title == notInstalledTitle && shownGithubNotInstalled.isNotEmpty)) ...[
+            _sectionLine(title, items, narrow: narrow, running: running, showRefresh: title == notInstalledTitle),
+            for (final x in items) _row(x),
+            if (title == notInstalledTitle)
+              for (final n in shownGithubNotInstalled) _newRow(n),
+          ],
+        if (shownLocalNew.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 4, 0),
+            child: Row(
+              children: [
+                Expanded(child: Text(tr('New, not in the catalog'), style: TextStyle(fontWeight: FontWeight.w700))),
+                _refreshButton(const ValueKey('refresh-new-apps')),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            child: Text(
+              tr('Found in the projects folder or the maprisma GitHub org. Maprisma Settings can install them once they have a catalog entry.'),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          for (final n in shownLocalNew) _newRow(n),
+        ],
+        if (shown.isEmpty && shownNew.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: Text(trf('No app matches "{0}"', [query]), style: TextStyle(color: scheme.onSurfaceVariant))),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -1166,6 +1406,38 @@ class AppsPageState extends State<AppsPage> {
                 },
               ),
             ),
+            if (!loading && error == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Wrap(
+                      spacing: 6,
+                      children: [
+                        _tabChip(_AppsTab.all, tr('All'), count: apps.length),
+                        _tabChip(_AppsTab.categories, tr('Categories')),
+                        _tabChip(
+                          _AppsTab.updates,
+                          tr('Update needed'),
+                          count: apps.where((a) => needsAttention(a, compat: compat)).length,
+                        ),
+                        _tabChip(
+                          _AppsTab.newInstall,
+                          tr('New / Install'),
+                          count: apps.where((a) => !installed(a)).length + discovered.length,
+                        ),
+                        _tabChip(
+                          _AppsTab.installed,
+                          tr('Installed'),
+                          count: apps.where(installed).length,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (showCompatBanner)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -1228,42 +1500,16 @@ class AppsPageState extends State<AppsPage> {
                         ],
                       ),
                     )
-                  : ListView(
-                      key: const ValueKey('app-list'),
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      children: [
-                        for (final (title, items) in secs)
-                          if (items.isNotEmpty || (title == notInstalledTitle && shownGithubNotInstalled.isNotEmpty)) ...[
-                            _sectionLine(title, items, narrow: narrow, running: running, showRefresh: title == notInstalledTitle),
-                            for (final x in items) _row(x),
-                            if (title == notInstalledTitle)
-                              for (final n in shownGithubNotInstalled) _newRow(n),
-                          ],
-                        if (shownLocalNew.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 4, 0),
-                            child: Row(
-                              children: [
-                                Expanded(child: Text(tr('New, not in the catalog'), style: TextStyle(fontWeight: FontWeight.w700))),
-                                _refreshButton(const ValueKey('refresh-new-apps')),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                            child: Text(
-                              tr('Found in the projects folder or the maprisma GitHub org. Maprisma Settings can install them once they have a catalog entry.'),
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                          ),
-                          for (final n in shownLocalNew) _newRow(n),
-                        ],
-                        if (shown.isEmpty && shownNew.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Center(child: Text(trf('No app matches "{0}"', [query]), style: TextStyle(color: scheme.onSurfaceVariant))),
-                          ),
-                      ],
+                  : _buildTabList(
+                      shown: shown,
+                      secs: secs,
+                      shownNew: shownNew,
+                      shownGithubNotInstalled: shownGithubNotInstalled,
+                      shownLocalNew: shownLocalNew,
+                      notInstalledTitle: notInstalledTitle,
+                      narrow: narrow,
+                      running: running,
+                      scheme: scheme,
                     ),
             ),
             if (sheet && widget.jobs.shown != null)

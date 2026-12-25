@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.20.2" date="2026-12-25">
+      <description>
+        <p>Add KDE Background blur controls and interactive animation previews in Appearance, category grouping cards and filter tabs in Maprisma Apps, and full KDE Display management via kscreen-doctor.</p>
+      </description>
+    </release>
     <release version="0.20.1" date="2026-12-25">
       <description>
         <p>Honor Windows startup --page routing (including initializing the Maprisma app catalog when starting on --page apps/maprisma) and run the full portable Flutter test suite on Windows x64.</p>

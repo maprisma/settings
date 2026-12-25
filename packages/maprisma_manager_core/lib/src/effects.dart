@@ -1,6 +1,9 @@
+import 'package:path/path.dart' as p;
+
 import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
 import 'hypr_config.dart';
+import 'kde_remove.dart' show iniValue;
 import 'translations.dart';
 
 /// Allowlisted Hyprland window layout and visual effects overrides (`appearance.effects.*`),
@@ -119,7 +122,146 @@ final class EffectsService {
     return normalizeLiveValue(key, raw);
   }
 
+  static const String _blurGroup = 'Background blur';
+  static const String _kdeBlurEnabledKey = 'kde:blur:enabled';
+  static const String _kdeBlurStrengthKey = 'kde:blur:strength';
+  static const int _kdeBlurDefaultStrength = 15;
+
+  String get _kwinrc => p.join(ctx.paths.config, 'kwinrc');
+
+  Future<bool?> _kdeBlurLoaded() async {
+    if (ctx.runner.which('qdbus6') == null) return null;
+    final r = await ctx.runner.run(
+      ['qdbus6', 'org.kde.KWin', '/Effects', 'org.kde.kwin.Effects.isEffectLoaded', 'blur'],
+      timeout: const Duration(seconds: 5),
+    );
+    if (r.code != 0) return null;
+    final out = r.stdout.trim();
+    if (out == 'true') return true;
+    if (out == 'false') return false;
+    return null;
+  }
+
+  Future<void> _kdeApplyBlur({bool? enabled, bool reloadEffect = false}) async {
+    if (ctx.runner.which('qdbus6') == null) {
+      throw RouteError('command_failed', tr('qdbus6 not found (Plasma 6 session needed)'));
+    }
+    if (enabled != null) {
+      final loaded = await _kdeBlurLoaded();
+      if (loaded != null && loaded != enabled) {
+        final r = await ctx.runner.run(
+          ['qdbus6', 'org.kde.KWin', '/Effects', 'org.kde.kwin.Effects.${enabled ? 'loadEffect' : 'unloadEffect'}', 'blur'],
+          timeout: const Duration(seconds: 5),
+        );
+        if (r.code != 0) {
+          throw RouteError('command_failed', r.stderr.trim().isEmpty ? 'qdbus6 failed to update KWin blur' : r.stderr.trim());
+        }
+      }
+    }
+    if (reloadEffect || enabled == true) {
+      final r = await ctx.runner.run(
+        ['qdbus6', 'org.kde.KWin', '/Effects', 'org.kde.kwin.Effects.reconfigureEffect', 'blur'],
+        timeout: const Duration(seconds: 5),
+      );
+      if (r.code != 0) {
+        throw RouteError('command_failed', r.stderr.trim().isEmpty ? 'qdbus6 failed to reconfigure KWin blur' : r.stderr.trim());
+      }
+    }
+  }
+
+  Future<void> _kwrite(String group, String key, String? value) async {
+    final r = await ctx.runner.run(
+      ['kwriteconfig6', '--file', 'kwinrc', '--group', group, '--key', key, if (value == null) '--delete' else value],
+      timeout: const Duration(seconds: 5),
+    );
+    if (r.code != 0) {
+      throw RouteError('command_failed', r.stderr.trim().isEmpty ? 'kwriteconfig6 failed' : r.stderr.trim());
+    }
+  }
+
+  Future<Map<String, dynamic>> _getKde(Map<String, dynamic> params) async {
+    if (ctx.runner.which('kwriteconfig6') == null) {
+      throw RouteError('unavailable', tr('Only on Hyprland and KDE Plasma; this desktop has its own settings'));
+    }
+    final group = params['group'];
+    if (group == null) {
+      return {'groups': [_blurGroup]};
+    }
+    if (group != _blurGroup) {
+      throw RouteError('bad_params', 'group');
+    }
+    final kwinrc = _kwinrc;
+    final rawEnabled = iniValue(kwinrc, 'Plugins', 'blurEnabled');
+    final rawStrength = iniValue(kwinrc, 'Effect-blur', 'BlurStrength');
+    final loaded = await _kdeBlurLoaded();
+    final enabled = loaded ?? (rawEnabled != 'false');
+    final strength = (int.tryParse(rawStrength?.trim() ?? '') ?? _kdeBlurDefaultStrength).clamp(1, 15);
+    return {
+      'group': _blurGroup,
+      'items': [
+        {
+          'key': _kdeBlurEnabledKey,
+          'title': 'Blur behind transparent windows',
+          'kind': 'toggle',
+          'low': 0.0,
+          'high': 0.0,
+          'value': enabled,
+          'saved': rawEnabled != null,
+        },
+        {
+          'key': _kdeBlurStrengthKey,
+          'title': 'Blur strength',
+          'kind': 'level',
+          'low': 1.0,
+          'high': 15.0,
+          'value': strength,
+          'saved': rawStrength != null,
+        },
+      ],
+    };
+  }
+
+  Future<Map<String, dynamic>> _setKde(Map<String, dynamic> params) async {
+    if (ctx.runner.which('kwriteconfig6') == null) {
+      throw RouteError('unavailable', tr('Only on Hyprland and KDE Plasma; this desktop has its own settings'));
+    }
+    final key = params['key'];
+    final value = params['value'];
+    if (key == _kdeBlurEnabledKey) {
+      if (value is! bool) throw RouteError('bad_params', 'value');
+      await _kwrite('Plugins', 'blurEnabled', value ? 'true' : 'false');
+      await _kdeApplyBlur(enabled: value);
+      return {'key': key, 'value': value};
+    }
+    if (key == _kdeBlurStrengthKey) {
+      if (value is! int || value < 1 || value > 15) throw RouteError('bad_params', 'value');
+      await _kwrite('Effect-blur', 'BlurStrength', '$value');
+      await _kdeApplyBlur(reloadEffect: true);
+      return {'key': key, 'value': value};
+    }
+    throw RouteError('bad_params', 'key');
+  }
+
+  Future<Map<String, dynamic>> _resetKde(Map<String, dynamic> params) async {
+    if (ctx.runner.which('kwriteconfig6') == null) {
+      throw RouteError('unavailable', tr('Only on Hyprland and KDE Plasma; this desktop has its own settings'));
+    }
+    final key = params['key'];
+    if (key == _kdeBlurEnabledKey) {
+      await _kwrite('Plugins', 'blurEnabled', null);
+      await _kdeApplyBlur(enabled: true, reloadEffect: true);
+      return {'key': key, 'reset': true};
+    }
+    if (key == _kdeBlurStrengthKey) {
+      await _kwrite('Effect-blur', 'BlurStrength', null);
+      await _kdeApplyBlur(reloadEffect: true);
+      return {'key': key, 'reset': true};
+    }
+    throw RouteError('bad_params', 'key');
+  }
+
   Future<Map<String, dynamic>> get(Map<String, dynamic> params) async {
+    if (ctx.desktop == DesktopId.kde) return _getKde(params);
     if (ctx.desktop != DesktopId.hyprland) {
       throw RouteError('unavailable', tr('Only on Hyprland; this desktop has its own settings'));
     }
@@ -162,6 +304,7 @@ final class EffectsService {
   }
 
   Future<Map<String, dynamic>> set(Map<String, dynamic> params) async {
+    if (ctx.desktop == DesktopId.kde) return _setKde(params);
     hypr.need();
     final key = params['key'];
     final value = params['value'];
@@ -184,6 +327,7 @@ final class EffectsService {
   }
 
   Future<Map<String, dynamic>> reset(Map<String, dynamic> params) async {
+    if (ctx.desktop == DesktopId.kde) return _resetKde(params);
     hypr.need();
     final key = params['key'];
     if (key is! String || !options.containsKey(key)) {

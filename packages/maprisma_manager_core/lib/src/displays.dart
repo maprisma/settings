@@ -1,8 +1,10 @@
-import 'translations.dart';
 import 'dart:async';
+import 'dart:convert';
 
+import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
 import 'hypr_config.dart';
+import 'translations.dart';
 
 /// The Displays page on Hyprland (COSMIC Settings' Displays without the arrangement canvas and
 /// Night Light): per monitor on/off, resolution with refresh rate, scale, orientation, variable
@@ -18,6 +20,7 @@ final class DisplaysService {
 
   /// The monitors' stored values before the changes not kept yet (null: nothing to undo).
   Map<String, dynamic>? _undo;
+  List<String>? _kdeUndoArgs;
 
   /// How long a change waits to be kept.
   Duration keepFor = const Duration(seconds: 15);
@@ -41,7 +44,224 @@ final class DisplaysService {
   /// "3840x2160@120.00Hz" → "3840x2160@120.00".
   static String modeOf(String m) => m.endsWith('Hz') ? m.substring(0, m.length - 2) : m;
 
+  static int _kdeRotationToTransform(Object? rot) => switch (rot) {
+    2 || 90 => 1,
+    4 || 180 => 2,
+    8 || 270 => 3,
+    _ => 0,
+  };
+
+  static String _kdeRawRotationArg(Object? rot) => switch (rot) {
+    2 || 90 => 'left',
+    4 || 180 => 'inverted',
+    8 || 270 => 'right',
+    16 => 'flipped',
+    32 => 'flipped90',
+    64 => 'flipped180',
+    128 => 'flipped270',
+    _ => 'normal',
+  };
+
+  static String _transformToKdeRotation(int t) => switch (t) {
+    1 => 'left',
+    2 => 'inverted',
+    3 => 'right',
+    _ => 'normal',
+  };
+
+  static String _vrrToKde(int v) => switch (v) {
+    1 => 'always',
+    2 => 'automatic',
+    _ => 'never',
+  };
+
+  Future<List<Map<String, dynamic>>> _kdeOutputs() async {
+    if (ctx.runner.which('kscreen-doctor') == null) {
+      throw RouteError('unavailable', tr('kscreen-doctor not found'));
+    }
+    final r = await ctx.runner.run(['kscreen-doctor', '-j'], timeout: const Duration(seconds: 6));
+    if (r.code != 0) {
+      throw RouteError('unavailable', r.stderr.trim().isEmpty ? 'kscreen-doctor failed' : r.stderr.trim());
+    }
+    final decoded = jsonDecode(r.stdout);
+    if (decoded is! Map || decoded['outputs'] is! List) {
+      throw RouteError('unavailable', 'Invalid kscreen-doctor output');
+    }
+    return [
+      for (final o in decoded['outputs'] as List)
+        if (o is Map && o['connected'] == true) Map<String, dynamic>.from(o),
+    ];
+  }
+
+  static String _kdeModeString(Map mode) {
+    final size = mode['size'] as Map? ?? const {};
+    final w = size['width'] ?? 0;
+    final h = size['height'] ?? 0;
+    final rate = (mode['refreshRate'] as num?)?.toDouble() ?? 60.0;
+    return '${w}x$h@${rate.toStringAsFixed(2)}';
+  }
+
+  Future<Map<String, dynamic>> _getKde() async {
+    final outputs = await _kdeOutputs();
+    final monitors = <Map<String, dynamic>>[];
+    for (final o in outputs) {
+      final modes = (o['modes'] as List? ?? const []).whereType<Map>().toList();
+      final currentId = '${o['currentModeId'] ?? ''}';
+      final currentMode = modes.where((m) => '${m['id']}' == currentId).firstOrNull ?? modes.firstOrNull;
+      final modeStr = currentMode != null ? _kdeModeString(currentMode) : '0x0@60.00';
+      final pos = o['pos'] as Map? ?? const {};
+      final x = pos['x'] ?? 0;
+      final y = pos['y'] ?? 0;
+      final vrr = (o['vrrPolicy'] as num?)?.toInt() ?? 0;
+      final scale = (o['scale'] as num?)?.toDouble() ?? 1.0;
+      final seenModes = <String>{};
+      final modeStrings = <String>[
+        for (final m in modes)
+          if (seenModes.add(_kdeModeString(m))) _kdeModeString(m),
+      ];
+      monitors.add({
+        'name': '${o['name']}',
+        'description': '${o['name']}',
+        'enabled': o['enabled'] == true,
+        'mode': modeStr,
+        'modes': modeStrings,
+        'scale': scale,
+        'transform': _kdeRotationToTransform(o['rotation']),
+        'vrr': vrr == 1,
+        'position': '${x}x$y',
+        'mirror': null,
+        'stored': {'vrr': vrr, 'position': '${x}x$y'},
+      });
+    }
+    return {
+      'monitors': monitors,
+      'scales': scales,
+      'positions': positions,
+      'canUndo': _kdeUndoArgs != null,
+      'pending': _unkept,
+      'backend': 'kde',
+    };
+  }
+
+  List<String> _kdeSnapshotArgs(List<Map<String, dynamic>> outputs) {
+    final args = <String>[];
+    for (final o in outputs) {
+      final name = '${o['name']}';
+      args.add('output.$name.${o['enabled'] == true ? 'enable' : 'disable'}');
+      final currentId = '${o['currentModeId'] ?? ''}';
+      if (currentId.isNotEmpty) args.add('output.$name.mode.$currentId');
+      final scale = (o['scale'] as num?)?.toDouble() ?? 1.0;
+      args.add('output.$name.scale.$scale');
+      args.add('output.$name.rotation.${_kdeRawRotationArg(o['rotation'])}');
+      final pos = o['pos'] as Map? ?? const {};
+      args.add('output.$name.position.${pos['x'] ?? 0},${pos['y'] ?? 0}');
+      args.add('output.$name.vrrPolicy.${_vrrToKde((o['vrrPolicy'] as num?)?.toInt() ?? 0)}');
+    }
+    return args;
+  }
+
+  ({int x, int y}) _resolveKdePosition(String pos, String targetName, List<Map<String, dynamic>> outputs) {
+    final exact = RegExp(r'^(-?\d{1,5})x(-?\d{1,5})$').firstMatch(pos);
+    if (exact != null) {
+      return (x: int.parse(exact.group(1)!), y: int.parse(exact.group(2)!));
+    }
+    final others = [
+      for (final o in outputs)
+        if ('${o['name']}' != targetName && o['enabled'] == true) o,
+    ];
+    if (others.isEmpty) return (x: 0, y: 0);
+    int minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
+    for (final o in others) {
+      final p = o['pos'] as Map? ?? const {};
+      final s = o['size'] as Map? ?? const {};
+      final scale = ((o['scale'] as num?)?.toDouble() ?? 1.0).clamp(0.25, 10.0);
+      final x = (p['x'] as num?)?.toInt() ?? 0;
+      final y = (p['y'] as num?)?.toInt() ?? 0;
+      final w = (((s['width'] as num?)?.toInt() ?? 1920) / scale).round();
+      final h = (((s['height'] as num?)?.toInt() ?? 1080) / scale).round();
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = x + w;
+      if (y + h > maxY) maxY = y + h;
+    }
+    if (pos == 'auto') return (x: maxX, y: minY);
+    final self = outputs.firstWhere((o) => '${o['name']}' == targetName);
+    final selfSize = self['size'] as Map? ?? const {};
+    final selfScale = ((self['scale'] as num?)?.toDouble() ?? 1.0).clamp(0.25, 10.0);
+    final selfW = (((selfSize['width'] as num?)?.toInt() ?? 1920) / selfScale).round();
+    final selfH = (((selfSize['height'] as num?)?.toInt() ?? 1080) / selfScale).round();
+    return switch (pos) {
+      'auto-right' => (x: maxX, y: minY),
+      'auto-left' => (x: minX - selfW, y: minY),
+      'auto-up' => (x: minX, y: minY - selfH),
+      'auto-down' => (x: minX, y: maxY),
+      'auto-center-right' => (x: maxX, y: minY + ((maxY - minY - selfH) ~/ 2)),
+      'auto-center-left' => (x: minX - selfW, y: minY + ((maxY - minY - selfH) ~/ 2)),
+      _ => (x: 0, y: 0),
+    };
+  }
+
+  Future<Map<String, dynamic>> _setKde(Map<String, dynamic> params) async {
+    final outputs = await _kdeOutputs();
+    final outputName = params['output'];
+    final target = outputs.where((o) => '${o['name']}' == outputName).firstOrNull;
+    if (target == null) throw RouteError('bad_params', 'output');
+
+    final args = <String>[];
+    for (final MapEntry(:key, :value) in params.entries) {
+      switch (key) {
+        case 'output':
+          continue;
+        case 'disabled':
+          if (value is! bool) throw RouteError('bad_params', 'disabled');
+          if (value && outputs.where((o) => o['enabled'] == true && '${o['name']}' != outputName).isEmpty) {
+            throw RouteError('refused', tr('This is the only display that is on'));
+          }
+          args.add('output.$outputName.${value ? 'disable' : 'enable'}');
+        case 'mode':
+          if (value is! String) throw RouteError('bad_params', 'mode');
+          final modes = (target['modes'] as List? ?? const []).whereType<Map>();
+          final match = modes.where((m) => _kdeModeString(m) == value).firstOrNull;
+          if (match == null) throw RouteError('bad_params', 'mode');
+          args.add('output.$outputName.mode.${match['id']}');
+        case 'scale':
+          if (value is! num || !scales.contains(value.toDouble())) throw RouteError('bad_params', 'scale');
+          args.add('output.$outputName.scale.${value.toDouble()}');
+        case 'transform':
+          if (value is! int || value < 0 || value > 3) throw RouteError('bad_params', 'transform (0–3)');
+          args.add('output.$outputName.rotation.${_transformToKdeRotation(value)}');
+        case 'vrr':
+          if (value is! int || value < 0 || value > 2) throw RouteError('bad_params', 'vrr (0–2)');
+          args.add('output.$outputName.vrrPolicy.${_vrrToKde(value)}');
+        case 'position':
+          if (value is! String || !(positions.contains(value) || RegExp(r'^-?\d{1,5}x-?\d{1,5}$').hasMatch(value))) {
+            throw RouteError('bad_params', 'position');
+          }
+          final xy = _resolveKdePosition(value, '$outputName', outputs);
+          args.add('output.$outputName.position.${xy.x},${xy.y}');
+        case 'mirror':
+          if (value != null && value is String && value.isNotEmpty) {
+            throw RouteError('refused', tr('Mirroring is set in KDE System Settings'));
+          }
+        default:
+          throw RouteError('bad_params', key);
+      }
+    }
+    if (args.isEmpty) throw RouteError('bad_params', tr('nothing to change'));
+
+    final before = (_unkept && _kdeUndoArgs != null) ? _kdeUndoArgs! : _kdeSnapshotArgs(outputs);
+    final res = await ctx.runner.run(['kscreen-doctor', ...args], timeout: const Duration(seconds: 8));
+    if (res.code != 0) {
+      throw RouteError('command_failed', res.stderr.trim().isEmpty ? 'kscreen-doctor failed' : res.stderr.trim());
+    }
+    _kdeUndoArgs = before;
+    _unkept = true;
+    _armRevert();
+    return {'canUndo': true, 'revertIn': keepFor.inSeconds};
+  }
+
   Future<Map<String, dynamic>> get() async {
+    if (ctx.desktop == DesktopId.kde) return _getKde();
     hypr.need();
     final list = (await hypr.json(['monitors', 'all']) as List).cast<Map>();
     final stored = (hypr.read()['monitors'] as Map);
@@ -148,6 +368,9 @@ final class DisplaysService {
   });
 
   Future<Map<String, dynamic>> _set(Map<String, dynamic> params) async {
+    if (ctx.desktop == DesktopId.kde) {
+      return _setKde(params);
+    }
     final (mon, change) = await _change(params);
     final output = params['output'];
     return hypr.locked(() async {
@@ -188,12 +411,12 @@ final class DisplaysService {
   Future<void> _goBack(Timer t) async {
     if (!identical(_revert, t)) return; // kept, undone or replaced by a newer countdown meanwhile
     _revert = null;
-    if (!_unkept || _undo == null) return;
+    if (!_unkept || (_undo == null && _kdeUndoArgs == null)) return;
     try {
       await _undoNow();
     } on Object {
       // The undo stays; try again after another [keepFor] (a busy lock, a file being replaced).
-      if (_unkept && _undo != null && _revert == null) _armRevert();
+      if (_unkept && (_undo != null || _kdeUndoArgs != null) && _revert == null) _armRevert();
     }
   }
 
@@ -205,18 +428,35 @@ final class DisplaysService {
     _revert = null;
     _unkept = false;
     _undo = null;
+    _kdeUndoArgs = null;
     return {'kept': had};
   });
 
   /// `displays.undo`: the monitors as before the changes not kept yet.
   Future<Map<String, dynamic>> undo() => _serial(() {
+    if (ctx.desktop == DesktopId.kde) return _undoKdeNow();
     hypr.need();
     return _undoNow();
   });
 
+  Future<Map<String, dynamic>> _undoKdeNow() async {
+    final before = _kdeUndoArgs;
+    if (before == null) throw RouteError('unavailable', tr('Nothing to undo'));
+    final res = await ctx.runner.run(['kscreen-doctor', ...before], timeout: const Duration(seconds: 8));
+    if (res.code != 0) {
+      throw RouteError('command_failed', res.stderr.trim().isEmpty ? 'kscreen-doctor failed' : res.stderr.trim());
+    }
+    _revert?.cancel();
+    _revert = null;
+    _kdeUndoArgs = null;
+    _unkept = false;
+    return {'undone': true};
+  }
+
   /// Undo, countdown and pending state change only after the write went through, so a failed
   /// undo can be tried again (and the countdown keeps running).
   Future<Map<String, dynamic>> _undoNow() async {
+    if (ctx.desktop == DesktopId.kde) return _undoKdeNow();
     final before = _undo;
     if (before == null) throw RouteError('unavailable', tr('Nothing to undo'));
     return hypr.locked(() async {

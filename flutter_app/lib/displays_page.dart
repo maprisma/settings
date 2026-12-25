@@ -24,13 +24,15 @@ class DisplaysPage extends StatelessWidget {
     title: tr('Displays'),
     what: tr('the displays'),
     own: (_) => _Displays(core: core, keepSeconds: keepSeconds),
+    ownWithNative: (_, nativeCard) => _Displays(core: core, keepSeconds: keepSeconds, nativeCard: nativeCard),
   );
 }
 
 class _Displays extends StatefulWidget {
-  const _Displays({required this.core, required this.keepSeconds});
+  const _Displays({required this.core, required this.keepSeconds, this.nativeCard});
   final CoreCall core;
   final int keepSeconds;
+  final Widget? nativeCard;
   @override
   State<_Displays> createState() => _DisplaysState();
 }
@@ -164,13 +166,14 @@ class _DisplaysState extends State<_Displays> with RoutePage {
               ],
               onChanged: working ? null : (p) => change(name, {'position': p}),
             ),
-            SettingsChoice<String>(
-              key: ValueKey('display-mirror-$name'),
-              title: tr('Mirroring'),
-              value: m['mirror'] as String? ?? '',
-              choices: [('', tr('Don\'t mirror')), for (final o in others) (o, trf('Mirror {0}', [o]))],
-              onChanged: working ? null : (o) => change(name, {'mirror': o.isEmpty ? null : o}),
-            ),
+            if (d['backend'] != 'kde')
+              SettingsChoice<String>(
+                key: ValueKey('display-mirror-$name'),
+                title: tr('Mirroring'),
+                value: m['mirror'] as String? ?? '',
+                choices: [('', tr('Don\'t mirror')), for (final o in others) (o, trf('Mirror {0}', [o]))],
+                onChanged: working ? null : (o) => change(name, {'mirror': o.isEmpty ? null : o}),
+              ),
           ],
         ],
       ],
@@ -180,8 +183,14 @@ class _DisplaysState extends State<_Displays> with RoutePage {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    if (d == null) return SettingsPage(title: tr('Displays'), actions: reloadActions(), children: loadingOrError(context));
+    if (d == null) {
+      if (error != null && widget.nativeCard != null) {
+        return SettingsPage(title: tr('Displays'), children: [widget.nativeCard!]);
+      }
+      return SettingsPage(title: tr('Displays'), actions: reloadActions(), children: loadingOrError(context));
+    }
     final all = (d['monitors'] as List).cast<Map>();
+    final isKde = d['backend'] == 'kde';
     return SettingsPage(
       title: tr('Displays'),
       actions: reloadActions(),
@@ -193,7 +202,13 @@ class _DisplaysState extends State<_Displays> with RoutePage {
             onArrange: (output, pos) => change(output, {'position': pos}),
           ),
         for (final m in all) _monitor(m, all, d),
-        Text(tr('Saved in ~/.config/hypr/hypr-manager.lua, which Hyprland loads after your own config.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        if (widget.nativeCard != null) widget.nativeCard!,
+        Text(
+          isKde
+              ? tr('Applied live via kscreen-doctor; KDE System Settings also shows these changes.')
+              : tr('Saved in ~/.config/hypr/hypr-manager.lua, which Hyprland loads after your own config.'),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
       ],
     );
   }
