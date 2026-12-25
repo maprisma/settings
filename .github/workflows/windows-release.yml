@@ -22,6 +22,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check package versions against the Flutter app
+        run: |
+          expected=$(awk '/^version:/ {split($2,v,"[+]");print v[1]}' flutter_app/pubspec.yaml)
+          python3 tools/check-release.py --tag "v$expected"
       - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
