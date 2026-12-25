@@ -868,25 +868,153 @@ class _DialogResult {
   final (String, String, String)? testPayload;
 }
 
-/// Opens the resizable [ShortcutDialog] from any page (such as Apps or Maprisma Apps),
-/// pre-selecting [app] and an optional freedesktop [actionId] (e.g. a Private Window action).
-Future<void> openAddShortcutForApp(
+String _baseName(String pathOrId) {
+  final idx = pathOrId.lastIndexOf('/');
+  return idx >= 0 ? pathOrId.substring(idx + 1) : pathOrId;
+}
+
+String _stripDesktopExt(String s) => s.endsWith('.desktop') ? s.substring(0, s.length - 8) : s;
+
+/// Returns active shortcuts (or disabled ones if [includeDisabled] is true) matching [app].
+List<Map<String, dynamic>> shortcutsForApp(
+  List<Map<String, dynamic>> items,
+  Map<String, dynamic> app, {
+  bool isMaprisma = false,
+  bool includeDisabled = false,
+}) {
+  final desktopPath = '${app['desktopPath'] ?? app['desktop_path'] ?? ''}'.trim();
+  final desktopId = '${app['desktopId'] ?? app['desktop_id'] ?? ''}'.trim();
+  final appId = '${app['id'] ?? ''}'.trim();
+  final appIcon = '${app['appIcon'] ?? ''}'.trim();
+  final program = '${app['program'] ?? ''}'.trim();
+  final exec = '${app['exec'] ?? ''}'.trim();
+  final name = '${app['name'] ?? ''}'.trim().toLowerCase();
+  final bareId = _stripDesktopExt(desktopId.isNotEmpty ? desktopId : appId);
+  final maprismaExe = appId == 'settings' ? 'maprisma-settings' : (appId.isNotEmpty ? 'maprisma-$appId' : '');
+  final maprismaDesktopIds = <String>{
+    if (appIcon.isNotEmpty) _stripDesktopExt(appIcon).toLowerCase(),
+    if (appId.isNotEmpty) 'com.maprisma.$appId'.toLowerCase(),
+    if (appId == 'settings') 'com.maprisma.manager',
+  };
+
+  final matched = <Map<String, dynamic>>[];
+  for (final item in items) {
+    final etype = '${item['entry_type'] ?? ''}';
+    if (!includeDisabled && etype == 'disabled') continue;
+    final kind = '${item['action_kind'] ?? ''}';
+    final val = '${item['action_value'] ?? ''}'.trim();
+    var hit = false;
+
+    if (kind == 'launch' && val.isNotEmpty) {
+      final baseVal = _baseName(val);
+      final targetPath = val.contains('.desktop:') ? val.substring(0, val.indexOf('.desktop:') + 8) : val;
+      final targetBase = _baseName(targetPath);
+      final targetBare = _stripDesktopExt(targetBase);
+      if (desktopPath.isNotEmpty && targetPath == desktopPath) {
+        hit = true;
+      } else if (bareId.isNotEmpty && targetBare == bareId) {
+        hit = true;
+      } else if (desktopId.isNotEmpty && (baseVal == desktopId || baseVal.startsWith('$desktopId:'))) {
+        hit = true;
+      } else if (isMaprisma && maprismaDesktopIds.contains(targetBare.toLowerCase())) {
+        hit = true;
+      }
+    } else if (kind == 'command' && val.isNotEmpty) {
+      final tokens = val.split(RegExp(r'\s+')).map((t) => t.replaceAll(RegExp(r'''^['"]|['"]$'''), '')).toList();
+      final firstToken = tokens.isNotEmpty ? tokens.first : '';
+      if (exec.isNotEmpty && val == exec) {
+        hit = true;
+      } else if (program.isNotEmpty && (val == program || firstToken == program)) {
+        hit = true;
+      } else if (isMaprisma && maprismaExe.isNotEmpty) {
+        final exeMatch = tokens.any((t) => _baseName(t) == maprismaExe);
+        if (exeMatch && (appId != 'settings' || !tokens.contains('--page'))) {
+          hit = true;
+        }
+      }
+    }
+    if (!hit && isMaprisma && '${item['category'] ?? ''}' == 'apps' && name.isNotEmpty) {
+      if ('${item['description'] ?? ''}'.trim().toLowerCase() == name) hit = true;
+    }
+
+    if (hit) matched.add(item);
+  }
+  return matched;
+}
+
+/// Clickable shortcut pill shown on an app row when it has one or more shortcuts.
+class AppShortcutChip extends StatelessWidget {
+  const AppShortcutChip({
+    super.key,
+    required this.shortcuts,
+    required this.keycodeMap,
+    this.onTap,
+  });
+
+  final List<Map<String, dynamic>> shortcuts;
+  final Map<String, String> keycodeMap;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (shortcuts.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final first = shortcuts.first;
+    final firstCombo = Map<String, dynamic>.from((first['combo'] as Map?) ?? const {});
+    final label = shortcutComboLabel(firstCombo, keycodeMap);
+    final suffix = shortcuts.length > 1 ? ' +${shortcuts.length - 1}' : '';
+    final tipLines = [
+      for (final s in shortcuts)
+        '${shortcutComboLabel(Map<String, dynamic>.from((s['combo'] as Map?) ?? const {}), keycodeMap)} — ${s['description'] ?? ''}',
+      tr('Click to edit or reset shortcut'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Tooltip(
+        message: tipLines.join('\n'),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(cornerSizes(context).control),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(cornerSizes(context).control),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.keyboard_outlined, size: 12, color: scheme.primary),
+                const SizedBox(width: 4),
+                Text(
+                  '$label$suffix',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens [ShortcutDialog] to edit an existing shortcut [item]. Returns true when saved.
+Future<bool> openEditShortcutItem(
   BuildContext context,
   CoreCall core, {
-  required Map<String, dynamic> app,
-  String actionId = '',
+  required Map<String, dynamic> item,
 }) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   Map<String, dynamic> data;
   try {
     data = await core('shortcuts.get');
   } on ServiceError catch (e) {
-    messenger?.showSnackBar(
-      SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))),
-    );
-    return;
+    messenger?.showSnackBar(SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))));
+    return false;
   }
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   final items = [
     for (final x in (data['items'] as List?) ?? const [])
       if (x is Map) Map<String, dynamic>.from(x),
@@ -900,7 +1028,134 @@ Future<void> openAddShortcutForApp(
     final sz = shortcutDialogSize(s['shortcut_dialog_size']);
     if (sz != null) initialSize = Size(sz[0].toDouble(), sz[1].toDouble());
   } catch (_) {}
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
+  final res = await showDialog<_DialogResult>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => ShortcutDialog(
+      core: core,
+      items: items,
+      keycodeMap: keycodeMap,
+      item: item,
+      initialSize: initialSize,
+      onSizeChanged: (size) async {
+        final norm = shortcutDialogSize([size.width.round(), size.height.round()]);
+        if (norm == null) return;
+        try {
+          await core('settings.set', {'key': 'shortcut_dialog_size', 'value': norm});
+        } catch (_) {}
+      },
+      allowTwoStep: '${data['backend'] ?? 'hyprland'}' == 'hyprland',
+    ),
+  );
+  if (res == null || !context.mounted) return false;
+  try {
+    await core(res.route, res.params);
+    if (!context.mounted) return true;
+    final tp = res.testPayload;
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(res.toast),
+          duration: tp == null ? const Duration(seconds: 4) : const Duration(seconds: 6),
+          action: tp == null
+              ? null
+              : SnackBarAction(
+                  label: tr('Test'),
+                  onPressed: () => unawaited(
+                    core('shortcuts.test', {'action_kind': tp.$1, 'action_value': tp.$2}).catchError((_) => <String, dynamic>{}),
+                  ),
+                ),
+        ),
+      );
+    return true;
+  } on ServiceError catch (e) {
+    messenger?.showSnackBar(SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))));
+    return false;
+  }
+}
+
+/// Removes a custom shortcut, resets an overridden one, or disables an original shortcut.
+Future<bool> resetOrRemoveShortcut(
+  BuildContext context,
+  CoreCall core, {
+  required Map<String, dynamic> item,
+  Map<String, String> keycodeMap = const {},
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final etype = '${item['entry_type'] ?? ''}';
+  final combo = Map<String, dynamic>.from((item['combo'] as Map?) ?? const {});
+  final origCombo = item['orig_combo'] is Map ? Map<String, dynamic>.from(item['orig_combo'] as Map) : null;
+  final desc = '${item['description'] ?? ''}';
+  try {
+    String toast;
+    if (etype == 'custom') {
+      await core('shortcuts.remove', {'id': item['id']});
+      final lbl = shortcutComboLabel(combo, keycodeMap);
+      final rep = '${item['replaces'] ?? ''}';
+      final extra = rep.isNotEmpty ? ' ${trf('“{0}” works again.', [rep])}' : '';
+      toast = '${trf('Removed {0}.', [lbl])}$extra';
+    } else if (etype == 'override') {
+      await core('shortcuts.reset', {'id': item['id']});
+      toast = trf('Restored original shortcut for {0}.', [desc]);
+    } else {
+      final orig = origCombo ?? combo;
+      await core('shortcuts.disable', {
+        'mods': orig['mods'],
+        'key': orig['key'],
+        'description': desc,
+        'source': item['source_label'] ?? 'Omarchy',
+        'category': item['category'] ?? 'originals',
+        if ('${item['action_kind'] ?? ''}'.isNotEmpty) 'action_kind': item['action_kind'],
+        if ('${item['action_value'] ?? ''}'.isNotEmpty) 'action_value': item['action_value'],
+      });
+      toast = trf('Disabled {0}. Restore it any time from Disabled.', [shortcutComboLabel(orig, keycodeMap)]);
+    }
+    if (!context.mounted) return true;
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(toast)));
+    return true;
+  } on ServiceError catch (e) {
+    messenger?.showSnackBar(SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))));
+    return false;
+  }
+}
+
+/// Opens the resizable [ShortcutDialog] from any page (such as Apps or Maprisma Apps),
+/// pre-selecting [app] and an optional freedesktop [actionId] (e.g. a Private Window action).
+Future<bool> openAddShortcutForApp(
+  BuildContext context,
+  CoreCall core, {
+  required Map<String, dynamic> app,
+  String actionId = '',
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  Map<String, dynamic> data;
+  try {
+    data = await core('shortcuts.get');
+  } on ServiceError catch (e) {
+    messenger?.showSnackBar(
+      SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))),
+    );
+    return false;
+  }
+  if (!context.mounted) return false;
+  final items = [
+    for (final x in (data['items'] as List?) ?? const [])
+      if (x is Map) Map<String, dynamic>.from(x),
+  ];
+  final keycodeMap = {
+    for (final e in ((data['keycodeMap'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+  };
+  Size? initialSize;
+  try {
+    final s = await core('settings.get');
+    final sz = shortcutDialogSize(s['shortcut_dialog_size']);
+    if (sz != null) initialSize = Size(sz[0].toDouble(), sz[1].toDouble());
+  } catch (_) {}
+  if (!context.mounted) return false;
   final res = await showDialog<_DialogResult>(
     context: context,
     barrierDismissible: false,
@@ -921,10 +1176,10 @@ Future<void> openAddShortcutForApp(
       allowTwoStep: '${data['backend'] ?? 'hyprland'}' == 'hyprland',
     ),
   );
-  if (res == null || !context.mounted) return;
+  if (res == null || !context.mounted) return false;
   try {
     await core(res.route, res.params);
-    if (!context.mounted) return;
+    if (!context.mounted) return true;
     final tp = res.testPayload;
     messenger
       ?..hideCurrentSnackBar()
@@ -942,10 +1197,12 @@ Future<void> openAddShortcutForApp(
                 ),
         ),
       );
+    return true;
   } on ServiceError catch (e) {
     messenger?.showSnackBar(
       SnackBar(content: Text(trf('Could not apply shortcuts: {0}', [e.reason ?? e.code]))),
     );
+    return false;
   }
 }
 

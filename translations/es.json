@@ -1585,5 +1585,9 @@
   "Only on Hyprland and KDE Plasma; this desktop has its own settings": "Only on Hyprland and KDE Plasma; this desktop has its own settings",
   "Invalid Hyprland option": "Invalid Hyprland option",
   "kscreen-doctor not found": "kscreen-doctor not found",
-  "Mirroring is set in KDE System Settings": "Mirroring is set in KDE System Settings"
+  "Mirroring is set in KDE System Settings": "Mirroring is set in KDE System Settings",
+  "Click to edit or reset shortcut": "Click to edit or reset shortcut",
+  "Edit shortcut…": "Edit shortcut…",
+  "Reset shortcut": "Reset shortcut",
+  "Add another shortcut": "Add another shortcut"
 }

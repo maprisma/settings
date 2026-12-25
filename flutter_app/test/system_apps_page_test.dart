@@ -19,6 +19,7 @@ void main() {
 
     final calls = <(String, Map<String, dynamic>)>[];
     var gimpAutostart = false;
+    var firefoxShortcutRemoved = false;
     final apps = <Map<String, dynamic>>[
       {
         'id': 'firefox.desktop',
@@ -117,6 +118,29 @@ void main() {
             'cancellable': false,
             'result': {'ok': true},
           };
+        case 'shortcuts.get':
+          return {
+            'desktop': 'kde',
+            'backend': 'kde',
+            'writable': true,
+            'keycodeMap': const <String, String>{},
+            'items': [
+              if (!firefoxShortcutRemoved)
+                {
+                  'id': 'sc-1',
+                  'entry_type': 'custom',
+                  'origin': 'custom',
+                  'combo': {'mods': ['SUPER', 'SHIFT'], 'key': 'F'},
+                  'description': 'Firefox',
+                  'action_kind': 'launch',
+                  'action_value': '/usr/share/applications/firefox.desktop',
+                  'category': 'apps',
+                },
+            ],
+          };
+        case 'shortcuts.remove':
+          if (params['id'] == 'sc-1') firefoxShortcutRemoved = true;
+          return {'ok': true};
         case 'system_jobs.get':
           return {
             'id': 'sys-1',
@@ -147,6 +171,19 @@ void main() {
     expect(find.byKey(const ValueKey('system-apps-title')), findsOneWidget);
 
     // Sections, tabs and rows render.
+    expect(find.byKey(const ValueKey('sysapp-shortcut-firefox.desktop')), findsOneWidget);
+    expect(find.text('Super + Shift + F'), findsOneWidget);
+
+    // Open ⋮ menu on Firefox -> Remove shortcut removes it and hides the chip.
+    final firefoxMore = find.descendant(of: find.byKey(const ValueKey('sysapp-firefox.desktop')), matching: find.byTooltip('App actions'));
+    await tester.tap(firefoxMore);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit shortcut…'), findsOneWidget);
+    await tester.tap(find.text('Remove shortcut'));
+    await tester.pumpAndSettle();
+    expect(firefoxShortcutRemoved, isTrue);
+    expect(find.text('Super + Shift + F'), findsNothing);
+
     expect(find.byKey(const ValueKey('system-tab-all')), findsOneWidget);
     expect(find.byKey(const ValueKey('system-tab-categories')), findsOneWidget);
     expect(find.byKey(const ValueKey('system-tab-updates')), findsOneWidget);

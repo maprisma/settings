@@ -1616,12 +1616,15 @@ final class ShortcutsService {
       final combo = makeShortcutCombo(_listOf(item['mods']), item['key'], allowMouse: true);
       if (combo == null) continue;
       final cat = '${item['category'] ?? 'originals'}';
+      final ak = '${item['action_kind'] ?? ''}';
+      final av = _cleanCmd(item['action_value']);
       disabledOut.add({
         'mods': combo['mods'],
         'key': combo['key'],
         'description': _cleanText(item['description']).isEmpty ? shortcutComboLabel(combo) : _cleanText(item['description']),
         'source': _cleanText(item['source'], limit: 60),
         'category': (editableShortcutCategories.contains(cat) || cat == 'originals') ? cat : 'originals',
+        if (actionKinds.contains(ak) && av.isNotEmpty) ...{'action_kind': ak, 'action_value': av},
       });
     }
     return out;
@@ -1917,8 +1920,8 @@ final class ShortcutsService {
         'source_label': (dis['source'] as String?)?.isNotEmpty == true ? dis['source'] : 'Omarchy',
         'combo': combo,
         'description': dis['description'],
-        'action_kind': 'builtin',
-        'action_value': '',
+        'action_kind': (dis['action_kind'] as String?)?.isNotEmpty == true ? dis['action_kind'] : 'builtin',
+        'action_value': dis['action_value'] ?? '',
         'summary': '',
         'category': 'disabled',
         'orig_category': dis['category'] ?? 'originals',
@@ -2836,12 +2839,16 @@ final class ShortcutsService {
     final disabled = (state['disabled'] as List).cast<Map<String, dynamic>>();
     if (!disabled.any((d) => shortcutComboId(d) == cid)) {
       final cat = '${params['category'] ?? 'originals'}';
+      final ak = '${params['action_kind'] ?? ''}';
+      final av = '${params['action_value'] ?? ''}';
       disabled.add({
         'mods': combo['mods'],
         'key': combo['key'],
         'description': _cleanText(params['description']).isEmpty ? shortcutComboLabel(combo) : _cleanText(params['description']),
         'source': _cleanText(params['source'], limit: 60).isEmpty ? _defaultSource : _cleanText(params['source'], limit: 60),
         'category': (editableShortcutCategories.contains(cat) || cat == 'originals') ? cat : 'originals',
+        if (ak.isNotEmpty) 'action_kind': ak,
+        if (av.isNotEmpty) 'action_value': av,
       });
     }
     await _saveAndApply(state, undoLabel: tr('Disable shortcut'));

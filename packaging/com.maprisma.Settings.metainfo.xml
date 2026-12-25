@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.21.1" date="2026-12-25">
+      <description>
+        <p>Fix KDE shortcut launching via kioclient and desktop action Exec parsing, repair live kglobalaccel registrations, and add clickable shortcut chips plus Edit/Reset/Remove menu actions on the Apps and Maprisma Apps pages.</p>
+      </description>
+    </release>
     <release version="0.21.0" date="2026-12-25">
       <description>
         <p>Add grouping and filter tabs to the Apps page, full controls alongside native settings links across all supported desktops (Network, Bluetooth, Sound, Applications, Time, About, Power profiles, and KDE/COSMIC Input backends), and a compact keyboard-row key picker in the Shortcut dialog.</p>

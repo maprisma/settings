@@ -723,13 +723,105 @@ final class KdeShortcuts implements NativeShortcuts {
     return '"${pct.replaceAllMapped(RegExp(r'[\\"`$]'), (m) => '\\${m[0]}')}"';
   }
 
+  List<String>? _desktopActionArgv(String desktopRef, String actionId) {
+    final path = desktopRef.startsWith('/') ? desktopRef : _findDesktop(p.basename(desktopRef));
+    if (path == null) return null;
+    final text = _readText(path);
+    if (text == null) return null;
+    final targetSection = '[Desktop Action $actionId]';
+    var inSection = false;
+    String? rawExec;
+    String? actionName;
+    for (final raw in text.split('\n')) {
+      final line = raw.trim();
+      if (line.startsWith('[') && line.endsWith(']')) {
+        inSection = line == targetSection;
+        continue;
+      }
+      if (!inSection) continue;
+      if (line.startsWith('Name=') && actionName == null) {
+        actionName = line.substring(5).trim();
+      } else if (line.startsWith('Exec=')) {
+        rawExec = line.substring(5).trim();
+      }
+    }
+    if (rawExec == null || rawExec.isEmpty) return null;
+    final tokens = _splitDesktopExec(rawExec);
+    if (tokens.isEmpty) return null;
+    final out = <String>[];
+    for (final tok in tokens) {
+      if (const {'%f', '%F', '%u', '%U', '%i', '%d', '%D', '%n', '%N', '%v', '%m'}.contains(tok)) continue;
+      final expanded = tok
+          .replaceAll('%%', '\u0000')
+          .replaceAll('%c', actionName ?? p.basenameWithoutExtension(path))
+          .replaceAll('%k', path)
+          .replaceAll(RegExp(r'%[fFuUdDnNickvm]'), '')
+          .replaceAll('\u0000', '%');
+      if (expanded.isNotEmpty || out.isNotEmpty) out.add(expanded);
+    }
+    return out.isEmpty ? null : out;
+  }
+
+  static List<String> _splitDesktopExec(String exec) {
+    final out = <String>[];
+    final buf = StringBuffer();
+    var inQuotes = false;
+    var hasToken = false;
+    for (var i = 0; i < exec.length; i++) {
+      final ch = exec[i];
+      if (inQuotes) {
+        if (ch == '\\' && i + 1 < exec.length) {
+          buf.write(exec[++i]);
+        } else if (ch == '"') {
+          inQuotes = false;
+        } else {
+          buf.write(ch);
+        }
+      } else if (ch == '"') {
+        inQuotes = true;
+        hasToken = true;
+      } else if (ch == ' ' || ch == '\t') {
+        if (hasToken) {
+          out.add(buf.toString());
+          buf.clear();
+          hasToken = false;
+        }
+      } else {
+        if (ch == '\\' && i + 1 < exec.length) {
+          buf.write(exec[++i]);
+        } else {
+          buf.write(ch);
+        }
+        hasToken = true;
+      }
+    }
+    if (hasToken) out.add(buf.toString());
+    return out;
+  }
+
+  (String, String?) _splitLaunchTarget(String value) {
+    final idx = value.lastIndexOf(':');
+    if (idx > 0 && value.substring(0, idx).endsWith('.desktop')) {
+      return (value.substring(0, idx), value.substring(idx + 1));
+    }
+    return (value, null);
+  }
+
   String _execFor(String kind, String value) {
     if (kind == 'launch') {
-      final id = p.basename(value);
-      final inApps = !value.startsWith('/') || _appDirs.contains(p.dirname(value));
+      final (desktopRef, actionId) = _splitLaunchTarget(value);
+      if (actionId != null) {
+        final argv = _desktopActionArgv(desktopRef, actionId);
+        if (argv != null) return argv.map(_execArg).join(' ');
+      }
+      final id = p.basename(desktopRef);
+      final path = desktopRef.startsWith('/') ? desktopRef : (_findDesktop(id) ?? desktopRef);
+      if (ctx.runner.which('kioclient') != null) {
+        // `--`: a target that starts with "-" is a file, never a kioclient option
+        return 'kioclient exec -- ${_execArg(path)}';
+      }
+      final inApps = !desktopRef.startsWith('/') || _appDirs.contains(p.dirname(desktopRef));
       if (inApps && id.endsWith('.desktop') && ctx.runner.which('gtk-launch') != null) return 'gtk-launch -- ${_execArg(id)}';
-      final path = value.startsWith('/') ? value : (_findDesktop(id) ?? value);
-      // `--`: a target that starts with "-" is a file, never a kioclient option
       return 'kioclient exec -- ${_execArg(path)}';
     }
     return 'sh -c ${_execArg(value)}';
@@ -884,14 +976,26 @@ final class KdeShortcuts implements NativeShortcuts {
       // nothing listed
     }
     final stale = existing.where((c) => !plan.customs.containsKey(c)).toList()..sort();
-    final fresh = <String>[
+    final freshSet = <String>{
       for (final e in plan.customs.entries)
         if (_readText(p.join(appsDir, e.key)) != _desktopText(e.value) ||
             !_sameKeys((appliedCustom[e.key] as Map?)?['keys'] as List<List<int>>? ?? const [], [
               [e.value.code],
             ]))
           e.key,
-    ]..sort();
+    };
+    if (live) {
+      for (final e in plan.customs.entries) {
+        if (freshSet.contains(e.key)) continue;
+        final liveKeys = await _liveKeys(e.key, _launchAction);
+        if (!_sameKeys(liveKeys, [
+          [e.value.code],
+        ])) {
+          freshSet.add(e.key);
+        }
+      }
+    }
+    final fresh = freshSet.toList()..sort();
 
     if (changes.isEmpty && stale.isEmpty && fresh.isEmpty) {
       // Nothing to do on the desktop; when live, the sidecar may still need to follow (an action
@@ -1028,10 +1132,16 @@ final class KdeShortcuts implements NativeShortcuts {
       case 'command':
         if (!await _spawn(['sh', '-c', value])) throw RouteError('failed', tr('Could not start command'));
       case 'launch':
-        final id = p.basename(value);
+        final (desktopRef, actionId) = _splitLaunchTarget(value);
+        if (actionId != null) {
+          final argv = _desktopActionArgv(desktopRef, actionId);
+          if (argv != null && await _spawn(argv)) return;
+        }
+        final id = p.basename(desktopRef);
         final found = _findDesktop(id);
-        if (id.endsWith('.desktop') && (!value.startsWith('/') || found == value) && found != null && await _spawn(['gtk-launch', '--', id])) return;
-        final path = value.startsWith('/') ? value : found;
+        final path = desktopRef.startsWith('/') ? desktopRef : found;
+        if (path != null && ctx.runner.which('kioclient') != null && await _spawn(['kioclient', 'exec', '--', path])) return;
+        if (id.endsWith('.desktop') && (!desktopRef.startsWith('/') || found == desktopRef) && found != null && await _spawn(['gtk-launch', '--', id])) return;
         if (path != null && await _spawn(['kioclient', 'exec', '--', path])) return;
         throw RouteError('failed', tr('Could not launch application'));
       case 'native':

@@ -575,6 +575,10 @@ class ManagerHomeState extends State<ManagerHome> {
     if (s == Section.apps) WidgetsBinding.instance.addPostFrameCallback((_) => appsKey.currentState?.filterFocus.requestFocus());
     // Back from the bar: the list shows the bar states as they are now.
     if (left == Section.bar) unawaited(appsKey.currentState?.reload());
+    if (left == Section.shortcuts) {
+      unawaited(appsKey.currentState?.reloadShortcuts());
+      unawaited(systemAppsKey.currentState?.reloadShortcuts());
+    }
   }
 
   void navBack() {

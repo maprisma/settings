@@ -16,7 +16,13 @@ import 'job_sheet.dart';
 import 'jobs_model.dart';
 import 'remove_dialog.dart';
 import 'package:maprisma_ui/settings.dart' show pageTitleStyle;
-import 'shortcuts_page.dart' show openAddShortcutForApp;
+import 'shortcuts_page.dart'
+    show
+        AppShortcutChip,
+        openAddShortcutForApp,
+        openEditShortcutItem,
+        resetOrRemoveShortcut,
+        shortcutsForApp;
 import 'theme.dart';
 import 'window.dart';
 
@@ -78,6 +84,10 @@ class AppsPageState extends State<AppsPage> {
   /// compat.status / compat.check result: desktop/system upgrade compatibility hints per installed app.
   Map<String, dynamic> compat = const {};
 
+  /// Shortcuts loaded in the background so app rows and menus show & manage shortcuts.
+  List<Map<String, dynamic>> _shortcuts = const [];
+  Map<String, String> _keycodeMap = const {};
+
   @override
   void initState() {
     super.initState();
@@ -117,6 +127,7 @@ class AppsPageState extends State<AppsPage> {
       widget.onDesktop?.call(desktop);
       unawaited(_loadIcons());
       unawaited(_loadAi());
+      unawaited(_loadShortcuts());
       if (refreshCompat) unawaited(_loadCompat());
     } on ServiceError catch (e) {
       if (mounted) {
@@ -130,12 +141,32 @@ class AppsPageState extends State<AppsPage> {
 
   Future<void> reload() => _load();
 
+  Future<void> reloadShortcuts() => _loadShortcuts();
+
   Future<void> _loadAi() async {
     try {
       final r = await widget.core('ai.helpers');
       if (mounted) setState(() => ai = r);
     } on ServiceError {
       if (mounted) setState(() => ai = const {});
+    }
+  }
+
+  Future<void> _loadShortcuts() async {
+    try {
+      final r = await widget.core('shortcuts.get');
+      if (!mounted) return;
+      setState(() {
+        _shortcuts = [
+          for (final x in (r['items'] as List?) ?? const [])
+            if (x is Map) Map<String, dynamic>.from(x),
+        ];
+        _keycodeMap = {
+          for (final e in ((r['keycodeMap'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+        };
+      });
+    } on Object {
+      // Optional in minimal test doubles.
     }
   }
 
@@ -405,11 +436,20 @@ class AppsPageState extends State<AppsPage> {
     final barHere = desktop != 'other' && hasBar(a) && inst;
     final icon = icons[a['id']];
     final folder = mainFolder(a);
+    final appShortcuts = inst ? shortcutsForApp(_shortcuts, a, isMaprisma: true) : const <Map<String, dynamic>>[];
     PopupMenuItem<String> item(String value, String text, {bool enabled = true, IconData? icon}) =>
         PopupMenuItem(value: value, enabled: enabled, child: Text(text));
     return [
       item('open', tr('Open'), enabled: inst && a['open'] == true),
-      if (inst) item('shortcut', tr('Add shortcut')),
+      if (inst && appShortcuts.isNotEmpty) ...[
+        item('shortcut-edit', tr('Edit shortcut…')),
+        item(
+          'shortcut-reset',
+          appShortcuts.first['entry_type'] == 'override' ? tr('Reset shortcut') : tr('Remove shortcut'),
+        ),
+        item('shortcut', tr('Add another shortcut')),
+      ] else if (inst)
+        item('shortcut', tr('Add shortcut')),
       item('details', tr('Details…')),
       PopupMenuDivider(),
       if (!inst) ...[
@@ -461,7 +501,18 @@ class AppsPageState extends State<AppsPage> {
       case 'open':
         await _do('apps.open', {'id': a['id']});
       case 'shortcut':
-        await openAddShortcutForApp(context, widget.core, app: a);
+        if (await openAddShortcutForApp(context, widget.core, app: a)) unawaited(_loadShortcuts());
+      case 'shortcut-edit':
+        final list = shortcutsForApp(_shortcuts, a, isMaprisma: true);
+        if (list.isNotEmpty && await openEditShortcutItem(context, widget.core, item: list.first)) {
+          unawaited(_loadShortcuts());
+        }
+      case 'shortcut-reset':
+        final list = shortcutsForApp(_shortcuts, a, isMaprisma: true);
+        if (list.isNotEmpty &&
+            await resetOrRemoveShortcut(context, widget.core, item: list.first, keycodeMap: _keycodeMap)) {
+          unawaited(_loadShortcuts());
+        }
       case 'details':
         await openDetails(a);
       case 'install' || 'update' || 'reinstall':
@@ -943,6 +994,22 @@ class AppsPageState extends State<AppsPage> {
               children: [
                 Flexible(child: Text(subtitle(a, desktop), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 for (final c in sourceChips(a)) _sourceChip(c),
+                if (inst)
+                  () {
+                    final sc = shortcutsForApp(_shortcuts, a, isMaprisma: true);
+                    return AppShortcutChip(
+                      key: ValueKey('app-shortcut-${a['id']}'),
+                      shortcuts: sc,
+                      keycodeMap: _keycodeMap,
+                      onTap: sc.isEmpty
+                          ? null
+                          : () async {
+                              if (await openEditShortcutItem(context, widget.core, item: sc.first)) {
+                                unawaited(_loadShortcuts());
+                              }
+                            },
+                    );
+                  }(),
               ],
             ),
             trailing: Builder(

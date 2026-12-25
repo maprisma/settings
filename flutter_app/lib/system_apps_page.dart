@@ -10,7 +10,13 @@ import 'core_call.dart';
 import 'job_sheet.dart';
 import 'jobs_model.dart';
 import 'package:maprisma_ui/settings.dart' show pageTitleStyle;
-import 'shortcuts_page.dart' show openAddShortcutForApp;
+import 'shortcuts_page.dart'
+    show
+        AppShortcutChip,
+        openAddShortcutForApp,
+        openEditShortcutItem,
+        resetOrRemoveShortcut,
+        shortcutsForApp;
 import 'system_app_dialogs.dart';
 import 'theme.dart';
 import 'window.dart';
@@ -51,6 +57,8 @@ class SystemAppsPageState extends State<SystemAppsPage> {
   bool sheet = false;
   final filter = TextEditingController();
   final filterFocus = FocusNode();
+  List<Map<String, dynamic>> _shortcuts = const [];
+  Map<String, String> _keycodeMap = const {};
 
   @override
   void initState() {
@@ -83,6 +91,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
         loading = false;
         error = null;
       });
+      unawaited(_loadShortcuts());
     } on ServiceError catch (e) {
       if (mounted) {
         setState(() {
@@ -94,6 +103,26 @@ class SystemAppsPageState extends State<SystemAppsPage> {
   }
 
   Future<void> reload() => _load();
+
+  Future<void> reloadShortcuts() => _loadShortcuts();
+
+  Future<void> _loadShortcuts() async {
+    try {
+      final r = await widget.core('shortcuts.get');
+      if (!mounted) return;
+      setState(() {
+        _shortcuts = [
+          for (final x in (r['items'] as List?) ?? const [])
+            if (x is Map) Map<String, dynamic>.from(x),
+        ];
+        _keycodeMap = {
+          for (final e in ((r['keycodeMap'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+        };
+      });
+    } on Object {
+      // Optional in minimal test doubles.
+    }
+  }
 
   Future<void> checkUpdates({bool force = false}) async {
     if (checking) return;
@@ -278,6 +307,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
     final exec = '${a['exec'] ?? ''}'.trim();
     final autostart = a['autostart'] == true;
     final canBindShortcut = desktopPath.isNotEmpty || exec.isNotEmpty || '${a['desktopId'] ?? ''}'.isNotEmpty;
+    final appShortcuts = shortcutsForApp(_shortcuts, a);
 
     PopupMenuItem<String> item(String value, String text, {bool enabled = true, bool submenu = false}) =>
         PopupMenuItem(
@@ -298,10 +328,17 @@ class SystemAppsPageState extends State<SystemAppsPage> {
     return [
       item('open', tr('Open'), enabled: a['canOpen'] == true),
       if (actions.isNotEmpty) item('submenu:actions', tr('App actions'), submenu: true),
+      if (appShortcuts.isNotEmpty) ...[
+        item('shortcut-edit', tr('Edit shortcut…')),
+        item(
+          'shortcut-reset',
+          appShortcuts.first['entry_type'] == 'override' ? tr('Reset shortcut') : tr('Remove shortcut'),
+        ),
+      ],
       if (canBindShortcut)
         item(
           actions.isNotEmpty ? 'submenu:shortcut' : 'shortcut:',
-          tr('Add shortcut'),
+          appShortcuts.isNotEmpty ? tr('Add another shortcut') : tr('Add shortcut'),
           submenu: actions.isNotEmpty,
         ),
       item('details', tr('Details…')),
@@ -391,7 +428,20 @@ class SystemAppsPageState extends State<SystemAppsPage> {
       case final String c when c.startsWith('action:'):
         await _do('system_apps.open', {'id': a['id'], 'action': c.substring(7)});
       case final String c when c.startsWith('shortcut:'):
-        await openAddShortcutForApp(context, widget.core, app: a, actionId: c.substring(9));
+        if (await openAddShortcutForApp(context, widget.core, app: a, actionId: c.substring(9))) {
+          unawaited(_loadShortcuts());
+        }
+      case 'shortcut-edit':
+        final list = shortcutsForApp(_shortcuts, a);
+        if (list.isNotEmpty && await openEditShortcutItem(context, widget.core, item: list.first)) {
+          unawaited(_loadShortcuts());
+        }
+      case 'shortcut-reset':
+        final list = shortcutsForApp(_shortcuts, a);
+        if (list.isNotEmpty &&
+            await resetOrRemoveShortcut(context, widget.core, item: list.first, keycodeMap: _keycodeMap)) {
+          unawaited(_loadShortcuts());
+        }
       case 'details':
         await openDetails(a);
       case 'update':
@@ -727,6 +777,21 @@ class SystemAppsPageState extends State<SystemAppsPage> {
                 Flexible(child: Text(_subtitle(a), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 _chip(sysAppSourceLabel(source)),
                 if (roles.isNotEmpty) _chip(tr('Default')),
+                () {
+                  final sc = shortcutsForApp(_shortcuts, a);
+                  return AppShortcutChip(
+                    key: ValueKey('sysapp-shortcut-${a['id']}'),
+                    shortcuts: sc,
+                    keycodeMap: _keycodeMap,
+                    onTap: sc.isEmpty
+                        ? null
+                        : () async {
+                            if (await openEditShortcutItem(context, widget.core, item: sc.first)) {
+                              unawaited(_loadShortcuts());
+                            }
+                          },
+                  );
+                }(),
               ],
             ),
             trailing: Builder(
