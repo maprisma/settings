@@ -10,9 +10,7 @@ try {
   if (!$BundleOnly) {
     & "$PSScriptRoot/test-shortcuts.ps1"
     Invoke-SettingsFlutter @('pub', 'get', '--enforce-lockfile')
-    $tests = @(Get-ChildItem -LiteralPath test -Filter 'windows_*_test.dart' -File | ForEach-Object { "test/$($_.Name)" })
-    if (!$tests.Count) { throw 'No Windows test files found' }
-    Invoke-SettingsFlutter (@('test', '--no-pub', '--reporter', 'expanded') + $tests)
+    Invoke-SettingsFlutter @('test', '--no-pub', '--reporter', 'expanded')
     Invoke-SettingsFlutter @('build', 'windows', '--release', '--no-pub')
   }
 

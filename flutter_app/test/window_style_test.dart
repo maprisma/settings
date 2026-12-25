@@ -40,6 +40,7 @@ void main() {
     expect(resolvedWindowStyle(env), 'solid');                     // no Omarchy, no blur
     await writeWindowsSetting('theme_blur', true, env);
     expect(resolvedWindowStyle(env), 'glassy');
+    if (Platform.isWindows) return; // Omarchy toggles are Linux-only.
     final toggles = Directory('${env['XDG_STATE_HOME']}/omarchy/toggles/hypr')..createSync(recursive: true);
     expect(resolvedWindowStyle(env), 'transparent');               // Omarchy: its default style
     File('${toggles.path}/window-glassy.lua').writeAsStringSync('');

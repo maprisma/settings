@@ -75,8 +75,10 @@ void main() {
       expect(saved.single, matches(RegExp(r'^maprisma-settings-\d{8}-\d{6}\.png$')));
       final png = File('${shots()}/${saved.single}');
       expect(png.readAsBytesSync().take(4), [0x89, 0x50, 0x4e, 0x47]);
-      expect(FileStat.statSync(png.path).mode & 0x1ff, 0x180);
-      expect(FileStat.statSync(shots()).mode & 0x1ff, 0x1c0);
+      if (!Platform.isWindows) {
+        expect(FileStat.statSync(png.path).mode & 0x1ff, 0x180);
+        expect(FileStat.statSync(shots()).mode & 0x1ff, 0x1c0);
+      }
       expect(find.text('Screenshot saved'), findsOneWidget);
       expect(find.textContaining('Saved as '), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('screenshot-note')), 'The gear is cut off');
@@ -137,7 +139,7 @@ void main() {
       expect(find.text('Screenshot saved'), findsNothing);
       expect(find.textContaining('The screenshot could not be saved'), findsOneWidget);
       expect(files(), isEmpty);
-    });
+    }, skip: Platform.isWindows);
   });
 
   group('corners in three sizes', () {

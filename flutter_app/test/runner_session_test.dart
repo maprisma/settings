@@ -12,6 +12,7 @@ void main() {
 
   setUpAll(() async {
     dir = Directory.systemTemp.createTempSync('runner-session');
+    if (!Platform.isLinux) return;
     final flags = await Process.run('pkg-config', ['--cflags', '--libs', 'glib-2.0']);
     if (flags.exitCode != 0) return;
     File('${dir.path}/main.c').writeAsStringSync('#include "$header"\nint main(void) { return maprisma_on_hyprland() ? 0 : 1; }\n');

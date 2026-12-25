@@ -17,6 +17,11 @@ import '../../packages/maprisma_manager_core/test/support.dart';
 import 'page_shots.dart';
 
 void main() {
+  group('Linux desktop', _desktopTests,
+      skip: Platform.isWindows ? 'Requires POSIX shell, chmod and symlinks' : false);
+}
+
+void _desktopTests() {
   late World w;
   setUpAll(loadShotFonts);
   setUp(() {
