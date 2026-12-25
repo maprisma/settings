@@ -276,7 +276,7 @@ packages:
       path: "../packages/maprisma_manager_core"
       relative: true
     source: path
-    version: "0.18.13"
+    version: "0.19.2"
   maprisma_ui:
     dependency: "direct main"
     description:

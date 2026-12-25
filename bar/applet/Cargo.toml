@@ -1,6 +1,6 @@
 [package]
 name = "maprisma-settings-applet"
-version = "0.1.0"
+version = "0.19.2"
 edition = "2024"
 license = "MIT"
 description = "COSMIC panel applet: open or hide Maprisma Settings"

@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.19.2" date="2026-12-25">
+      <description>
+        <p>Added native Windows x64 Settings app with catalog installer, SHA-256 verification, hardware/shortcut tools, and cross-platform version parity.</p>
+      </description>
+    </release>
     <release version="0.19.1" date="2026-12-23">
       <description>
         <p>Add live drag snap-preview and keyboard placement buttons to Displays, one-click Hyprland animation presets (single-write), Alt+Left/Alt+Right navigation history, and 8-language translations.</p>
