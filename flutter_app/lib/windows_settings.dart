@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'windows_shell.dart';
+import 'windows_features.dart';
 
 import 'dart:io';
 
@@ -193,7 +194,9 @@ class WindowsSettings extends StatefulWidget {
     this.fetch = loadCatalog,
     this.createManager = ManagedApps.local,
     this.open = launchUrl,
+    this.readPower = powerInfo,
   });
+  final Future<Map> Function([String?]) readPower;
   final String? page;
   final ManagedApps? Function() createManager;
   final Future<Catalog> Function() fetch;
@@ -206,6 +209,17 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   int section = 0;
   bool get apps => section == 1;
   int filter = 0;
+  bool grouped = false;
+  late final hotkeys = AppKeys();
+  Future<void> startKeys(ManagedApps store) async {
+    await hotkeys.restore(store, (repo) {
+      if (mounted && busy == null && store.installed(repo) != null) {
+        runAction(context, repo, 'launch', null, store.installed(repo));
+      }
+    });
+    if (mounted) setState(() {});
+  }
+
   ThemeMode appearance = ThemeMode.system;
   File? get preference =>
       manager == null ? null : File('${manager!.root.path}/appearance.txt');
@@ -346,6 +360,11 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     spacing: 8,
     runSpacing: 4,
     children: [
+      FilterChip(
+        label: Text(t('Categories', 'Kategorien')),
+        selected: grouped,
+        onSelected: (v) => setState(() => grouped = v),
+      ),
       for (final item in [
         (0, t('All', 'Alle')),
         (1, t('Installed', 'Installiert')),
@@ -588,7 +607,8 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     final page = widget.page?.toLowerCase();
     final target = switch (page) {
       'power' => 'powersleep',
-      'apps' => 'maprisma',
+      'apps' || 'shortcuts' => 'maprisma',
+      'input' || 'displays' => 'devices',
       _ => page,
     };
     final index = sections.indexWhere(
@@ -608,7 +628,10 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         windowsApps.keys.any((repo) => store.installed(repo) != null)) {
       overview = widget.fetch();
     }
-    if (store != null) setupNotices(store);
+    if (store != null) {
+      setupNotices(store);
+      unawaited(startKeys(store));
+    }
     if (apps) catalog ??= checkCatalog();
   }
 
@@ -628,6 +651,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   @override
   void dispose() {
     if (notices != null) shellChannel.setMethodCallHandler(null);
+    hotkeys.dispose();
     notices?.dispose();
     focus.dispose();
     search.dispose();
@@ -888,6 +912,15 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                                   t: t,
                                   open: open,
                                 ),
+                              if (query.isEmpty &&
+                                  const [2, 4, 5].contains(section))
+                                DesktopTools(
+                                  key: ValueKey('desktop-$section'),
+                                  section: section,
+                                  readPower: widget.readPower,
+                                  t: t,
+                                  open: open,
+                                ),
                               if (section == 0 && query.isEmpty)
                                 WindowsDashboard(
                                   store: manager,
@@ -1063,6 +1096,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         await store.launch(repo);
       } else if (remove) {
         store.remove(repo, installed!);
+        await hotkeys.remove(repo);
         final cleaned = await AppShortcuts.managed(store, repo).removeOwned();
         if (!cleaned && mounted) {
           messenger.currentState?.showSnackBar(
@@ -1123,7 +1157,9 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   }
 
   Widget appList(Catalog? data) {
-    final items = <Widget>[];
+    final all = <Widget>[];
+    final groups = <WinGroup, List<Widget>>{};
+    final visible = <String>{};
     for (final entry in windowsApps.entries) {
       final repo = entry.key;
       final release = data?.releases
@@ -1143,6 +1179,10 @@ class _WindowsSettingsState extends State<WindowsSettings> {
           (filter == 3 && !update)) {
         continue;
       }
+      visible.add(repo);
+      final items = grouped
+          ? groups.putIfAbsent(groupFor(repo), () => <Widget>[])
+          : all;
       final detail = appDetails[repo] ?? (Icons.apps, entry.value, entry.value);
       if (manager == null) {
         items.add(
@@ -1237,6 +1277,17 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                           : "${t('Installed', 'Installiert')} $current${update ? ' → ${release.tag}' : ''}",
                     ),
                     const SizedBox(height: 8),
+                    if (current != null)
+                      ActionChip(
+                        avatar: const Icon(Icons.keyboard, size: 18),
+                        label: Text(hotkeys.label(repo, t)),
+                        onPressed: busy != null || !hotkeys.ready
+                            ? null
+                            : () async {
+                                await hotkeys.edit(context, repo, t);
+                                if (mounted) setState(() {});
+                              },
+                      ),
                     if (current != null && manager!.paused(repo))
                       TextButton(
                         onPressed: busy != null
@@ -1288,6 +1339,22 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         ),
       );
     }
+    if (groups.isNotEmpty) {
+      final pending = manager != null && data != null
+          ? manager!
+                .updates(data)
+                .where((r) => visible.contains(r.uri.pathSegments[1]))
+                .toList()
+          : <WinRelease>[];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final g in WinGroup.values)
+            if (groups.containsKey(g)) categoryCard(g, groups[g]!, pending),
+        ],
+      );
+    }
+    final items = all;
     if (items.isEmpty &&
         (data == null || (data.failed > 0 && filter == 0)) &&
         query.isEmpty) {
@@ -1300,6 +1367,48 @@ class _WindowsSettingsState extends State<WindowsSettings> {
       );
     }
     return tiles(items);
+  }
+
+  Widget categoryCard(
+    WinGroup group,
+    List<Widget> children,
+    List<WinRelease> pending,
+  ) {
+    final updates = groupUpdates(group, pending);
+    return Builder(
+      builder: (ctx) => Card(
+        color: Theme.of(ctx).colorScheme.surfaceContainerLow,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    group.title(t),
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  if (updates.isNotEmpty)
+                    TextButton.icon(
+                      icon: const Icon(Icons.system_update_alt),
+                      label: Text(
+                        '${t("Update group", "Gruppe aktualisieren")} (${updates.length})',
+                      ),
+                      onPressed: busy == null
+                          ? () => confirmBatch(ctx, updates)
+                          : null,
+                    ),
+                ],
+              ),
+              tiles(children),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget tiles(List<Widget> items) => items.isEmpty

@@ -17,11 +17,14 @@ void main() {
   ]) {
     testWidgets('Windows startup page $page opens $heading', (tester) async {
       const channel = MethodChannel('maprisma/settings/system');
+      const desktop = MethodChannel('maprisma/settings/desktop');
       final bridge = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      bridge.setMockMethodCallHandler(desktop, (_) async => {'animation': true});
+      addTearDown(() => bridge.setMockMethodCallHandler(desktop, null));
       bridge.setMockMethodCallHandler(channel, (_) async => {'plugged': true});
       addTearDown(() => bridge.setMockMethodCallHandler(channel, null));
       await tester.pumpWidget(
-        WindowsSettings(page: page, createManager: () => null),
+        WindowsSettings(page: page, createManager: () => null, readPower: ([plan]) async => {'plans': []}),
       );
       await tester.pumpAndSettle();
       final selected = tester.widgetList<ListTile>(find.byType(ListTile))
