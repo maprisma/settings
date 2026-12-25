@@ -41,9 +41,6 @@ def check_identity(src: Path, ver: str):
     cmake = (src / 'flutter_app/linux/CMakeLists.txt').read_text()
     if f'set(APPLICATION_ID "{APP_ID}")' not in cmake or f'set(BINARY_NAME "{BINARY}")' not in cmake:
         sys.exit('Unexpected application id or binary name in flutter_app/linux/CMakeLists.txt')
-    core = (src / 'packages/maprisma_manager_core/lib/src/core.dart').read_text()
-    if f"const coreVersion = '{ver}';" not in core:
-        sys.exit(f'coreVersion in packages/maprisma_manager_core/lib/src/core.dart is not {ver}')
     meta = (src / f'packaging/{APP_ID}.metainfo.xml').read_text()
     if f'<release version="{ver}"' not in meta:
         sys.exit(f'The metainfo has no <release version="{ver}">: add it before building')
@@ -69,6 +66,9 @@ def main():
         for need in (BINARY, 'bin/maprisma-settings-core', 'bin/maprisma-settings-applet', 'bin/maprisma-settings-tray'):
             if not (bundle / need).is_file():
                 sys.exit(f'no {need} in the bundle')
+        identity = subprocess.check_output([bundle / 'bin/maprisma-settings-core', 'version'], text=True).strip()
+        if identity != f'maprisma-settings-core {ver}':
+            sys.exit(f'Unexpected bundled core identity: {identity}')
         top = Path(temp) / f'{BINARY}-{ver}'
         shutil.copytree(bundle, top / 'app', symlinks=True)
         for name, sub in ((f'{APP_ID}.desktop', 'applications'), (f'{APP_ID}.metainfo.xml', 'metainfo'),
