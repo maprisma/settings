@@ -17,7 +17,7 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   installMaprismaErrorHandlers(appId: 'maprisma-settings');
   if (Platform.isWindows) {
-    runApp(const WindowsSettings());
+    runApp(WindowsSettings(page: AppWindow.pageOf(args)));
     return;
   }
   final backend = await Backend.start();

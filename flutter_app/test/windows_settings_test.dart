@@ -10,6 +10,63 @@ import 'package:maprisma_manager/windows_catalog.dart';
 import 'package:maprisma_manager/windows_settings.dart';
 
 void main() {
+  for (final (page, heading) in [
+    ('appearance', 'Appearance'),
+    ('power', 'System'),
+    ('unknown', 'Windows'),
+  ]) {
+    testWidgets('Windows startup page $page opens $heading', (tester) async {
+      const channel = MethodChannel('maprisma/settings/system');
+      final bridge = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      bridge.setMockMethodCallHandler(channel, (_) async => {'plugged': true});
+      addTearDown(() => bridge.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(
+        WindowsSettings(page: page, createManager: () => null),
+      );
+      await tester.pumpAndSettle();
+      final selected = tester.widgetList<ListTile>(find.byType(ListTile))
+          .singleWhere((tile) => tile.selected);
+      final german = Platform.localeName.toLowerCase().startsWith('de');
+      expect((selected.title! as Text).data,
+          german && heading == 'Appearance' ? 'Darstellung' : heading);
+    });
+  }
+
+  for (final page in ['apps', 'maprisma']) {
+    testWidgets('Windows startup page $page opens Maprisma and loads catalog', (tester) async {
+      var fetched = 0;
+      await tester.pumpWidget(
+        WindowsSettings(
+          page: page,
+          createManager: () => null,
+          fetch: () async {
+            fetched++;
+            return (
+              failed: 0,
+              releases: [
+                (
+                  name: 'Mail',
+                  tag: 'v1.0.0',
+                  uri: Uri.https(
+                    'github.com',
+                    '/maprisma/mail/releases/download/v1.0.0/app.zip',
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      final selected = tester.widgetList<ListTile>(find.byType(ListTile))
+          .singleWhere((tile) => tile.selected);
+      expect((selected.title! as Text).data, 'Maprisma');
+      expect(fetched, 1);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Mail'), findsOneWidget);
+    });
+  }
+
   test('Only public stable Windows x64 ZIP assets from the correct repo', () {
     const name = 'Maprisma-Mail-Windows-x64.zip';
     final asset = {

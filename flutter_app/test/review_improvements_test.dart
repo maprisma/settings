@@ -570,5 +570,5 @@ esac
       await settle(tester, 3);
       expect(tester.takeException(), isNull);
     });
-  });
+  }, skip: Platform.isWindows ? 'Requires POSIX shell, chmod and symlinks' : false);
 }

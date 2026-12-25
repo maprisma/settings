@@ -22,6 +22,60 @@ import 'page_shots.dart';
 const _dark = {'background': '#1a2234', 'foreground': '#cdd6ee', 'accent': '#4dd6c8', 'muted': '#a0a9c0'};
 
 void main() {
+  test('sidebar symbols: no page and no group shares a symbol', () {
+    final pages = [for (final s in Section.values) ManagerHomeState.icon(s)];
+    final pagesOn = [for (final s in Section.values) ManagerHomeState.icon(s, on: true)];
+    final groups = [for (final (topic, _) in ManagerHomeState.topics) Sidebar.groupIcon(NavGroup(topic: topic))];
+    final all = [...pages, ...groups.toSet()];
+    expect(all.toSet().length, all.length, reason: 'a symbol is used twice');
+    expect(pagesOn.toSet().length, pagesOn.length);
+    expect(groups.toSet().intersection(pagesOn.toSet()), isEmpty);
+  });
+
+  test('sidebar groups: the default groups by topic hold every page once', () {
+    final groups = ManagerHomeState.defaultGroups();
+    final all = [for (final g in groups) ...g.pages];
+    expect(all.toSet(), {for (final s in Section.values) s.name});
+    expect(all.length, Section.values.length);
+    expect(groups.last.pages, ['settings']);
+    expect(groups.last.shown, '');
+    expect([for (final g in groups.take(groups.length - 1)) g.shown].every((n) => n.isNotEmpty), isTrue);
+    expect(groups.first.toJson()['topic'], 'apps');
+    expect(ManagerHomeState.mergeGroups([for (final g in groups) g.toJson()]).map((g) => g.shown), groups.map((g) => g.shown));
+  });
+
+  test('sidebar groups: an older flat order becomes groups, new pages come in, pages move between groups', () {
+    final legacy = ManagerHomeState.groupsFromOrder(ManagerHomeState.mergeOrder(['apps', '-', 'settings']));
+    expect(legacy.length, 2);
+    expect(legacy.last.pages, ['settings']);
+    final merged = ManagerHomeState.mergeGroups([
+      {'name': 'A', 'pages': ['settings', 'gone', 'power']},
+      {'name': '', 'collapsed': true, 'pages': ['systemApps', 'settings']},
+    ]);
+    expect(merged.first.pages.take(3), ['settings', 'power', 'optimize']);
+    expect(merged.last.collapsed, isTrue);
+    expect(merged.expand((g) => g.pages).toSet(), {for (final s in Section.values) s.name});
+    final g = [NavGroup(pages: ['a', 'b', 'c']), NavGroup(pages: ['d'])];
+    expect(Sidebar.movedPage(g, 'a', 0, 2).first.pages, ['b', 'a', 'c']);
+    expect(Sidebar.movedPage(g, 'a', 1, 1).last.pages, ['d', 'a']);
+    expect(Sidebar.split(g, 0, 0).map((x) => x.pages), [['a'], ['b', 'c'], ['d']]);
+    expect(Sidebar.deleted(g, 0).single.pages, ['a', 'b', 'c', 'd']);
+    expect(Sidebar.deleted(g, 1).single.pages, ['a', 'b', 'c', 'd']);
+    expect(Sidebar.withNewGroup(g, 'N', page: 'd').map((x) => x.pages), [['a', 'b', 'c'], <String>[], ['d']]);
+    expect(g.first.pages, ['a', 'b', 'c'], reason: 'the input is never changed');
+  });
+
+  test('a saved order: unknown pages go, new pages come in after the page they follow', () {
+    final merged = ManagerHomeState.mergeOrder(['settings', '-', '-', 'gone', 'power', 'systemApps']);
+    expect(merged.take(4), ['settings', '-', 'power', 'optimize']);
+    expect(merged.where((e) => e != '-').toSet(), {for (final s in Section.values) s.name});
+    expect(ManagerHomeState.groupsFromOrder(ManagerHomeState.mergeOrder(null)).map((g) => g.pages), ManagerHomeState.defaultGroups().map((g) => g.pages));
+  });
+  group('Linux desktop', _desktopTests,
+      skip: Platform.isWindows ? 'Requires POSIX shell, chmod and symlinks' : false);
+}
+
+void _desktopTests() {
   late World w;
   setUpAll(loadShotFonts);
   setUp(() {
@@ -209,49 +263,6 @@ esac
     expect(tester.takeException(), isNull);
   });
 
-  test('sidebar symbols: no page and no group shares a symbol', () {
-    final pages = [for (final s in Section.values) ManagerHomeState.icon(s)];
-    final pagesOn = [for (final s in Section.values) ManagerHomeState.icon(s, on: true)];
-    final groups = [for (final (topic, _) in ManagerHomeState.topics) Sidebar.groupIcon(NavGroup(topic: topic))];
-    final all = [...pages, ...groups.toSet()];
-    expect(all.toSet().length, all.length, reason: 'a symbol is used twice');
-    expect(pagesOn.toSet().length, pagesOn.length);
-    expect(groups.toSet().intersection(pagesOn.toSet()), isEmpty);
-  });
-
-  test('sidebar groups: the default groups by topic hold every page once', () {
-    final groups = ManagerHomeState.defaultGroups();
-    final all = [for (final g in groups) ...g.pages];
-    expect(all.toSet(), {for (final s in Section.values) s.name});
-    expect(all.length, Section.values.length);
-    expect(groups.last.pages, ['settings']);
-    expect(groups.last.shown, '');
-    expect([for (final g in groups.take(groups.length - 1)) g.shown].every((n) => n.isNotEmpty), isTrue);
-    expect(groups.first.toJson()['topic'], 'apps');
-    expect(ManagerHomeState.mergeGroups([for (final g in groups) g.toJson()]).map((g) => g.shown), groups.map((g) => g.shown));
-  });
-
-  test('sidebar groups: an older flat order becomes groups, new pages come in, pages move between groups', () {
-    final legacy = ManagerHomeState.groupsFromOrder(ManagerHomeState.mergeOrder(['apps', '-', 'settings']));
-    expect(legacy.length, 2);
-    expect(legacy.last.pages, ['settings']);
-    final merged = ManagerHomeState.mergeGroups([
-      {'name': 'A', 'pages': ['settings', 'gone', 'power']},
-      {'name': '', 'collapsed': true, 'pages': ['systemApps', 'settings']},
-    ]);
-    expect(merged.first.pages.take(3), ['settings', 'power', 'optimize']);
-    expect(merged.last.collapsed, isTrue);
-    expect(merged.expand((g) => g.pages).toSet(), {for (final s in Section.values) s.name});
-    final g = [NavGroup(pages: ['a', 'b', 'c']), NavGroup(pages: ['d'])];
-    expect(Sidebar.movedPage(g, 'a', 0, 2).first.pages, ['b', 'a', 'c']);
-    expect(Sidebar.movedPage(g, 'a', 1, 1).last.pages, ['d', 'a']);
-    expect(Sidebar.split(g, 0, 0).map((x) => x.pages), [['a'], ['b', 'c'], ['d']]);
-    expect(Sidebar.deleted(g, 0).single.pages, ['a', 'b', 'c', 'd']);
-    expect(Sidebar.deleted(g, 1).single.pages, ['a', 'b', 'c', 'd']);
-    expect(Sidebar.withNewGroup(g, 'N', page: 'd').map((x) => x.pages), [['a', 'b', 'c'], <String>[], ['d']]);
-    expect(g.first.pages, ['a', 'b', 'c'], reason: 'the input is never changed');
-  });
-
   testWidgets('Optimize: the Mirrors, Network and Bluetooth cards', (tester) async {
     w.fake('cachyos-rate-mirrors', 'exit 0');
     w.fake('rate-mirrors', 'exit 0');
@@ -287,13 +298,6 @@ esac""");
     await tester.scrollUntilVisible(find.byKey(const ValueKey('bt-FastConnectable')), 200, scrollable: find.descendant(of: find.byKey(const ValueKey('optimize-page')), matching: find.byType(Scrollable)).first);
     expect(find.byKey(const ValueKey('optimize-bluetooth')), findsOneWidget);
     if (shotsDir != null) await saveShot(tester, 'optimize-bluetooth-900');
-  });
-
-  test('a saved order: unknown pages go, new pages come in after the page they follow', () {
-    final merged = ManagerHomeState.mergeOrder(['settings', '-', '-', 'gone', 'power', 'systemApps']);
-    expect(merged.take(4), ['settings', '-', 'power', 'optimize']);
-    expect(merged.where((e) => e != '-').toSet(), {for (final s in Section.values) s.name});
-    expect(ManagerHomeState.groupsFromOrder(ManagerHomeState.mergeOrder(null)).map((g) => g.pages), ManagerHomeState.defaultGroups().map((g) => g.pages));
   });
 
   for (final width in [900.0, 600.0]) {

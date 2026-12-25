@@ -26,6 +26,11 @@ import 'page_shots.dart';
 const _dark = {'background': '#1a2234', 'foreground': '#cdd6ee', 'accent': '#4dd6c8', 'muted': '#a0a9c0'};
 
 void main() {
+  group('Linux desktop', _desktopTests,
+      skip: Platform.isWindows ? 'Requires POSIX shell, chmod and symlinks' : false);
+}
+
+void _desktopTests() {
   late World w;
   setUpAll(loadShotFonts);
   setUp(() {

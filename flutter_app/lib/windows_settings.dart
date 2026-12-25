@@ -189,10 +189,12 @@ const destinations = [
 class WindowsSettings extends StatefulWidget {
   const WindowsSettings({
     super.key,
+    this.page,
     this.fetch = loadCatalog,
     this.createManager = ManagedApps.local,
     this.open = launchUrl,
   });
+  final String? page;
   final ManagedApps? Function() createManager;
   final Future<Catalog> Function() fetch;
   final Future<bool> Function(Uri) open;
@@ -583,6 +585,16 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   @override
   void initState() {
     super.initState();
+    final page = widget.page?.toLowerCase();
+    final target = switch (page) {
+      'power' => 'powersleep',
+      'apps' => 'maprisma',
+      _ => page,
+    };
+    final index = sections.indexWhere(
+      (s) => s.$1.toLowerCase() == target || s.$4.contains(target),
+    );
+    if (index >= 0) section = index;
     try {
       final name = preference?.readAsStringSync().trim();
       appearance =
@@ -597,6 +609,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
       overview = widget.fetch();
     }
     if (store != null) setupNotices(store);
+    if (apps) catalog ??= checkCatalog();
   }
 
   void selectSection(int value) => setState(() {

@@ -21,6 +21,17 @@ class _Failed {
 }
 
 void main() {
+  test('sectionNamed resolves shortcuts and aliases', () {
+    expect(ManagerHomeState.sectionNamed('shortcuts'), Section.shortcuts);
+    expect(ManagerHomeState.sectionNamed('keybindings'), Section.shortcuts);
+    expect(ManagerHomeState.sectionNamed('hotkeys'), Section.shortcuts);
+    expect(ManagerHomeState.sectionNamed('keys'), Section.shortcuts);
+  });
+  group('Linux desktop', _desktopTests,
+      skip: Platform.isWindows ? 'Requires POSIX shell, chmod and symlinks' : false);
+}
+
+void _desktopTests() {
   late World w;
 
   setUp(() {
@@ -97,13 +108,6 @@ esac
     await settle(tester, 10);
     return core;
   }
-
-  test('sectionNamed resolves shortcuts and aliases', () {
-    expect(ManagerHomeState.sectionNamed('shortcuts'), Section.shortcuts);
-    expect(ManagerHomeState.sectionNamed('keybindings'), Section.shortcuts);
-    expect(ManagerHomeState.sectionNamed('hotkeys'), Section.shortcuts);
-    expect(ManagerHomeState.sectionNamed('keys'), Section.shortcuts);
-  });
 
   testWidgets('Hyprland: lists subcategory cards, adds Maprisma app shortcut, tests it, neutral delete, resizes dialog', (tester) async {
     w.install('settings');
