@@ -32,6 +32,41 @@ void main() {
     });
   }
 
+  for (final page in ['apps', 'maprisma']) {
+    testWidgets('Windows startup page $page opens Maprisma and loads catalog', (tester) async {
+      var fetched = 0;
+      await tester.pumpWidget(
+        WindowsSettings(
+          page: page,
+          createManager: () => null,
+          fetch: () async {
+            fetched++;
+            return (
+              failed: 0,
+              releases: [
+                (
+                  name: 'Mail',
+                  tag: 'v1.0.0',
+                  uri: Uri.https(
+                    'github.com',
+                    '/maprisma/mail/releases/download/v1.0.0/app.zip',
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      final selected = tester.widgetList<ListTile>(find.byType(ListTile))
+          .singleWhere((tile) => tile.selected);
+      expect((selected.title! as Text).data, 'Maprisma');
+      expect(fetched, 1);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Mail'), findsOneWidget);
+    });
+  }
+
   test('Only public stable Windows x64 ZIP assets from the correct repo', () {
     const name = 'Maprisma-Mail-Windows-x64.zip';
     final asset = {

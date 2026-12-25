@@ -609,6 +609,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
       overview = widget.fetch();
     }
     if (store != null) setupNotices(store);
+    if (apps) catalog ??= checkCatalog();
   }
 
   void selectSection(int value) => setState(() {
