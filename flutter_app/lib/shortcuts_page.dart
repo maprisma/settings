@@ -875,6 +875,65 @@ String _baseName(String pathOrId) {
 
 String _stripDesktopExt(String s) => s.endsWith('.desktop') ? s.substring(0, s.length - 8) : s;
 
+String _commandExecutable(List<String> tokens) {
+  var i = 0;
+  final n = tokens.length;
+  while (i < n) {
+    final tok = tokens[i];
+    final base = _baseName(tok);
+    if (base == 'env') {
+      i++;
+      while (i < n) {
+        if (tokens[i] == '--') {
+          i++;
+          break;
+        }
+        if (const {'-u', '--unset', '-C', '--chdir', '-a', '--argv0'}.contains(tokens[i])) {
+          i += 2;
+          continue;
+        }
+        if (const {'-i', '--ignore-environment', '-0', '--null', '-v', '--debug'}.contains(tokens[i])) {
+          i++;
+          continue;
+        }
+        if (tokens[i].startsWith('-')) return '';
+        if (tokens[i].contains('=')) {
+          i++;
+          continue;
+        }
+        break;
+      }
+      continue;
+    }
+    if (base == 'uwsm-app' || base == 'uwsm') {
+      i++;
+      if (base == 'uwsm' && i < n && tokens[i] == 'app') i++;
+      while (i < n) {
+        if (tokens[i] == '--') {
+          i++;
+          break;
+        }
+        if (const {'-t', '-s', '-a', '-d', '-T'}.contains(tokens[i])) {
+          i += 2;
+          continue;
+        }
+        if (tokens[i].startsWith('-')) {
+          i++;
+          continue;
+        }
+        break;
+      }
+      continue;
+    }
+    if (tok.contains('=') && !tok.startsWith('/') && !tok.startsWith('./')) {
+      i++;
+      continue;
+    }
+    return tok;
+  }
+  return tokens.isNotEmpty ? tokens.first : '';
+}
+
 /// Returns active shortcuts (or disabled ones if [includeDisabled] is true) matching [app].
 List<Map<String, dynamic>> shortcutsForApp(
   List<Map<String, dynamic>> items,
@@ -888,11 +947,11 @@ List<Map<String, dynamic>> shortcutsForApp(
   final appIcon = '${app['appIcon'] ?? ''}'.trim();
   final program = '${app['program'] ?? ''}'.trim();
   final exec = '${app['exec'] ?? ''}'.trim();
-  final name = '${app['name'] ?? ''}'.trim().toLowerCase();
+  final filePath = '${app['file'] ?? app['appimage'] ?? ''}'.trim();
   final bareId = _stripDesktopExt(desktopId.isNotEmpty ? desktopId : appId);
   final maprismaExe = appId == 'settings' ? 'maprisma-settings' : (appId.isNotEmpty ? 'maprisma-$appId' : '');
   final maprismaDesktopIds = <String>{
-    if (appIcon.isNotEmpty) _stripDesktopExt(appIcon).toLowerCase(),
+    if (appIcon.isNotEmpty) _stripDesktopExt(_baseName(appIcon)).toLowerCase(),
     if (appId.isNotEmpty) 'com.maprisma.$appId'.toLowerCase(),
     if (appId == 'settings') 'com.maprisma.manager',
   };
@@ -912,6 +971,10 @@ List<Map<String, dynamic>> shortcutsForApp(
       final targetBare = _stripDesktopExt(targetBase);
       if (desktopPath.isNotEmpty && targetPath == desktopPath) {
         hit = true;
+      } else if (filePath.isNotEmpty && val == filePath) {
+        hit = true;
+      } else if (program.isNotEmpty && val == program) {
+        hit = true;
       } else if (bareId.isNotEmpty && targetBare == bareId) {
         hit = true;
       } else if (desktopId.isNotEmpty && (baseVal == desktopId || baseVal.startsWith('$desktopId:'))) {
@@ -921,20 +984,20 @@ List<Map<String, dynamic>> shortcutsForApp(
       }
     } else if (kind == 'command' && val.isNotEmpty) {
       final tokens = val.split(RegExp(r'\s+')).map((t) => t.replaceAll(RegExp(r'''^['"]|['"]$'''), '')).toList();
-      final firstToken = tokens.isNotEmpty ? tokens.first : '';
-      if (exec.isNotEmpty && val == exec) {
+      final firstToken = _commandExecutable(tokens);
+      if (isMaprisma && appId == 'settings' && tokens.contains('--page')) {
+        hit = false;
+      } else if (exec.isNotEmpty && val == exec) {
+        hit = true;
+      } else if (filePath.isNotEmpty && (val == filePath || firstToken == filePath)) {
         hit = true;
       } else if (program.isNotEmpty && (val == program || firstToken == program)) {
         hit = true;
       } else if (isMaprisma && maprismaExe.isNotEmpty) {
-        final exeMatch = tokens.any((t) => _baseName(t) == maprismaExe);
-        if (exeMatch && (appId != 'settings' || !tokens.contains('--page'))) {
+        if (firstToken.isNotEmpty && _baseName(firstToken) == maprismaExe) {
           hit = true;
         }
       }
-    }
-    if (!hit && isMaprisma && '${item['category'] ?? ''}' == 'apps' && name.isNotEmpty) {
-      if ('${item['description'] ?? ''}'.trim().toLowerCase() == name) hit = true;
     }
 
     if (hit) matched.add(item);

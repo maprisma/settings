@@ -7,6 +7,7 @@ import 'package:maprisma_manager/app.dart';
 import 'package:maprisma_manager/core_call.dart';
 import 'package:maprisma_manager/home.dart';
 import 'package:maprisma_manager/jobs_model.dart';
+import 'package:maprisma_manager/shortcuts_page.dart' show shortcutsForApp;
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
 import 'package:path/path.dart' as p;
 
@@ -218,5 +219,65 @@ esac
     expect(find.byKey(const ValueKey('shortcuts-search')), findsOneWidget);
     expect(find.text('Hyprland is not reachable'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  test('shortcutsForApp matches executable position, launch binaries, and excludes settings --page', () {
+    final items = [
+      {
+        'id': 's1',
+        'entry_type': 'custom',
+        'action_kind': 'command',
+        'action_value': 'uwsm-app -t service -- /usr/bin/maprisma-settings',
+        'combo': {'mods': ['SUPER'], 'key': 'S'},
+      },
+      {
+        'id': 's2',
+        'entry_type': 'custom',
+        'action_kind': 'command',
+        'action_value': '/usr/bin/maprisma-settings --page displays',
+        'combo': {'mods': ['SUPER', 'SHIFT'], 'key': 'D'},
+      },
+      {
+        'id': 'echo',
+        'entry_type': 'custom',
+        'category': 'apps',
+        'description': 'Maprisma Settings',
+        'action_kind': 'command',
+        'action_value': 'echo maprisma-settings',
+        'combo': {'mods': ['SUPER'], 'key': 'E'},
+      },
+      {
+        'id': 'env_u',
+        'entry_type': 'custom',
+        'action_kind': 'command',
+        'action_value': 'env -u maprisma-settings echo hi',
+        'combo': {'mods': ['SUPER'], 'key': 'U'},
+      },
+      {
+        'id': 'bin_launch',
+        'entry_type': 'custom',
+        'action_kind': 'launch',
+        'action_value': '/home/uwe/Applications/Maprisma-Radio-1.0.AppImage',
+        'combo': {'mods': ['SUPER'], 'key': 'R'},
+      },
+    ];
+    final settingsApp = {
+      'id': 'settings',
+      'name': 'Maprisma Settings',
+      'program': '/usr/bin/maprisma-settings',
+    };
+    expect(
+      shortcutsForApp(items, settingsApp, isMaprisma: true).map((e) => e['id']).toList(),
+      ['s1'],
+    );
+    final radioApp = {
+      'id': 'radio',
+      'name': 'Maprisma Radio',
+      'file': '/home/uwe/Applications/Maprisma-Radio-1.0.AppImage',
+    };
+    expect(
+      shortcutsForApp(items, radioApp, isMaprisma: true).map((e) => e['id']).toList(),
+      ['bin_launch'],
+    );
   });
 }

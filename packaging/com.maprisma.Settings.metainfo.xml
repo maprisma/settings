@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.21.2" date="2026-12-25">
+      <description>
+        <p>Tighten app shortcut matching to inspect the parsed executable position (handling env and uwsm wrappers), match non-desktop binary/AppImage launch targets, and exclude page-specific Settings bindings and description-only matches.</p>
+      </description>
+    </release>
     <release version="0.21.1" date="2026-12-25">
       <description>
         <p>Fix KDE shortcut launching via kioclient and desktop action Exec parsing, repair live kglobalaccel registrations, and add clickable shortcut chips plus Edit/Reset/Remove menu actions on the Apps and Maprisma Apps pages.</p>
