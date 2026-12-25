@@ -56,6 +56,7 @@ export 'src/core.dart';
 export 'src/desktop_look.dart';
 export 'src/discovery.dart';
 export 'src/displays.dart';
+export 'src/effects.dart';
 export 'src/hypr_config.dart';
 export 'src/animations.dart';
 export 'src/appearance_fonts.dart';

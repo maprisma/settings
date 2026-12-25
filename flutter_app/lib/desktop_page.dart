@@ -8,6 +8,7 @@ import 'animations_card.dart';
 import 'app_facts.dart' show installed;
 import 'backend.dart' show ServiceError;
 import 'core_call.dart';
+import 'effects_card.dart';
 import 'fonts_card.dart';
 import 'window_border_card.dart';
 import 'package:maprisma_ui/settings.dart';
@@ -211,6 +212,8 @@ class AppearancePage extends StatelessWidget {
         WindowBorderCard(core: core),
         // Hyprland only (the card hides itself elsewhere).
         AnimationsCard(core: core),
+        // Hyprland window layout and effects (hides itself elsewhere).
+        EffectsCard(core: core),
       ],
     );
   }

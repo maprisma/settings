@@ -19,6 +19,7 @@ import 'context.dart';
 import 'desktop_look.dart';
 import 'discovery.dart';
 import 'displays.dart';
+import 'effects.dart';
 import 'icons.dart';
 import 'animations.dart';
 import 'window_border.dart';
@@ -384,6 +385,10 @@ final class CoreService {
       'appearance.border.get': (_) => windowBorder.get(),
       'appearance.border.set': (params) => windowBorder.set(params),
       'appearance.border.reset': (_) => windowBorder.reset(),
+      // Hyprland window layout and visual effects (effects.dart).
+      'appearance.effects.get': (params) => effects.get(params),
+      'appearance.effects.set': (params) => effects.set(params),
+      'appearance.effects.reset': (params) => effects.reset(params),
       // Fonts, text size, text rendering, CJK forms, cursor and shell text colour on the
       // Appearance page, on every desktop (appearance_fonts.dart).
       'appearance.get': (_) => appearance.get(),
@@ -538,6 +543,9 @@ final class CoreService {
 
   /// Active window border thickness (appearance.border.*).
   late final WindowBorderService windowBorder = WindowBorderService(ctx);
+
+  /// Hyprland window layout and visual effects (appearance.effects.*).
+  late final EffectsService effects = EffectsService(ctx);
 
   /// Fonts, text size, rendering, cursor (appearance.*); one service, so changes go one after another.
   late final AppearanceFontsService appearance = AppearanceFontsService(ctx, jobs.startDetached);

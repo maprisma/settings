@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'bar_cosmic.dart' show atomicWrite;
 import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
+import 'dir_list.dart' show readTextCapped;
 
 /// The Power page (`power.*`). Where the desktop has a settings app of its own (COSMIC Settings,
 /// KDE System Settings) the Manager only opens its power page; on Hyprland it edits Maprisma
@@ -34,6 +35,54 @@ final class PowerService {
     _ => null,
   };
 
+  /// System batteries only (skipping device batteries such as mice/keyboards).
+  /// Compares full and design capacity in matching units (ENERGY or CHARGE).
+  static List<Map<String, int>> readBatteries({String root = '/sys/class/power_supply'}) {
+    final dir = Directory(root);
+    List<FileSystemEntity> supplies;
+    try {
+      if (!dir.existsSync()) return const [];
+      supplies = dir.listSync(followLinks: false)..sort((a, b) => a.path.compareTo(b.path));
+    } on FileSystemException {
+      return const [];
+    }
+    final result = <Map<String, int>>[];
+    for (final supply in supplies) {
+      final text = readTextCapped(File(p.join(supply.path, 'uevent')), maxBytes: 16384, followLinks: true);
+      if (text == null || text.isEmpty) continue;
+      final fields = <String, String>{};
+      for (final match in RegExp(r'^POWER_SUPPLY_(\w+)=(.*)$', multiLine: true).allMatches(text)) {
+        fields[match[1]!] = match[2]!.trim();
+      }
+      if (fields['TYPE'] != 'Battery' || fields['SCOPE'] == 'Device' || fields['PRESENT'] == '0') {
+        continue;
+      }
+      final numbers = <String, int>{};
+      for (final entry in fields.entries) {
+        if (RegExp(r'^[0-9]{1,18}$').hasMatch(entry.value)) {
+          final parsed = int.tryParse(entry.value);
+          if (parsed != null) numbers[entry.key] = parsed;
+        }
+      }
+      final values = <String, int>{};
+      final cap = numbers['CAPACITY'];
+      if (cap != null && cap <= 100) values['charge'] = cap;
+      final cycles = numbers['CYCLE_COUNT'];
+      if (cycles != null && cycles < 1000000) values['cycles'] = cycles;
+      for (final unit in const ['ENERGY', 'CHARGE']) {
+        final full = numbers['${unit}_FULL'];
+        final design = numbers['${unit}_FULL_DESIGN'];
+        if (full != null && design != null && design > 0) {
+          final health = (100 * full + design ~/ 2) ~/ design;
+          values['health'] = health > 100 ? 100 : health;
+          break;
+        }
+      }
+      if (values.isNotEmpty) result.add(values);
+    }
+    return result;
+  }
+
   Future<Map<String, dynamic>> get() async {
     final native = _native;
     final ownSettings = native != null;
@@ -42,6 +91,7 @@ final class PowerService {
       'native': native == null ? null : {'name': native[0], 'available': ctx.runner.which(native[1]) != null},
       'idle': ctx.desktop == DesktopId.hyprland ? _readIdle() : null,
       'profiles': ownSettings ? null : await _profiles(),
+      'batteries': readBatteries(),
     };
   }
 

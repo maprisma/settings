@@ -9,6 +9,7 @@ import 'bar_cosmic.dart' show atomicWrite, withStateLock;
 import 'catalog_model.dart' show DesktopId;
 import 'context.dart';
 import 'dir_list.dart' show readTextCapped, refuseSymlink;
+import 'effects.dart' show EffectsService;
 import 'input.dart' show InputService;
 import 'paths.dart' show appFolder;
 import 'shortcuts.dart' show escapeLuaString;
@@ -71,12 +72,14 @@ final class HyprConfig {
       };
       final cursor = cursorFrom(v['cursor']);
       final borderSize = borderSizeFrom(v['border_size']);
+      final effects = EffectsService.clean(v['effects']);
       return {
         'monitors': monitors,
         'input': input,
         'animations': _tree(part(v['animations'])) as Map<String, dynamic>,
         'cursor': ?cursor,
         'border_size': ?borderSize,
+        if (effects.isNotEmpty) 'effects': effects,
       };
     } on FormatException {
       // a broken file counts as none; the next write replaces it
@@ -224,6 +227,7 @@ final class HyprConfig {
     }
     final animations = state['animations'];
     if (animations is Map<String, dynamic>) b.write(AnimationsService.lua(animations));
+    b.write(EffectsService.renderLua(state['effects']));
     final borderSize = borderSizeFrom(state['border_size']);
     if (borderSize != null) {
       b.writeln('hl.config({');
@@ -256,14 +260,14 @@ final class HyprConfig {
       '    end\n'
       'end\n';
 
-  /// `hyprctl getoption <key> -j`'s value (int, float, str or bool), null when unknown.
+  /// `hyprctl getoption <key> -j`'s value (int, float, bool, str, css or custom), null when unknown.
   Future<Object?> option(String key) async {
     final r = await ctx.runner.run(['hyprctl', 'getoption', key, '-j'], timeout: const Duration(seconds: 5));
     if (!r.ok) return null;
     try {
       final v = jsonDecode(r.stdout);
       if (v is! Map) return null;
-      for (final k in ['int', 'float', 'bool', 'str']) {
+      for (final k in ['int', 'float', 'bool', 'str', 'css', 'custom']) {
         if (v.containsKey(k)) return v[k] == '[[EMPTY]]' ? '' : v[k];
       }
     } on FormatException {

@@ -172,6 +172,34 @@ class PowerPageState extends State<PowerPage> with PageRefreshListener {
     return home == null ? path : '~${path.substring(home.length)}';
   }
 
+  Widget _batterySection(Map battery, int? index) {
+    final title = index == null ? tr('Battery') : '${tr('Battery')} $index';
+    return SettingsSection(
+      title: title,
+      children: [
+        if (battery.containsKey('charge'))
+          SettingsItem(
+            leading: const Icon(Icons.battery_std_outlined),
+            title: tr('Current charge'),
+            trailing: Text('${battery['charge']}%', style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        if (battery.containsKey('health'))
+          SettingsItem(
+            leading: const Icon(Icons.health_and_safety_outlined),
+            title: tr('Battery health'),
+            description: tr('Full capacity compared with a new battery'),
+            trailing: Text('${battery['health']}%', style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        if (battery.containsKey('cycles'))
+          SettingsItem(
+            leading: const Icon(Icons.autorenew_outlined),
+            title: tr('Charge cycles'),
+            trailing: Text('${battery['cycles']}', style: Theme.of(context).textTheme.bodyMedium),
+          ),
+      ],
+    );
+  }
+
   Widget _native(Map n) => SettingsSection(
     title: tr('Power'),
     note: n['available'] == true ? null : trf('{0} was not found.', [n['name']]),
@@ -201,11 +229,16 @@ class PowerPageState extends State<PowerPage> with PageRefreshListener {
       ];
     } else {
       final profiles = p['profiles'] as Map?;
+      final batteries = ((p['batteries'] as List?) ?? const [])
+          .whereType<Map>()
+          .toList();
       sections = [
+        for (var i = 0; i < batteries.length; i++)
+          _batterySection(batteries[i], batteries.length == 1 ? null : i + 1),
         if (p['native'] is Map) _native(p['native'] as Map),
         if (profiles?['available'] == true) _profiles(profiles!),
         if (p['idle'] is Map) _idle(p['idle'] as Map),
-        if (p['native'] == null && profiles?['available'] != true && p['idle'] == null)
+        if (batteries.isEmpty && p['native'] == null && profiles?['available'] != true && p['idle'] == null)
           SettingsSection(children: [SettingsItem(title: tr('Nothing to set here on this desktop'), description: tr('No power-profiles-daemon and no Maprisma Shell.'))]),
       ];
     }
