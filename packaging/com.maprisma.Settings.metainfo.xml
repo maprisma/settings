@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.20.1" date="2026-12-25">
+      <description>
+        <p>Honor Windows startup --page routing (including initializing the Maprisma app catalog when starting on --page apps/maprisma) and run the full portable Flutter test suite on Windows x64.</p>
+      </description>
+    </release>
     <release version="0.20.0" date="2026-12-25">
       <description>
         <p>Add 30 Hyprland window layout and visual effects controls in 7 collapsible groups on the Appearance page (with Hyprland 0.57.2 CSS/custom gaps support), Linux laptop battery charge/health/cycle reporting on the Power page, and 8-language translations.</p>

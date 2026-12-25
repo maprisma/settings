@@ -3172,14 +3172,14 @@ dependencies = [
 
 [[package]]
 name = "maprisma-settings-applet"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "maprisma-kit-applet",
 ]
 
 [[package]]
 name = "maprisma-settings-tray"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "maprisma-kit-tray",
  "tokio",
