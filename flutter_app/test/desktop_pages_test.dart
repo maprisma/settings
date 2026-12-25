@@ -429,12 +429,17 @@ void _desktopTests() {
     expect(md.split('\n').where((l) => l.isNotEmpty).length, 3);
   });
 
-  testWidgets('COSMIC: Network page keeps native card and exposes LAN Devices & Network Monitor', (tester) async {
+  testWidgets('COSMIC: Network page keeps native card and exposes Wi-Fi, LAN Devices & Network Monitor', (tester) async {
     await open(tester, 'COSMIC');
     await nav(tester, 'network');
-    expect(find.text('This is set in COSMIC Settings'), findsOneWidget);
+    expect(find.byKey(const ValueKey('network-tab-wifi')), findsOneWidget);
     expect(find.byKey(const ValueKey('network-tab-devices')), findsOneWidget);
     expect(find.byKey(const ValueKey('network-tab-monitor')), findsOneWidget);
+    await tester.ensureVisible(find.text('This is set in COSMIC Settings'));
+    expect(find.text('This is set in COSMIC Settings'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('network-tab-devices')));
+    await tester.tap(find.byKey(const ValueKey('network-tab-devices')));
+    await settle(tester);
     expect(find.text('FRITZ!Box 7690'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -790,27 +795,37 @@ void _desktopTests() {
     }
   });
 
-  testWidgets('COSMIC: pages only open COSMIC Settings; KDE: one row per module', (tester) async {
+  testWidgets('COSMIC: pages show full controls and keep COSMIC Settings link; KDE: one row per module', (tester) async {
     await open(tester, 'COSMIC');
     await nav(tester, 'sound');
+    expect(find.text('Output volume'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('native-open-0')));
+    await tester.pumpAndSettle();
     expect(find.text('This is set in COSMIC Settings'), findsOneWidget);
-    expect(find.text('Output volume'), findsNothing);
     await shot(tester, 'page-sound-cosmic');
     await tester.tap(find.byKey(const ValueKey('native-open-0')));
     await settle(tester);
     await nav(tester, 'input');
-    expect(find.text('Mouse'), findsOneWidget);
-    // the app shortcuts stay reachable under the native card
+    expect(find.text('Keyboard layout'), findsOneWidget);
+    await tester.ensureVisible(find.text('Mouse').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Mouse'), findsWidgets);
+    // the app shortcuts stay reachable
     expect(find.byKey(const ValueKey('input-shortcuts')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('native-open-2')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('native-open-2')));
     await settle(tester);
     expect(log('cosmic.log'), ['sound', 'touchpad']);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('KDE: Input devices lists the three modules', (tester) async {
+  testWidgets('KDE: Input devices shows full controls and lists the three modules', (tester) async {
     await open(tester, 'KDE');
     await nav(tester, 'input');
+    expect(find.text('Keyboard layout'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('native-open-1')));
+    await tester.pumpAndSettle();
     expect(find.text('This is set in System Settings'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('native-open-1')));
     await settle(tester);

@@ -85,12 +85,11 @@ final class PowerService {
 
   Future<Map<String, dynamic>> get() async {
     final native = _native;
-    final ownSettings = native != null;
     return {
       'desktop': ctx.desktop.name,
       'native': native == null ? null : {'name': native[0], 'available': ctx.runner.which(native[1]) != null},
       'idle': ctx.desktop == DesktopId.hyprland ? _readIdle() : null,
-      'profiles': ownSettings ? null : await _profiles(),
+      'profiles': await _profiles(),
       'batteries': readBatteries(),
     };
   }
@@ -199,7 +198,6 @@ final class PowerService {
 
   /// `power.set_profile`: one of powerprofilesctl's profiles.
   Future<Map<String, dynamic>> setProfile(Map<String, dynamic> params) async {
-    if (_native != null) throw RouteError('unavailable', tr('This desktop sets the power profile in its own settings'));
     final profile = params['profile'];
     final now = await _profiles();
     if (now == null || now['available'] != true) throw RouteError('unavailable', tr('powerprofilesctl is missing'));

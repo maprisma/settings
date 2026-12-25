@@ -146,13 +146,41 @@ void main() {
     expect(find.byKey(const ValueKey('nav-apps')), findsOneWidget);
     expect(find.byKey(const ValueKey('system-apps-title')), findsOneWidget);
 
-    // Sections and rows render.
+    // Sections, tabs and rows render.
+    expect(find.byKey(const ValueKey('system-tab-all')), findsOneWidget);
+    expect(find.byKey(const ValueKey('system-tab-categories')), findsOneWidget);
+    expect(find.byKey(const ValueKey('system-tab-updates')), findsOneWidget);
+    expect(find.byKey(const ValueKey('system-tab-running')), findsOneWidget);
+    expect(find.byKey(const ValueKey('system-tab-autostart')), findsOneWidget);
     expect(find.text('System packages'), findsOneWidget);
     expect(find.text('Flatpak'), findsWidgets);
     expect(find.byKey(const ValueKey('sysapp-firefox.desktop')), findsOneWidget);
     expect(find.byKey(const ValueKey('sysapp-org.gimp.GIMP.desktop')), findsOneWidget);
     expect(find.byKey(const ValueKey('system-update-all-system')), findsOneWidget);
     expect(find.byKey(const ValueKey('system-update-all-flatpak')), findsOneWidget);
+
+    // Categories tab renders collapsible source cards.
+    await tester.ensureVisible(find.byKey(const ValueKey('system-tab-categories')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('system-tab-categories')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('system-category-system')), findsOneWidget);
+    expect(find.byKey(const ValueKey('system-category-flatpak')), findsOneWidget);
+    expect(find.byKey(const ValueKey('system-category-update-all-system')), findsOneWidget);
+
+    // Running tab shows only Firefox.
+    await tester.ensureVisible(find.byKey(const ValueKey('system-tab-running')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('system-tab-running')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sysapp-firefox.desktop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sysapp-org.gimp.GIMP.desktop')), findsNothing);
+
+    // Switch back to All tab for filter & legend tests.
+    await tester.ensureVisible(find.byKey(const ValueKey('system-tab-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('system-tab-all')));
+    await tester.pumpAndSettle();
 
     // Filter works and Esc clears it.
     await tester.enterText(find.byKey(const ValueKey('system-filter')), 'gimp');

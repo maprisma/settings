@@ -18,12 +18,14 @@ class TimePage extends StatelessWidget {
     title: tr('Time & Language'),
     what: tr('the date, time and language'),
     own: (_) => _Time(core: core),
+    ownWithNative: (_, nativeCard) => _Time(core: core, nativeCard: nativeCard),
   );
 }
 
 class _Time extends StatefulWidget {
-  const _Time({required this.core});
+  const _Time({required this.core, this.nativeCard});
   final CoreCall core;
+  final Widget? nativeCard;
   @override
   State<_Time> createState() => _TimeState();
 }
@@ -40,7 +42,13 @@ class _TimeState extends State<_Time> with RoutePage {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    if (d == null) return SettingsPage(title: tr('Time & Language'), actions: reloadActions(), children: loadingOrError(context));
+    if (d == null) {
+      return SettingsPage(
+        title: tr('Time & Language'),
+        actions: reloadActions(),
+        children: [...loadingOrError(context), if (widget.nativeCard != null) widget.nativeCard!],
+      );
+    }
     final t = d['time'] as Map, l = d['locale'] as Map;
     final zones = (t['zones'] as List).cast<String>();
     final locales = (l['locales'] as List).cast<String>();
@@ -100,6 +108,7 @@ class _TimeState extends State<_Time> with RoutePage {
             ),
           ],
         ),
+        if (widget.nativeCard != null) widget.nativeCard!,
       ],
     );
   }

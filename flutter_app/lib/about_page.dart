@@ -18,12 +18,14 @@ class AboutPage extends StatelessWidget {
     title: tr('About'),
     what: tr('the system information'),
     own: (_) => _About(core: core),
+    ownWithNative: (_, nativeCard) => _About(core: core, nativeCard: nativeCard),
   );
 }
 
 class _About extends StatefulWidget {
-  const _About({required this.core});
+  const _About({required this.core, this.nativeCard});
   final CoreCall core;
+  final Widget? nativeCard;
   @override
   State<_About> createState() => _AboutState();
 }
@@ -55,7 +57,13 @@ class _AboutState extends State<_About> with RoutePage {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    if (d == null) return SettingsPage(title: tr('About'), actions: reloadActions(), children: loadingOrError(context));
+    if (d == null) {
+      return SettingsPage(
+        title: tr('About'),
+        actions: reloadActions(),
+        children: [...loadingOrError(context), if (widget.nativeCard != null) widget.nativeCard!],
+      );
+    }
     return SettingsPage(
       title: tr('About'),
       actions: reloadActions(),
@@ -81,6 +89,7 @@ class _AboutState extends State<_About> with RoutePage {
             row('session', tr('Windowing system'), d['session']),
           ],
         ),
+        if (widget.nativeCard != null) widget.nativeCard!,
       ],
     );
   }

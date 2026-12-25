@@ -19,12 +19,14 @@ class ApplicationsPage extends StatelessWidget {
     title: tr('Applications'),
     what: tr('the default and startup applications'),
     own: (_) => _Applications(core: core),
+    ownWithNative: (_, nativeCard) => _Applications(core: core, nativeCard: nativeCard),
   );
 }
 
 class _Applications extends StatefulWidget {
-  const _Applications({required this.core});
+  const _Applications({required this.core, this.nativeCard});
   final CoreCall core;
+  final Widget? nativeCard;
   @override
   State<_Applications> createState() => _ApplicationsState();
 }
@@ -55,7 +57,13 @@ class _ApplicationsState extends State<_Applications> with RoutePage {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    if (d == null) return SettingsPage(title: tr('Applications'), actions: reloadActions(), children: loadingOrError(context));
+    if (d == null) {
+      return SettingsPage(
+        title: tr('Applications'),
+        actions: reloadActions(),
+        children: [...loadingOrError(context), if (widget.nativeCard != null) widget.nativeCard!],
+      );
+    }
     final roles = (d['roles'] as List).cast<Map>();
     final auto = d['autostart'] as Map;
     final entries = (auto['entries'] as List).cast<Map>();
@@ -110,6 +118,7 @@ class _ApplicationsState extends State<_Applications> with RoutePage {
             ),
           ],
         ),
+        if (widget.nativeCard != null) widget.nativeCard!,
       ],
     );
   }

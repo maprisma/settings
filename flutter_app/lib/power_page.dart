@@ -205,8 +205,8 @@ class PowerPageState extends State<PowerPage> with PageRefreshListener {
     note: n['available'] == true ? null : trf('{0} was not found.', [n['name']]),
     children: [
       SettingsItem(
-        title: trf('Power is set in {0}', [n['name']]),
-        description: tr('This desktop has its own settings app for the power mode, screen blanking and suspend; Maprisma Settings leaves them to it.'),
+        title: trf('This is set in {0}', [n['name']]),
+        description: trf('You can change the power mode here too, or open {0} for screen blanking and suspend.', [n['name']]),
         trailing: FilledButton.tonal(
           key: const ValueKey('power-open-native'),
           onPressed: n['available'] == true ? () => _call('power.open_native', const {}) : null,
@@ -235,9 +235,9 @@ class PowerPageState extends State<PowerPage> with PageRefreshListener {
       sections = [
         for (var i = 0; i < batteries.length; i++)
           _batterySection(batteries[i], batteries.length == 1 ? null : i + 1),
-        if (p['native'] is Map) _native(p['native'] as Map),
         if (profiles?['available'] == true) _profiles(profiles!),
         if (p['idle'] is Map) _idle(p['idle'] as Map),
+        if (p['native'] is Map) _native(p['native'] as Map),
         if (batteries.isEmpty && p['native'] == null && profiles?['available'] != true && p['idle'] == null)
           SettingsSection(children: [SettingsItem(title: tr('Nothing to set here on this desktop'), description: tr('No power-profiles-daemon and no Maprisma Shell.'))]),
       ];

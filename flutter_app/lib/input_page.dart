@@ -20,8 +20,7 @@ class InputPage extends StatelessWidget {
     title: tr('Input devices'),
     what: tr('the keyboard, mouse and touchpad'),
     own: (_) => _Input(core: core),
-    // COSMIC/KDE: their settings app has the devices, the app shortcuts stay in Maprisma Launcher
-    alsoNative: (_) => [ShortcutsSection(core: core)],
+    ownWithNative: (_, nativeCard) => _Input(core: core, nativeCard: nativeCard),
   );
 }
 
@@ -62,8 +61,9 @@ class ShortcutsSection extends StatelessWidget {
 }
 
 class _Input extends StatefulWidget {
-  const _Input({required this.core});
+  const _Input({required this.core, this.nativeCard});
   final CoreCall core;
+  final Widget? nativeCard;
   @override
   State<_Input> createState() => _InputState();
 }
@@ -281,7 +281,41 @@ class _InputState extends State<_Input> with RoutePage {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    if (d == null) return SettingsPage(title: tr('Input devices'), actions: reloadActions(), children: loadingOrError(context));
+    if (d == null) {
+      return SettingsPage(
+        title: tr('Input devices'),
+        actions: reloadActions(),
+        children: [
+          ...loadingOrError(context),
+          ShortcutsSection(core: core),
+          if (widget.nativeCard != null) widget.nativeCard!,
+        ],
+      );
+    }
+    if (d['unsupported'] == true) {
+      return SettingsPage(
+        title: tr('Input devices'),
+        actions: reloadActions(),
+        children: [
+          SettingsSection(
+            children: [
+              SettingsItem(
+                title: tr('Input device settings are not available on this desktop'),
+                description: tr('Use your desktop\'s settings app to configure keyboard, mouse, and touchpad.'),
+              ),
+            ],
+          ),
+          ShortcutsSection(core: core),
+          if (widget.nativeCard != null) widget.nativeCard!,
+        ],
+      );
+    }
+    final backend = '${d['backend'] ?? 'hyprland'}';
+    final note = switch (backend) {
+      'kde' => tr('Saved in KDE System Settings (kcminputrc / kxkbrc).'),
+      'cosmic' => tr('Saved in ~/.config/cosmic/com.system76.CosmicComp/v1/.'),
+      _ => tr('Saved in ~/.config/hypr/hypr-manager.lua, which Hyprland loads after your own config.'),
+    };
     return SettingsPage(
       title: tr('Input devices'),
       actions: reloadActions(),
@@ -289,7 +323,8 @@ class _InputState extends State<_Input> with RoutePage {
         ..._keyboard(d),
         ..._mouse(),
         if (d['touchpad'] == true) ..._touchpad(),
-        Text(tr('Saved in ~/.config/hypr/hypr-manager.lua, which Hyprland loads after your own config.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        if (widget.nativeCard != null) widget.nativeCard!,
+        Text(note, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }

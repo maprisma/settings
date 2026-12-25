@@ -99,11 +99,13 @@ const _filterModes = <(String, String)>[
   ('disabled', 'Disabled'),
 ];
 
-const _otherKeys = [
-  'Return', 'space', 'Tab', 'BackSpace', 'Delete', 'Home', 'End', 'Print',
-  'Left', 'Right', 'Up', 'Down',
-  '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
-  'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12',
+const _keyRows = [
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'minus', 'equal'],
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'bracketleft', 'bracketright'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'semicolon', 'apostrophe', 'backslash'],
+  ['grave', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'comma', 'period', 'slash'],
+  ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'],
+  ['Return', 'space', 'Tab', 'BackSpace', 'Delete', 'Home', 'End', 'Page_Up', 'Page_Down', 'Insert', 'Print', 'Left', 'Right', 'Up', 'Down'],
 ];
 
 const _defaultExpanded = {'custom', 'apps', 'disabled'};
@@ -1751,27 +1753,22 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                           )
                         else
-                          Wrap(
-                            spacing: 4,
-                            runSpacing: 4,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (var code = 65; code <= 90; code++)
-                                _buildKeyChip(context, String.fromCharCode(code), modsList, compact: true),
+                              for (final row in _keyRows)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Wrap(
+                                    spacing: 4,
+                                    runSpacing: 4,
+                                    children: [
+                                      for (final k in row) _buildKeyChip(context, k, modsList),
+                                    ],
+                                  ),
+                                ),
                             ],
                           ),
-                        const SizedBox(height: 12),
-                        Text(
-                          tr('Other keys'),
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            for (final k in _otherKeys) _buildKeyChip(context, k, modsList, compact: false),
-                          ],
-                        ),
                       ],
                     ),
                   ),
@@ -2083,7 +2080,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
     );
   }
 
-  Widget _buildKeyChip(BuildContext context, String k, List<String> mods, {required bool compact}) {
+  Widget _buildKeyChip(BuildContext context, String k, List<String> mods) {
     final scheme = Theme.of(context).colorScheme;
     final marks = markColors(context);
     final combo = _pickingThen
@@ -2094,7 +2091,7 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
         ? (_then != null && _then!.toLowerCase() == k.toLowerCase())
         : (_key != null && _key!.toLowerCase() == k.toLowerCase());
 
-    final Color fg = switch (level) {
+    final Color color = switch (level) {
       'free' => marks.running,
       'managed' || 'custom' => marks.fresh,
       'omarchy' => scheme.primary,
@@ -2114,20 +2111,21 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
     return Tooltip(
       message: tip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+        key: ValueKey('key-$k'),
+        borderRadius: BorderRadius.circular(cornerSizes(context).small),
         onTap: mods.isEmpty ? null : () => _pickingThen ? _pickThen(k) : _pickKey(k),
         child: Container(
-          constraints: BoxConstraints(minWidth: compact ? 28 : 40, minHeight: 26),
-          padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 8, vertical: 3),
-          alignment: Alignment.center,
+          constraints: const BoxConstraints(minWidth: 30),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: picked ? scheme.onSurface.withValues(alpha: 0.16) : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: fg.withValues(alpha: picked ? 1.0 : 0.55), width: picked ? 2 : 1),
+            color: color.withValues(alpha: picked ? 0.55 : 0.18),
+            borderRadius: BorderRadius.circular(cornerSizes(context).small),
+            border: Border.all(color: picked ? scheme.onSurface : color, width: picked ? 2 : 1),
           ),
           child: Text(
-            compact ? k : shortcutKeyLabel(k, widget.keycodeMap),
-            style: TextStyle(fontSize: 11, fontWeight: picked ? FontWeight.w700 : FontWeight.w500, color: fg),
+            shortcutKeyLabel(k, widget.keycodeMap),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: picked ? FontWeight.w700 : FontWeight.w500),
           ),
         ),
       ),

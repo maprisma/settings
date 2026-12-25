@@ -52,13 +52,11 @@ class NetworkPage extends StatelessWidget {
     title: tr('Network & Wireless'),
     what: tr('the network'),
     own: (_) => _Network(core: core),
-    alsoNative: (_) => [_NativeNetworkTools(core: core)],
+    ownWithNative: (_, nativeCard) => _Network(core: core, nativeCard: nativeCard),
   );
 }
 
 enum _NetworkTab { wifi, devices, monitor }
-
-enum _NativeNetTab { devices, monitor }
 
 enum _MonitorSubView { connections, byApp, interfaces }
 
@@ -78,52 +76,10 @@ String _formatBytes(num value) {
 
 String _formatRate(num bytesPerSec) => '${_formatBytes(bytesPerSec)}/s';
 
-/// On COSMIC/KDE: exposes LAN Devices and Network Monitor directly below the native settings card.
-class _NativeNetworkTools extends StatefulWidget {
-  const _NativeNetworkTools({required this.core});
-  final CoreCall core;
-  @override
-  State<_NativeNetworkTools> createState() => _NativeNetworkToolsState();
-}
-
-class _NativeNetworkToolsState extends State<_NativeNetworkTools> {
-  _NativeNetTab _tab = _NativeNetTab.devices;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SegmentedButton<_NativeNetTab>(
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(
-              value: _NativeNetTab.devices,
-              icon: const Icon(Icons.devices, size: 16),
-              label: Text(tr('LAN Devices'), key: const ValueKey('network-tab-devices')),
-            ),
-            ButtonSegment(
-              value: _NativeNetTab.monitor,
-              icon: const Icon(Icons.monitor_heart_outlined, size: 16),
-              label: Text(tr('Network Monitor'), key: const ValueKey('network-tab-monitor')),
-            ),
-          ],
-          selected: {_tab},
-          onSelectionChanged: (s) => setState(() => _tab = s.first),
-        ),
-        const SizedBox(height: SettingsMetrics.sectionGap),
-        if (_tab == _NativeNetTab.devices)
-          _LanDevicesView(core: widget.core)
-        else
-          _NetworkMonitorView(core: widget.core),
-      ],
-    );
-  }
-}
-
 class _Network extends StatefulWidget {
-  const _Network({required this.core});
+  const _Network({required this.core, this.nativeCard});
   final CoreCall core;
+  final Widget? nativeCard;
   @override
   State<_Network> createState() => _NetworkState();
 }
@@ -420,6 +376,7 @@ class _NetworkState extends State<_Network> with RoutePage {
           _LanDevicesView(core: core, reloadToken: _devicesReload)
         else
           _NetworkMonitorView(core: core, reloadToken: _monitorReload),
+        if (widget.nativeCard != null) widget.nativeCard!,
       ],
     );
   }

@@ -372,11 +372,11 @@ esac""");
     });
   }
 
-  testWidgets('COSMIC: the Power page only opens COSMIC Settings; Settings: F12 and Corners are saved', (tester) async {
+  testWidgets('COSMIC: the Power page shows Power mode and COSMIC Settings link; Settings: F12 and Corners are saved', (tester) async {
     await open(tester, 'COSMIC', 900);
     await nav(tester, 'power');
-    expect(find.text('Power is set in COSMIC Settings'), findsOneWidget);
-    expect(find.text('Power mode'), findsNothing);
+    expect(find.text('Power mode'), findsOneWidget);
+    expect(find.text('This is set in COSMIC Settings'), findsOneWidget);
     expect(find.text('Power saving options'), findsNothing);
     if (shotsDir != null) await saveShot(tester, 'power-cosmic-900');
 

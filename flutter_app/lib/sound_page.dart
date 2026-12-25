@@ -17,12 +17,14 @@ class SoundPage extends StatelessWidget {
     title: tr('Sound'),
     what: tr('the sound'),
     own: (_) => _Sound(core: core),
+    ownWithNative: (_, nativeCard) => _Sound(core: core, nativeCard: nativeCard),
   );
 }
 
 class _Sound extends StatefulWidget {
-  const _Sound({required this.core});
+  const _Sound({required this.core, this.nativeCard});
   final CoreCall core;
+  final Widget? nativeCard;
   @override
   State<_Sound> createState() => _SoundState();
 }
@@ -71,7 +73,13 @@ class _SoundState extends State<_Sound> with RoutePage {
   @override
   Widget build(BuildContext context) {
     final d = data;
-    if (d == null) return SettingsPage(title: tr('Sound'), actions: reloadActions(), children: loadingOrError(context));
+    if (d == null) {
+      return SettingsPage(
+        title: tr('Sound'),
+        actions: reloadActions(),
+        children: [...loadingOrError(context), if (widget.nativeCard != null) widget.nativeCard!],
+      );
+    }
     final streams = (d['streams'] as List).cast<Map>();
     final cards = (d['cards'] as List).cast<Map>();
     final max = d['amplify'] == true ? 150.0 : 100.0;
@@ -128,6 +136,7 @@ class _SoundState extends State<_Sound> with RoutePage {
                 ),
             ],
           ),
+        if (widget.nativeCard != null) widget.nativeCard!,
       ],
     );
   }

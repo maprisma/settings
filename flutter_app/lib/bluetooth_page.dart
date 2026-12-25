@@ -18,12 +18,14 @@ class BluetoothPage extends StatelessWidget {
     title: tr('Bluetooth'),
     what: tr('Bluetooth'),
     own: (_) => _Bluetooth(core: core),
+    ownWithNative: (_, nativeCard) => _Bluetooth(core: core, nativeCard: nativeCard),
   );
 }
 
 class _Bluetooth extends StatefulWidget {
-  const _Bluetooth({required this.core});
+  const _Bluetooth({required this.core, this.nativeCard});
   final CoreCall core;
+  final Widget? nativeCard;
   @override
   State<_Bluetooth> createState() => _BluetoothState();
 }
@@ -96,10 +98,17 @@ class _BluetoothState extends State<_Bluetooth> with RoutePage {
         ),
       ...reloadActions(),
     ];
-    if (d == null) return SettingsPage(title: tr('Bluetooth'), actions: actions, children: loadingOrError(context));
+    if (d == null) {
+      return SettingsPage(
+        title: tr('Bluetooth'),
+        actions: actions,
+        children: [...loadingOrError(context), if (widget.nativeCard != null) widget.nativeCard!],
+      );
+    }
     if (d['controller'] != true) {
       return SettingsPage(title: tr('Bluetooth'), actions: actions, children: [
         SettingsSection(children: [SettingsItem(title: tr('No Bluetooth adapter found'))]),
+        if (widget.nativeCard != null) widget.nativeCard!,
       ]);
     }
     final paired = (d['paired'] as List).cast<Map>();
@@ -141,6 +150,7 @@ class _BluetoothState extends State<_Bluetooth> with RoutePage {
             ],
           ),
         ],
+        if (widget.nativeCard != null) widget.nativeCard!,
       ],
     );
   }

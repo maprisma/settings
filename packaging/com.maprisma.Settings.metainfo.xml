@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.21.0" date="2026-12-25">
+      <description>
+        <p>Add grouping and filter tabs to the Apps page, full controls alongside native settings links across all supported desktops (Network, Bluetooth, Sound, Applications, Time, About, Power profiles, and KDE/COSMIC Input backends), and a compact keyboard-row key picker in the Shortcut dialog.</p>
+      </description>
+    </release>
     <release version="0.20.2" date="2026-12-25">
       <description>
         <p>Add KDE Background blur controls and interactive animation previews in Appearance, category grouping cards and filter tabs in Maprisma Apps, and full KDE Display management via kscreen-doctor.</p>

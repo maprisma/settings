@@ -85,17 +85,19 @@ esac
     await expectLater(core.call('power.set_profile', {'profile': 'turbo'}), throwsA(isA<RouteError>().having((e) => e.code, 'code', 'bad_params')));
   });
 
-  test('COSMIC and KDE: their own settings app, no idle times or profiles here', () async {
+  test('COSMIC and KDE: their own settings app, no idle times, profiles work via powerprofilesctl', () async {
     profiles();
     w.writeFile(p.join(w.fakeBin, 'cosmic-settings'), '#!/bin/sh\n', mode: '755');
     final cosmic = await w.core(desktop: 'COSMIC').call('power.get');
     expect(cosmic['native'], {'name': 'COSMIC Settings', 'available': true});
     expect(cosmic['idle'], isNull);
-    expect(cosmic['profiles'], isNull);
+    expect((cosmic['profiles'] as Map)['available'], isTrue);
+    final setRes = await w.core(desktop: 'COSMIC').call('power.set_profile', {'profile': 'balanced'});
+    expect((setRes['profiles'] as Map)['current'], 'balanced');
     final kde = await w.core(desktop: 'KDE').call('power.get');
     expect(kde['native'], {'name': 'System Settings', 'available': false});
+    expect((kde['profiles'] as Map)['available'], isTrue);
     await expectLater(w.core(desktop: 'KDE').call('power.open_native'), throwsA(isA<RouteError>().having((e) => e.code, 'code', 'unavailable')));
-    await expectLater(w.core(desktop: 'COSMIC').call('power.set_profile', {'profile': 'balanced'}), throwsA(isA<RouteError>()));
   });
 
   test('another desktop: profiles only; no powerprofilesctl: none', () async {

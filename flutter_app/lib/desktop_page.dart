@@ -61,7 +61,7 @@ class NativeSection extends StatelessWidget {
         SettingsItem(
           title: trf('This is set in {0}', [name]),
           description: alsoHere
-              ? trf('You can change {0} here too: Maprisma Settings saves them in the desktop’s own settings, so {1} shows them as well.', [what, name])
+              ? trf('You can change {0} here too, or open {1} for the desktop’s own settings.', [what, name])
               : trf('This desktop has its own settings app for {0}; Maprisma Settings leaves it to it.', [what]),
           trailing: links.length == 1
               ? FilledButton.tonal(
@@ -133,6 +133,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
   Widget build(BuildContext context) {
     final n = native;
     if (n == null) {
+      if (error != null && widget.ownWithNative != null) return widget.own(context);
       return SettingsPage(
         title: widget.title,
         children: [

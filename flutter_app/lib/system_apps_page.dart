@@ -15,6 +15,8 @@ import 'system_app_dialogs.dart';
 import 'theme.dart';
 import 'window.dart';
 
+enum _SysAppsTab { all, categories, updates, running, autostart }
+
 /// All installed non-Maprisma apps in one filterable, grouped list matching Maprisma Apps:
 /// sections by source (System packages, AUR, Flatpak, Snap, AppImages, Web apps, Local apps),
 /// update marks, running & autostart marks, per-section Update all, ⋮ menu (and right-click),
@@ -37,6 +39,7 @@ class SystemAppsPage extends StatefulWidget {
 
 class SystemAppsPageState extends State<SystemAppsPage> {
   List<SysApp> apps = [];
+  bool _checkedOnce = false;
   bool loading = true;
   bool checking = false;
   String? error;
@@ -44,6 +47,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
 
   /// The legend's choice: only apps with this mark (`update`, `running`, `autostart`, `job`); null: all.
   String? markFilter;
+  _SysAppsTab _tab = _SysAppsTab.all;
   bool sheet = false;
   final filter = TextEditingController();
   final filterFocus = FocusNode();
@@ -97,6 +101,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
     try {
       await widget.core('system_apps.check_updates', {'force': force}).catchError((_) => <String, dynamic>{});
       await _load();
+      _checkedOnce = true;
       if (force && mounted) {
         final n = apps.where((a) => a['update'] != null).length;
         tell(n == 0 ? tr('Everything is up to date') : (n == 1 ? tr('1 app has an update') : trf('{0} apps have updates', [n])));
@@ -169,6 +174,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
 
   List<(String, String, List<SysApp>)> _sections(List<SysApp> list) {
     List<SysApp> pick(bool Function(SysApp) test) => [for (final a in list) if (test(a)) a];
+    const known = {'pacman', 'apt', 'dnf', 'zypper', 'aur', 'flatpak', 'snap', 'appimage', 'webapp', 'local'};
     return [
       ('system', tr('System packages'), pick((a) => const {'pacman', 'apt', 'dnf', 'zypper'}.contains(a['source']))),
       ('aur', tr('AUR'), pick((a) => a['source'] == 'aur')),
@@ -177,6 +183,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
       ('appimage', tr('AppImages'), pick((a) => a['source'] == 'appimage')),
       ('webapp', tr('Web apps'), pick((a) => a['source'] == 'webapp')),
       ('local', tr('Local apps'), pick((a) => a['source'] == 'local')),
+      ('other', tr('Other'), pick((a) => !known.contains(a['source']))),
     ];
   }
 
@@ -484,6 +491,153 @@ class SystemAppsPageState extends State<SystemAppsPage> {
     );
   }
 
+  Widget _categoryCard(String id, String title, List<SysApp> items, {required bool narrow, required bool running}) {
+    final scheme = Theme.of(context).colorScheme;
+    final n = items.where((a) => a['update'] != null).length;
+    final icon = switch (id) {
+      'system' => Icons.inventory_2_outlined,
+      'aur' => Icons.build_outlined,
+      'flatpak' => Icons.layers_outlined,
+      'snap' => Icons.apps_outlined,
+      'appimage' => Icons.archive_outlined,
+      'webapp' => Icons.language_outlined,
+      'local' => Icons.folder_outlined,
+      _ => Icons.widgets_outlined,
+    };
+    return Card(
+      key: ValueKey('system-category-$id'),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: true,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        leading: Icon(icon, size: 20, color: scheme.primary),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text('${items.length}', style: Theme.of(context).textTheme.labelSmall),
+            ),
+          ],
+        ),
+        trailing: n > 0
+            ? TextButton.icon(
+                key: ValueKey('system-category-update-all-$id'),
+                style: TextButton.styleFrom(
+                  foregroundColor: markColors(context).update,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: running ? null : () => updateAll(items),
+                icon: Icon(Icons.arrow_circle_up, size: 16, color: running ? null : markColors(context).update),
+                label: Text(narrow ? '$n' : trf('Update all ({0})', [n])),
+              )
+            : null,
+        children: [
+          for (final x in items) _row(x),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabChip(_SysAppsTab tab, String label, {int? count}) {
+    final selected = _tab == tab;
+    return ChoiceChip(
+      key: ValueKey('system-tab-${tab.name}'),
+      label: Text(count != null && count > 0 ? '$label ($count)' : label),
+      selected: selected,
+      visualDensity: VisualDensity.compact,
+      onSelected: (_) => setState(() => _tab = tab),
+    );
+  }
+
+  Widget _buildTabList({
+    required List<SysApp> shown,
+    required List<(String, String, List<SysApp>)> secs,
+    required bool narrow,
+    required bool running,
+    required ColorScheme scheme,
+  }) {
+    String emptyMessage(String fallback) {
+      if (query.trim().isNotEmpty) return trf('No app matches "{0}"', [query]);
+      if (markFilter != null) return tr('No matching apps');
+      return fallback;
+    }
+
+    Widget groupedView(List<SysApp> subset, String emptyFallback) {
+      final groups = _sections(subset);
+      final hasAny = groups.any((g) => g.$3.isNotEmpty);
+      return ListView(
+        key: const ValueKey('system-app-list'),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        children: [
+          if (!hasAny)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(child: Text(emptyMessage(emptyFallback), style: TextStyle(color: scheme.onSurfaceVariant))),
+            )
+          else
+            for (final (id, title, items) in groups)
+              if (items.isNotEmpty) _categoryCard(id, title, items, narrow: narrow, running: running),
+        ],
+      );
+    }
+
+    switch (_tab) {
+      case _SysAppsTab.categories:
+        return groupedView(shown, tr('No installed apps found'));
+      case _SysAppsTab.updates:
+        final updatesEmpty = checking
+            ? tr('Checking for updates…')
+            : (_checkedOnce ? tr('Everything is up to date') : tr('Updates have not been checked yet'));
+        return groupedView([for (final a in shown) if (a['update'] != null) a], updatesEmpty);
+      case _SysAppsTab.running:
+        return groupedView([for (final a in shown) if (a['running'] == true) a], tr('No apps running'));
+      case _SysAppsTab.autostart:
+        return groupedView([for (final a in shown) if (a['autostart'] == true) a], tr('No startup apps'));
+      case _SysAppsTab.all:
+        return ListView(
+          key: const ValueKey('system-app-list'),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          children: [
+            for (final (id, title, items) in secs)
+              if (items.isNotEmpty) ...[
+                _sectionLine(id, title, items, narrow: narrow, running: running),
+                for (final x in items) _row(x),
+              ],
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: Text(
+                    emptyMessage(tr('No installed apps found')),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+              ),
+          ],
+        );
+    }
+  }
+
   Widget _mark(String tooltip, IconData icon, Color color, {double size = 16}) => Padding(
     padding: const EdgeInsets.only(left: 8),
     child: Tooltip(message: tooltip, child: Icon(icon, size: size, color: color)),
@@ -716,6 +870,38 @@ class SystemAppsPageState extends State<SystemAppsPage> {
                 },
               ),
             ),
+            if (!loading && error == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Wrap(
+                      spacing: 6,
+                      children: [
+                        _tabChip(_SysAppsTab.all, tr('All'), count: apps.length),
+                        _tabChip(_SysAppsTab.categories, tr('Categories')),
+                        _tabChip(
+                          _SysAppsTab.updates,
+                          tr('Update needed'),
+                          count: apps.where((a) => a['update'] != null).length,
+                        ),
+                        _tabChip(
+                          _SysAppsTab.running,
+                          tr('Running'),
+                          count: apps.where((a) => a['running'] == true).length,
+                        ),
+                        _tabChip(
+                          _SysAppsTab.autostart,
+                          tr('Starts at login'),
+                          count: apps.where((a) => a['autostart'] == true).length,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             Expanded(
               child: loading
                   ? const Center(child: CircularProgressIndicator())
@@ -730,29 +916,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
                         ],
                       ),
                     )
-                  : ListView(
-                      key: const ValueKey('system-app-list'),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      children: [
-                        for (final (id, title, items) in secs)
-                          if (items.isNotEmpty) ...[
-                            _sectionLine(id, title, items, narrow: narrow, running: running),
-                            for (final x in items) _row(x),
-                          ],
-                        if (shown.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Center(
-                              child: Text(
-                                query.trim().isEmpty && markFilter == null
-                                    ? tr('No installed apps found')
-                                    : trf('No app matches "{0}"', [query]),
-                                style: TextStyle(color: scheme.onSurfaceVariant),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  : _buildTabList(shown: shown, secs: secs, narrow: narrow, running: running, scheme: scheme),
             ),
             if (sheet && widget.jobs.shown != null)
               JobSheet(

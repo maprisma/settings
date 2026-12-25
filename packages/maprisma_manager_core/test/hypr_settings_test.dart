@@ -176,6 +176,61 @@ void main() {
     fakeHypr(w, touchpad: true);
     expect((await w.core(desktop: 'Hyprland').call('input.get'))['touchpad'], isTrue);
   });
+
+  test('KDE: input.get reads kxkbrc/kcminputrc and input.set calls kwriteconfig6 + qdbus6', () async {
+    fakeHypr(w);
+    w.writeFile(p.join(w.home, '.config/kxkbrc'), '[Layout]\nLayoutList=de,us\nOptions=caps:escape\n');
+    w.writeFile(p.join(w.home, '.config/kcminputrc'), '[Keyboard]\nRepeatDelay=400\nNumLock=0\n[Libinput][1133][16505][Logitech Mouse]\nPointerAcceleration=0.5\n[Libinput][1267][12345][ELAN Touchpad]\nTapToClick=true\n');
+    w.fake('kwriteconfig6', 'echo "\$*" >> "\$HOME/kwrite.log"');
+    w.fake('qdbus6', 'echo "\$*" >> "\$HOME/qdbus.log"');
+    final core = w.core(desktop: 'KDE');
+    final g = await core.call('input.get');
+    expect(g['backend'], 'kde');
+    expect(g['touchpad'], isTrue);
+    final values = g['values'] as Map;
+    expect(values['kb_layout'], 'de,us');
+    expect(values['kb_options'], 'caps:escape');
+    expect(values['repeat_delay'], 400);
+    expect(values['numlock_by_default'], isTrue);
+    expect(values['sensitivity'], 0.5);
+
+    await core.call('input.set', {'key': 'sensitivity', 'value': -0.25});
+    final kwrite = File(p.join(w.home, 'kwrite.log')).readAsLinesSync();
+    expect(kwrite.last, '--file kcminputrc --group Libinput --group 1133 --group 16505 --group Logitech Mouse --key PointerAcceleration -- -0.25');
+    final qdbus = File(p.join(w.home, 'qdbus.log')).readAsLinesSync();
+    expect(qdbus, contains('org.kde.KWin /KWin reconfigure'));
+  });
+
+  test('COSMIC: input.get reads CosmicComp RON and input.set writes RON atomically', () async {
+    fakeHypr(w);
+    final cosmicDir = p.join(w.home, '.config/cosmic/com.system76.CosmicComp/v1');
+    w.writeFile(p.join(cosmicDir, 'xkb_config'), '(\n    variant: "dvorak",\n    layout: "de",\n    options: Some("caps:escape"),\n    repeat_delay: 500,\n    repeat_rate: 30,\n    numlock: true,\n)\n');
+    w.writeFile(p.join(cosmicDir, 'input_touchpad'), '(\n    disable_while_typing: Some(true),\n    click_method: Some(Clickfinger),\n)\n');
+    final core = w.core(desktop: 'COSMIC');
+    final g = await core.call('input.get');
+    expect(g['backend'], 'cosmic');
+    expect(g['touchpad'], isTrue);
+    final values = g['values'] as Map;
+    expect(values['kb_layout'], 'de');
+    expect(values['kb_options'], 'caps:escape');
+    expect(values['repeat_delay'], 500);
+    expect(values['touchpad.clickfinger_behavior'], isTrue);
+
+    await core.call('input.set', {'key': 'repeat_rate', 'value': 45});
+    final written = File(p.join(cosmicDir, 'xkb_config')).readAsStringSync();
+    expect(written, contains('repeat_rate: 45'));
+    expect(written, contains('layout: "de"'));
+    expect(written, contains('variant: "dvorak"'));
+  });
+
+  test('other desktop: input.get marks unsupported and input.set returns unavailable', () async {
+    fakeHypr(w);
+    final core = w.core(desktop: 'sway');
+    final g = await core.call('input.get');
+    expect(g['backend'], 'other');
+    expect(g['unsupported'], isTrue);
+    await expectLater(core.call('input.set', {'key': 'repeat_rate', 'value': 30}), throwsA(isA<RouteError>().having((e) => e.code, 'code', 'unavailable')));
+  });
 }
 
 final class _Sink implements IOSink {
