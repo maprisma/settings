@@ -33,8 +33,19 @@ bool FlutterWindow::OnCreate() {
   RegisterDesktopTools(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  tray_host_.Initialize(
+      flutter_controller_->engine()->messenger(), GetHandle(),
+      WindowsTrayConfig{L"settings", L"Maprisma Settings",
+                        L"Maprisma Settings", true},
+      [this]() {
+        HWND hwnd = GetHandle();
+        if (hwnd) ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    if (!tray_host_.ShouldStartHidden()) {
+      this->Show();
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -46,6 +57,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  tray_host_.Shutdown();
   CancelDeviceRequests();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -76,6 +88,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (result) {
       return *result;
     }
+  }
+
+  if (auto tray_res =
+          tray_host_.HandleMessage(hwnd, message, wparam, lparam)) {
+    return *tray_res;
   }
 
   switch (message) {

@@ -9,6 +9,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:maprisma_ui/settings.dart' show WindowsTrayClient, WindowsTraySettingsItems;
+import 'window.dart' show AppWindow;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'theme.dart';
@@ -603,10 +605,8 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-    final page = widget.page?.toLowerCase();
+  void _jumpToPage(String? rawPage) {
+    final page = rawPage?.toLowerCase();
     final target = switch (page) {
       'power' => 'powersleep',
       'apps' || 'shortcuts' => 'maprisma',
@@ -617,6 +617,33 @@ class _WindowsSettingsState extends State<WindowsSettings> {
       (s) => s.$1.toLowerCase() == target || s.$4.contains(target),
     );
     if (index >= 0) section = index;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _jumpToPage(widget.page);
+    WindowsTrayClient.defaultClient.channel.setMethodCallHandler((call) async {
+      if (call.method != 'open' || !mounted) return null;
+      final args = [
+        for (final item in (call.arguments as List? ?? const []))
+          if (item is String) item,
+      ];
+      final next = AppWindow.pageOf(args);
+      if (next != null) {
+        final target = switch (next.toLowerCase()) {
+          'power' => 'powersleep',
+          'apps' || 'shortcuts' => 'maprisma',
+          'input' || 'displays' => 'devices',
+          final p => p,
+        };
+        final index = sections.indexWhere(
+          (s) => s.$1.toLowerCase() == target || s.$4.contains(target),
+        );
+        if (index >= 0) selectSection(index);
+      }
+      return null;
+    });
     try {
       final name = preference?.readAsStringSync().trim();
       appearance =
@@ -663,6 +690,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
 
   @override
   void dispose() {
+    WindowsTrayClient.defaultClient.channel.setMethodCallHandler(null);
     if (notices != null) shellChannel.setMethodCallHandler(null);
     tray?.dispose();
     hotkeys.dispose();
@@ -882,6 +910,14 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                                             },
                                     ),
                                     noticeOption(),
+                                    Builder(
+                                      builder: (ctx) => WindowsTraySettingsItems(
+                                        language: Localizations.localeOf(ctx)
+                                            .languageCode,
+                                        appTitle: 'Maprisma Settings',
+                                        useListTile: true,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               if (manager != null) filters(),

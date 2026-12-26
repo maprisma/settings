@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.23.1" date="2026-12-26">
+      <description>
+        <p>Add native in-app Permanent tray icon and Autostart as tray icon settings on Windows, with CLI --page forwarding to the running window.</p>
+      </description>
+    </release>
     <release version="0.22.0" date="2026-12-25">
       <description>
         <p>Windows users can now group apps, update them by category and assign launch shortcuts and tray icons. New controls cover display resolution, input, visual effects, power plans and battery health.</p>
