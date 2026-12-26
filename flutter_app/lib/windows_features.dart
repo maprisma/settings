@@ -32,7 +32,7 @@ WinGroup groupFor(String repo) => switch (repo) {
   'maprisma' || 'ai-monitor' || 'llm-monitor' => WinGroup.ai,
   'mail' => WinGroup.office,
   'radio' || 'chords' => WinGroup.media,
-  'bluetooth-monitor' || 'wlan-monitor' => WinGroup.desktop,
+  'bluetooth-monitor' || 'hue-lights' || 'wlan-monitor' => WinGroup.desktop,
   _ => WinGroup.other,
 };
 List<WinRelease> groupUpdates(WinGroup group, Iterable<WinRelease> releases) =>

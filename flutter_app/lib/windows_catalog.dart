@@ -7,6 +7,7 @@ const windowsApps = {
   'radio': 'Audio Atlas',
   'bluetooth-monitor': 'Bluetooth Monitor',
   'chords': 'Chords',
+  'hue-lights': 'Lights',
   'llm-monitor': 'LLM Monitor',
   'mail': 'Mail',
   'wlan-monitor': 'WLAN Monitor',

@@ -27,6 +27,7 @@ partial class Tray {
             case "mail": title = "Mail"; file = "maprisma_mail"; break;
             case "chords": title = "Chords"; file = "maprisma_chords"; break;
             case "bluetooth-monitor": title = "Bluetooth Monitor"; file = "Maprisma-Bluetooth-Monitor"; monitor = true; break;
+            case "hue-lights": title = "Lights"; file = "Maprisma-Lights"; break;
             case "llm-monitor": title = "LLM Monitor"; file = "Maprisma-LLM-Monitor"; monitor = true; break;
             case "wlan-monitor": title = "WLAN Monitor"; file = "Maprisma-WLAN-Monitor"; monitor = true; break;
             default: return false;
@@ -137,10 +138,13 @@ partial class Tray {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd, int show);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
     [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Ansi)]
     struct Payload { public IntPtr tag; public int size; public string data; }
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg,
         IntPtr sender, ref Payload data, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendMessageTimeoutEmpty(IntPtr hwnd, uint msg,
+        IntPtr sender, IntPtr lparam, uint flags, uint timeout, out IntPtr result);
 
     static void Act(string action) {
         try {
@@ -160,7 +164,15 @@ partial class Tray {
                     }).Dispose();
                 return;
             }
-            if (action == "close") { PostMessage(h, 16, IntPtr.Zero, IntPtr.Zero); return; }
+            if (action == "close") {
+                uint quitMsg = RegisterWindowMessage("Maprisma.Tray.Quit." + repo);
+                IntPtr quitReply;
+                if (quitMsg != 0 &&
+                    SendMessageTimeoutEmpty(h, quitMsg, IntPtr.Zero, IntPtr.Zero, 3, 1200, out quitReply) != IntPtr.Zero &&
+                    quitReply == new IntPtr(1)) return;
+                PostMessage(h, 16, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
             if (action != "open" && action != "settings") {
                 var data = new Payload { tag = new IntPtr(0x4D525431), size = action.Length, data = action };
                 IntPtr reply;

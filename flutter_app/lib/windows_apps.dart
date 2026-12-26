@@ -15,6 +15,7 @@ const executables = {
   'radio': 'maprisma_radio.exe',
   'bluetooth-monitor': 'Maprisma-Bluetooth-Monitor.exe',
   'chords': 'maprisma_chords.exe',
+  'hue-lights': 'Maprisma-Lights.exe',
   'llm-monitor': 'Maprisma-LLM-Monitor.exe',
   'mail': 'maprisma_mail.exe',
   'wlan-monitor': 'Maprisma-WLAN-Monitor.exe',

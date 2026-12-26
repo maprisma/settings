@@ -84,6 +84,11 @@ const appDetails = {
     'Identify chords in songs',
     'Akkorde in Musik erkennen',
   ),
+  'hue-lights': (
+    Icons.lightbulb_outline,
+    'Control Philips Hue lights',
+    'Philips-Hue-Lampen steuern',
+  ),
   'llm-monitor': (
     Icons.memory,
     'Monitor local AI models',

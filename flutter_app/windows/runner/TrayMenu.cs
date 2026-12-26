@@ -63,6 +63,11 @@ partial class Tray {
                     g.CompositingMode = CompositingMode.SourceOver;
                     g.FillPolygon(accent,new[]{new Point(23,0),new Point(26,6),new Point(32,9),
                         new Point(26,12),new Point(23,18),new Point(20,12),new Point(14,9),new Point(20,6)}); break;
+                case "hue-lights":
+                    g.DrawEllipse(pen,8,4,16,16);
+                    g.FillEllipse(accent,12,8,8,8);
+                    g.DrawLine(pen,12,24,20,24);
+                    g.DrawLine(pen,13,28,19,28); break;
                 default:
                     g.DrawPolygon(pen,new[]{new Point(16,3),new Point(30,27),new Point(2,27)});
                     g.FillPolygon(accent,new[]{new Point(16,12),new Point(22,23),new Point(10,23)}); break;

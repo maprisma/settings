@@ -11,7 +11,7 @@ partial class Tray {
     [STAThread] public static void TestTray() {
         var seen = new HashSet<string>();
         foreach (var name in new[] {"maprisma","ai-monitor","bluetooth-monitor","wlan-monitor",
-                                     "llm-monitor","mail","chords","radio"}) {
+                                     "llm-monitor","mail","chords","hue-lights","radio"}) {
             Check(Configure(name));
             Check(LaunchArgs("open") == "");
             Check(LaunchArgs("stop") == null && LaunchArgs("close") == null);
