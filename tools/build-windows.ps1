@@ -1,4 +1,4 @@
-param([switch]$BundleOnly)
+param([switch]$BundleOnly,[switch]$WithInstaller)
 $ErrorActionPreference = 'Stop'
 function Invoke-SettingsFlutter([string[]]$Arguments) {
   & flutter @Arguments
@@ -58,4 +58,8 @@ try {
   $hash = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
   [IO.File]::WriteAllText("$out.sha256", "$hash  $name`n", [Text.Encoding]::ASCII)
   Write-Output "Verified $name ($fullVersion) SHA-256 $hash"
+
+  if ($WithInstaller) {
+    & "$PSScriptRoot/../packaging/windows/build-installer.ps1" -Version $version -SourceDir $exe.DirectoryName -OutputDir (Join-Path $PWD.Path 'build')
+  }
 } finally { Pop-Location }
