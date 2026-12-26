@@ -10,6 +10,36 @@ import 'package:maprisma_manager/windows_catalog.dart';
 import 'package:maprisma_manager/windows_settings.dart';
 
 void main() {
+  testWidgets('Theme gallery previews, applies and restores a Settings palette', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('settings-gallery-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = ManagedApps(dir);
+    final preference = File('${dir.path}/appearance.txt')..writeAsStringSync('light');
+    WindowsSettings app() => WindowsSettings(page: 'theme', createManager: () => store);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.light);
+
+    final search = find.byKey(const ValueKey('theme-search'));
+    await tester.enterText(search, 'zen');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const ValueKey('theme-big-name'))).data, 'Zen');
+    expect(preference.readAsStringSync(), 'light');
+    final apply = find.byKey(const ValueKey('theme-apply'));
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(preference.readAsStringSync(), 'zen');
+    final applied = tester.widget<MaterialApp>(find.byType(MaterialApp)).darkTheme!.colorScheme;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    final restored = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(restored.themeMode, ThemeMode.dark);
+    expect(restored.darkTheme!.colorScheme, applied);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('theme-apply'))).onPressed, isNull);
+  });
+
   for (final (page, heading) in [
     ('appearance', 'Appearance'),
     ('power', 'System'),

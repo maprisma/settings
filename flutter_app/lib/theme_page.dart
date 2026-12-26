@@ -22,8 +22,9 @@ import 'theme.dart';
 /// Theme's, shown here read only. Double-click or Enter applies; Dark/Light narrows the grid.
 /// Everything else (editor, wallpapers, import) stays in Maprisma Theme ("More in Maprisma Theme…").
 class ThemePage extends StatefulWidget {
-  const ThemePage({super.key, required this.core, this.onShowApps, this.searchFocus});
+  const ThemePage({super.key, required this.core, this.onShowApps, this.searchFocus, this.paletteOnly = false});
   final CoreCall core;
+  final bool paletteOnly;
 
   /// "Install it on the Apps page".
   final VoidCallback? onShowApps;
@@ -251,7 +252,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
   List<Widget> _actions() => [
     if (applying != null) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
     IconButton(tooltip: tr('Reload'), onPressed: applying == null ? load : null, icon: const Icon(Icons.refresh)),
-    TextButton(key: const ValueKey('theme-more'), onPressed: openTheme, child: Text(tr('More in Maprisma Theme…'))),
+    if (!widget.paletteOnly) TextButton(key: const ValueKey('theme-more'), onPressed: openTheme, child: Text(tr('More in Maprisma Theme…'))),
   ];
 
   Widget _problem(ServiceError e) {
@@ -346,7 +347,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
                 ),
               ),
             ),
-            FilterChip(
+            if (!widget.paletteOnly) FilterChip(
               key: const ValueKey('theme-favorites-chip'),
               avatar: Icon(
                 favoritesOnly ? Icons.star : Icons.star_outline,
@@ -464,7 +465,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
         final body = <Widget>[
           _grid(list, big, flip, delay, reduced),
           const SizedBox(height: SettingsMetrics.sectionGap),
-          _settings(reduced),
+          if (!widget.paletteOnly) _settings(reduced),
         ];
         Widget column(List<Widget> children) => Center(
           child: ConstrainedBox(
@@ -475,6 +476,13 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
         final keys = Focus(focusNode: gridFocus, autofocus: true, onKeyEvent: onKey, child: column(body));
         if (!bounded) {
           return Padding(padding: EdgeInsets.fromLTRB(side, 16, side, 24), child: Column(children: [column(header), keys]));
+        }
+        if (widget.paletteOnly && (outer.maxHeight < 640 || outer.maxWidth < 620)) {
+          return ListView(
+            controller: scroll,
+            padding: EdgeInsets.fromLTRB(side, 16, side, 24),
+            children: [column(header), keys],
+          );
         }
         // The big preview stays in view; only the cards scroll under it.
         return Column(

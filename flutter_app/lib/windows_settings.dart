@@ -14,6 +14,9 @@ import 'window.dart' show AppWindow;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'theme.dart';
+import 'theme_page.dart';
+import 'skin.dart';
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show configureLanguage, tr;
 import 'windows_catalog.dart';
 import 'windows_apps.dart';
 import 'windows_local_dialog.dart';
@@ -52,6 +55,7 @@ const sections = [
       'about',
     },
   ),
+  ('Theme', 'Theme', Icons.color_lens_outlined, <String>{}),
 ];
 
 const appDetails = {
@@ -224,16 +228,45 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     if (mounted) setState(() {});
   }
 
-  ThemeMode appearance = ThemeMode.system;
+  String appearance = 'system';
+  ThemeMode get appearanceMode => ThemeMode.values
+      .where((mode) => mode.name == appearance)
+      .firstOrNull ?? ThemeMode.dark;
+
+  Future<Map<String, dynamic>> themeGallery(String method, [Map<String, dynamic> params = const {}]) async {
+    switch (method) {
+      case 'theme.list':
+        return {
+          'themes': [
+            for (final id in appSkins)
+              if (skinStyle(id) case final style?)
+                {
+                  'slug': id,
+                  'name': skinLabel(id, tr),
+                  'mode': 'dark',
+                  'colors': style.desktopColors(selectionMix: 0.28),
+                  'current': appearance == id,
+                },
+          ],
+        };
+      case 'theme.apply':
+        final id = params['slug'] as String;
+        if (skinStyle(id) == null) throw ArgumentError.value(id);
+        setAppearance(id);
+        return {};
+      default:
+        throw UnsupportedError(method);
+    }
+  }
   File? get preference =>
       manager == null ? null : File('${manager!.root.path}/appearance.txt');
 
-  void setAppearance(ThemeMode mode) {
+  void setAppearance(String choice) {
     try {
       final file = preference;
       if (file == null) throw const FileSystemException();
       file.parent.createSync(recursive: true);
-      file.writeAsStringSync(mode.name);
+      file.writeAsStringSync(choice);
     } on FileSystemException {
       messenger.currentState?.showSnackBar(
         SnackBar(
@@ -246,14 +279,14 @@ class _WindowsSettingsState extends State<WindowsSettings> {
         ),
       );
     }
-    setState(() => appearance = mode);
+    setState(() => appearance = choice);
   }
 
   Widget themePicker() => PopupMenuButton<ThemeMode>(
     tooltip: t('Settings theme', 'Design der Einstellungen'),
-    initialValue: appearance,
-    onSelected: setAppearance,
-    icon: Icon(switch (appearance) {
+    initialValue: skinStyle(appearance) == null ? appearanceMode : null,
+    onSelected: (mode) => setAppearance(mode.name),
+    icon: Icon(skinStyle(appearance) != null ? Icons.palette_outlined : switch (appearanceMode) {
       ThemeMode.system => Icons.brightness_auto_outlined,
       ThemeMode.light => Icons.light_mode_outlined,
       ThemeMode.dark => Icons.dark_mode_outlined,
@@ -622,6 +655,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
   @override
   void initState() {
     super.initState();
+    configureLanguage(t('en', 'de'));
     _jumpToPage(widget.page);
     WindowsTrayClient.defaultClient.channel.setMethodCallHandler((call) async {
       if (call.method != 'open' || !mounted) return null;
@@ -646,9 +680,9 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     });
     try {
       final name = preference?.readAsStringSync().trim();
-      appearance =
-          ThemeMode.values.where((v) => v.name == name).firstOrNull ??
-          ThemeMode.system;
+      if (name != null && (ThemeMode.values.any((mode) => mode.name == name) || appSkins.contains(name) && name != 'native')) {
+        appearance = name;
+      }
     } on FileSystemException {
       /* New profile. */
     }
@@ -727,6 +761,7 @@ class _WindowsSettingsState extends State<WindowsSettings> {
 
   late final light = appTheme(Brightness.light, {}, 12);
   late final dark = appTheme(Brightness.dark, {}, 12);
+  final skinThemes = <String, ThemeData>{};
   @override
   Widget build(BuildContext context) => MaterialApp(
     scaffoldMessengerKey: messenger,
@@ -734,9 +769,11 @@ class _WindowsSettingsState extends State<WindowsSettings> {
     supportedLocales: const [Locale('en'), Locale('de')],
     debugShowCheckedModeBanner: false,
     title: 'Maprisma Settings',
-    themeMode: appearance,
+    themeMode: appearanceMode,
     theme: light,
-    darkTheme: dark,
+    darkTheme: skinStyle(appearance) == null
+        ? dark
+        : skinThemes.putIfAbsent(appearance, () => appTheme(Brightness.dark, {}, 12, skin: appearance)),
     home: Scaffold(
       body: CallbackShortcuts(
         bindings: {
@@ -762,7 +799,9 @@ class _WindowsSettingsState extends State<WindowsSettings> {
                         child: header(context, wide),
                       ),
                       Expanded(
-                        child: ListView(
+                        child: sections[section].$1 == 'Theme'
+                            ? ThemePage(core: themeGallery, searchFocus: focus, paletteOnly: true)
+                            : ListView(
                           key: ValueKey(section),
                           padding: const EdgeInsets.symmetric(
                             vertical: 16,
