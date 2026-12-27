@@ -427,6 +427,9 @@ class _WindowsSettingsState extends State<WindowsSettings>
           if (!mounted) return;
           setState(() => themeState = nextState);
           _syncWindowFrame();
+          if (method == 'theme.set_wallpaper') {
+            unawaited(_themePageKey.currentState?.load());
+          }
           if (outcome != null) {
             _reportApplyOutcome(
               outcome,
@@ -643,7 +646,13 @@ class _WindowsSettingsState extends State<WindowsSettings>
 
   Future<void> _updateThemePanelState(WindowsThemeState next) async {
     _themeSaveTimer?.cancel();
+    final wasReadFailed = themes.lastStateReadFailed;
     if (!_ensureReadableThemeState()) return;
+    if (wasReadFailed) {
+      _syncWindowFrame();
+      unawaited(_themePageKey.currentState?.load());
+      return;
+    }
     final previewChanged =
         next.previewFlip3d != themeState.previewFlip3d ||
         next.previewBigAutoRotate != themeState.previewBigAutoRotate;

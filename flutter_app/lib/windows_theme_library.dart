@@ -1568,7 +1568,7 @@ class WindowsThemeLibrary {
         final list = allThemes();
         var effState = state;
         var matchedRecord = findById(effState.selectedId);
-        if (params['refresh'] == true && effState.pinnedWallpaper != null) {
+        if (effState.pinnedWallpaper != null) {
           final matchedPin = matchedRecord == null
               ? null
               : matchWallpaperPath(matchedRecord, effState.pinnedWallpaper);
