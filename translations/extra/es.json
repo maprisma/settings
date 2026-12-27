@@ -749,5 +749,11 @@
   "Current charge": "Carga actual",
   "Battery health": "Salud de la batería",
   "Full capacity compared with a new battery": "Capacidad completa comparada con una batería nueva",
-  "Charge cycles": "Ciclos de carga"
+  "Charge cycles": "Ciclos de carga",
+  "Unallocated": "Sin asignar",
+  "used": "usado",
+  "Format": "Formato",
+  "No filesystem": "Sin sistema de archivos",
+  "Usage unavailable": "Uso no disponible",
+  "Locked": "Bloqueado"
 }

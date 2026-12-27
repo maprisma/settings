@@ -209,10 +209,22 @@ final class AboutService {
     final leaves = _collectLeaves(node);
     final physSize = _asInt(node['size']);
     final partName = '${node['name'] ?? ''}'.trim();
+    final partLabel = '${node['partlabel'] ?? ''}'.trim();
+    final nodeFstype = '${node['fstype'] ?? ''}'.trim();
+    final hasChildren = node['children'] is List && (node['children'] as List).isNotEmpty;
     final volumes = <Map<String, dynamic>>[];
+    final segMountpoints = <String>[];
     int? maxPct;
     var totalUsed = 0;
+    var totalAvail = 0;
     var totalFs = 0;
+    var leavesWithUsage = 0;
+    var anyEncrypted = nodeFstype == 'crypto_LUKS' || node['type'] == 'crypt';
+    var anyFstab = false;
+    var allReadonly = true;
+    var segLabel = '${node['label'] ?? ''}'.trim();
+    var segFstype = nodeFstype;
+    var segCompress = '';
 
     for (final (leaf, enc) in leaves) {
       final leafSize = _asInt(leaf['size']) > 0 ? _asInt(leaf['size']) : physSize;
@@ -235,15 +247,33 @@ final class AboutService {
       }
       final fstype = '${leaf['fstype'] ?? node['fstype'] ?? ''}'.trim();
       final label = '${leaf['label'] ?? node['label'] ?? ''}'.trim();
-      if (pct != null) maxPct = maxPct == null ? pct : (pct > maxPct ? pct : maxPct);
-      totalUsed += usedB;
-      totalFs += (usedB + availB) > 0 ? (usedB + availB) : leafSize;
+      if (segLabel.isEmpty && label.isNotEmpty) segLabel = label;
+      if (fstype.isNotEmpty && (segFstype.isEmpty || segFstype == 'crypto_LUKS')) {
+        segFstype = fstype;
+      }
+      if (enc) anyEncrypted = true;
+      if (pct != null) {
+        leavesWithUsage++;
+        maxPct = maxPct == null ? pct : (pct > maxPct ? pct : maxPct);
+        totalUsed += usedB;
+        totalAvail += availB;
+        totalFs += (usedB + availB) > 0 ? (usedB + availB) : leafSize;
+      }
       for (final mp in mps) {
         final minfo = mountsInfo[mp];
+        final compress = '${minfo?['compress'] ?? ''}';
+        final ro = node['ro'] == true || leaf['ro'] == true || minfo?['readonly'] == true;
+        final isFstab = mp.isNotEmpty && fstabMounts.contains(mp);
+        if (segCompress.isEmpty && compress.isNotEmpty) segCompress = compress;
+        if (!ro) allReadonly = false;
+        if (isFstab) anyFstab = true;
+        if (mp.isNotEmpty && !segMountpoints.contains(mp)) segMountpoints.add(mp);
         volumes.add({
           'name': '${leaf['name'] ?? partName}'.trim(),
           'part_name': partName,
+          'segment_id': partName,
           'label': label,
+          'partlabel': partLabel,
           'fstype': fstype,
           'size_bytes': leafSize,
           'used_bytes': usedB,
@@ -251,14 +281,44 @@ final class AboutService {
           'use_pct': pct,
           'mountpoint': mp,
           'encrypted': enc,
-          'compress': '${minfo?['compress'] ?? ''}',
-          'readonly': node['ro'] == true || leaf['ro'] == true || minfo?['readonly'] == true,
-          'fstab': mp.isNotEmpty && fstabMounts.contains(mp),
+          'compress': compress,
+          'readonly': ro,
+          'fstab': isFstab,
         });
       }
     }
-    final segPct = (volumes.length > 1 && totalFs > 0) ? (totalUsed * 100 / totalFs).round() : maxPct;
-    final barSeg = {'name': partName, 'size_bytes': physSize, 'use_pct': segPct};
+    if (segMountpoints.contains('/') && segMountpoints.first != '/') {
+      segMountpoints.remove('/');
+      segMountpoints.insert(0, '/');
+    }
+    final allLeavesHaveUsage = leaves.isNotEmpty && leavesWithUsage == leaves.length;
+    final int? segPct;
+    if (!allLeavesHaveUsage) {
+      segPct = null;
+    } else if (leaves.length > 1 && totalFs > 0) {
+      segPct = (totalUsed * 100 / totalFs).round();
+    } else {
+      segPct = maxPct;
+    }
+    final locked = anyEncrypted && !hasChildren && nodeFstype == 'crypto_LUKS';
+    final barSeg = <String, dynamic>{
+      'id': partName,
+      'kind': 'partition',
+      'name': partName,
+      'label': segLabel,
+      'partlabel': partLabel,
+      'fstype': segFstype,
+      'size_bytes': physSize,
+      'used_bytes': allLeavesHaveUsage ? totalUsed : null,
+      'avail_bytes': allLeavesHaveUsage ? totalAvail : null,
+      'use_pct': segPct,
+      'mountpoints': segMountpoints,
+      'encrypted': anyEncrypted,
+      'locked': locked,
+      'compress': segCompress,
+      'readonly': volumes.isNotEmpty ? allReadonly : (node['ro'] == true),
+      'fstab': anyFstab,
+    };
     return (barSeg, volumes);
   }
 
@@ -291,15 +351,45 @@ final class AboutService {
         }
         if (children.isEmpty && dev['fstype'] != null) {
           final (seg, vols) = _resolvePartitionVolumes(dev, mountsInfo, fstabMounts);
+          seg['kind'] = 'whole_disk';
           segments.add(seg);
           volumes.addAll(vols);
+        }
+        final driveSize = _asInt(dev['size']);
+        final physicalChildren = [
+          for (final c in children)
+            if (c is Map) c,
+        ];
+        final allPhysicalParts = physicalChildren.isNotEmpty &&
+            physicalChildren.every((c) => c['type'] == 'part');
+        final allocated = segments.fold<int>(0, (acc, s) => acc + ((s['size_bytes'] as num?)?.toInt() ?? 0));
+        final unallocated = driveSize - allocated;
+        if (allPhysicalParts && driveSize > 0 && unallocated >= 16 * 1024 * 1024) {
+          segments.add({
+            'id': '$name:unallocated',
+            'kind': 'unallocated',
+            'name': '',
+            'label': '',
+            'partlabel': '',
+            'fstype': '',
+            'size_bytes': unallocated,
+            'used_bytes': null,
+            'avail_bytes': null,
+            'use_pct': null,
+            'mountpoints': const <String>[],
+            'encrypted': false,
+            'locked': false,
+            'compress': '',
+            'readonly': false,
+            'fstab': false,
+          });
         }
         drives.add({
           'name': name,
           'model': '${dev['model'] ?? ''}'.trim(),
           'transport': '${dev['tran'] ?? ''}'.trim(),
           'removable': dev['rm'] == true,
-          'size_bytes': _asInt(dev['size']),
+          'size_bytes': driveSize,
           'segments': segments,
           'partitions': volumes,
         });
@@ -317,7 +407,7 @@ final class AboutService {
 
     final lsblkOut = await _out([
       'lsblk', '-J', '-b', '-o',
-      'NAME,KNAME,SIZE,FSTYPE,FSUSED,FSAVAIL,FSUSE%,MOUNTPOINTS,LABEL,TYPE,RO,RM,TRAN,MODEL',
+      'NAME,KNAME,SIZE,FSTYPE,FSUSED,FSAVAIL,FSUSE%,MOUNTPOINTS,LABEL,PARTLABEL,TYPE,RO,RM,TRAN,MODEL',
     ]);
     final drives = parseLsblkDrives(lsblkOut, mountsInfo, fstabMounts);
 

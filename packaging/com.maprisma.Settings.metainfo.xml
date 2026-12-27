@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.24.0" date="2026-12-27">
+      <description>
+        <p>Add click-to-select SSD partition bars with a Selected Partition Overview card showing partition name, used and free space, format type, mountpoints, locked LUKS status, and unallocated space, synchronized bidirectionally with partition rows.</p>
+      </description>
+    </release>
     <release version="0.23.3" date="2026-12-27">
       <description>
         <p>Fix Maprisma update and reinstall failures when the latest GitHub release lacks Linux tarball assets, and add verified pre-signed add-on bundling fallback for local folder builds.</p>

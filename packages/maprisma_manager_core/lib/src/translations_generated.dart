@@ -2326,7 +2326,13 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Current charge",
     "Battery health": "Battery health",
     "Full capacity compared with a new battery": "Full capacity compared with a new battery",
-    "Charge cycles": "Charge cycles"
+    "Charge cycles": "Charge cycles",
+    "Unallocated": "Unallocated",
+    "used": "used",
+    "Format": "Format",
+    "No filesystem": "No filesystem",
+    "Usage unavailable": "Usage unavailable",
+    "Locked": "Locked"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4654,7 +4660,13 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Aktueller Ladestand",
     "Battery health": "Akkuzustand",
     "Full capacity compared with a new battery": "Volle Kapazität im Vergleich zu einem neuen Akku",
-    "Charge cycles": "Ladezyklen"
+    "Charge cycles": "Ladezyklen",
+    "Unallocated": "Nicht zugewiesen",
+    "used": "belegt",
+    "Format": "Format",
+    "No filesystem": "Kein Dateisystem",
+    "Usage unavailable": "Belegung nicht verfügbar",
+    "Locked": "Gesperrt"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -6982,7 +6994,13 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Charge actuelle",
     "Battery health": "État de la batterie",
     "Full capacity compared with a new battery": "Capacité maximale par rapport à une batterie neuve",
-    "Charge cycles": "Cycles de charge"
+    "Charge cycles": "Cycles de charge",
+    "Unallocated": "Non alloué",
+    "used": "utilisé",
+    "Format": "Format",
+    "No filesystem": "Aucun système de fichiers",
+    "Usage unavailable": "Utilisation indisponible",
+    "Locked": "Verrouillé"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -9310,7 +9328,13 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Carga actual",
     "Battery health": "Salud de la batería",
     "Full capacity compared with a new battery": "Capacidad completa comparada con una batería nueva",
-    "Charge cycles": "Ciclos de carga"
+    "Charge cycles": "Ciclos de carga",
+    "Unallocated": "Sin asignar",
+    "used": "usado",
+    "Format": "Formato",
+    "No filesystem": "Sin sistema de archivos",
+    "Usage unavailable": "Uso no disponible",
+    "Locked": "Bloqueado"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -11638,7 +11662,13 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Carica attuale",
     "Battery health": "Stato della batteria",
     "Full capacity compared with a new battery": "Capacità massima rispetto a una batteria nuova",
-    "Charge cycles": "Cicli di carica"
+    "Charge cycles": "Cicli di carica",
+    "Unallocated": "Non allocato",
+    "used": "usato",
+    "Format": "Formato",
+    "No filesystem": "Nessun file system",
+    "Usage unavailable": "Utilizzo non disponibile",
+    "Locked": "Bloccato"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -13966,7 +13996,13 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Carga atual",
     "Battery health": "Saúde da bateria",
     "Full capacity compared with a new battery": "Capacidade total em relação a uma bateria nova",
-    "Charge cycles": "Ciclos de carga"
+    "Charge cycles": "Ciclos de carga",
+    "Unallocated": "Não alocado",
+    "used": "usado",
+    "Format": "Formato",
+    "No filesystem": "Sem sistema de arquivos",
+    "Usage unavailable": "Uso indisponível",
+    "Locked": "Bloqueado"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -16294,7 +16330,13 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Huidige lading",
     "Battery health": "Accuconditie",
     "Full capacity compared with a new battery": "Volle capaciteit vergeleken met een nieuwe accu",
-    "Charge cycles": "Laadcycli"
+    "Charge cycles": "Laadcycli",
+    "Unallocated": "Niet toegewezen",
+    "used": "gebruikt",
+    "Format": "Formaat",
+    "No filesystem": "Geen bestandssysteem",
+    "Usage unavailable": "Gebruik niet beschikbaar",
+    "Locked": "Vergrendeld"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -18622,6 +18664,12 @@ const catalogs = <String, Map<String, String>>{
     "Current charge": "Poziom naładowania",
     "Battery health": "Kondycja baterii",
     "Full capacity compared with a new battery": "Pełna pojemność w porównaniu z nową baterią",
-    "Charge cycles": "Cykle ładowania"
+    "Charge cycles": "Cykle ładowania",
+    "Unallocated": "Nieprzydzielone",
+    "used": "zajęte",
+    "Format": "Format",
+    "No filesystem": "Brak systemu plików",
+    "Usage unavailable": "Użycie niedostępne",
+    "Locked": "Zablokowane"
   }
 };

@@ -94,4 +94,76 @@ void main() {
       containsPair('desktop', 'Hyprland'),
     ]));
   });
+
+  test('storage: parseLsblkDrives enriches segments, Btrfs mounts, locked LUKS, and unallocated space', () {
+    const raw = '''
+    {
+      "blockdevices": [
+        {
+          "name": "nvme0n1",
+          "size": 1000000000000,
+          "type": "disk",
+          "tran": "nvme",
+          "rm": false,
+          "model": "Samsung 990 PRO",
+          "children": [
+            {
+              "name": "nvme0n1p1",
+              "size": 100000000000,
+              "fstype": "crypto_LUKS",
+              "partlabel": "Vault",
+              "type": "part",
+              "ro": false
+            },
+            {
+              "name": "nvme0n1p2",
+              "size": 800000000000,
+              "fstype": "btrfs",
+              "fsused": 320000000000,
+              "fsavail": 480000000000,
+              "fsuse%": "40%",
+              "mountpoints": ["/home", "/"],
+              "label": "System",
+              "type": "part",
+              "ro": false
+            }
+          ]
+        }
+      ]
+    }
+    ''';
+    final drives = AboutService.parseLsblkDrives(
+      raw,
+      {
+        '/': {'compress': 'zstd', 'readonly': false},
+        '/home': {'compress': 'zstd', 'readonly': false},
+      },
+      {'/'},
+    );
+    expect(drives, hasLength(1));
+    final segs = drives.first['segments'] as List;
+    expect(segs, hasLength(3));
+    final luks = segs[0] as Map;
+    expect(luks['id'], 'nvme0n1p1');
+    expect(luks['locked'], true);
+    expect(luks['partlabel'], 'Vault');
+    expect(luks['use_pct'], isNull);
+    expect(luks['used_bytes'], isNull);
+
+    final sys = segs[1] as Map;
+    expect(sys['id'], 'nvme0n1p2');
+    expect(sys['label'], 'System');
+    expect(sys['fstype'], 'btrfs');
+    expect(sys['use_pct'], 40);
+    expect(sys['used_bytes'], 320000000000);
+    expect(sys['avail_bytes'], 480000000000);
+    expect(sys['mountpoints'], ['/', '/home']);
+    expect(sys['compress'], 'zstd');
+    expect(sys['fstab'], true);
+
+    final unalloc = segs[2] as Map;
+    expect(unalloc['kind'], 'unallocated');
+    expect(unalloc['size_bytes'], 100000000000);
+    expect(unalloc['use_pct'], isNull);
+  });
 }

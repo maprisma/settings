@@ -749,5 +749,11 @@
   "Current charge": "Huidige lading",
   "Battery health": "Accuconditie",
   "Full capacity compared with a new battery": "Volle capaciteit vergeleken met een nieuwe accu",
-  "Charge cycles": "Laadcycli"
+  "Charge cycles": "Laadcycli",
+  "Unallocated": "Niet toegewezen",
+  "used": "gebruikt",
+  "Format": "Formaat",
+  "No filesystem": "Geen bestandssysteem",
+  "Usage unavailable": "Gebruik niet beschikbaar",
+  "Locked": "Vergrendeld"
 }
