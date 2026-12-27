@@ -13,6 +13,7 @@ add_executable(${BINARY_NAME} WIN32
   "desktop_tools.cpp"
   "app_links.cpp"
   "shell_actions.cpp"
+  "theme_actions.cpp"
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr;
 
@@ -14,7 +15,7 @@ const flipStepDuration = 0.30; // seconds for < / > arrow step
 const peekDelayMs = 70; // skim guard before subtle ~16° 3D edge-lift hint
 const peekProgress = 0.19; // ~16° cosine-eased lift (180 * (0.5 - 0.5 * cos(pi * 0.19)))
 
-String _baseName(String path) => path.substring(path.lastIndexOf('/') + 1);
+String _baseName(String path) => p.basename(path);
 
 /// Maprisma Theme's `flip_picture.dart` (same timings and steps), without its pin button (the
 /// Manager only applies themes): a theme preview that lifts slightly and rotates 180° in 3D when
@@ -35,6 +36,7 @@ class FlipPicture extends StatefulWidget {
     this.instant = false,
     this.onShownChanged,
     this.alwaysShowNavigation = false,
+    this.revision = '',
   });
 
   final String slug;
@@ -52,6 +54,9 @@ class FlipPicture extends StatefulWidget {
 
   /// Large previews expose navigation immediately, without waiting for a flip.
   final bool alwaysShowNavigation;
+
+  /// Optional theme revision to force image widget/prefetch refresh when updated.
+  final String revision;
 
   /// Called after a frame in which the shown face changed.
   final VoidCallback? onShownChanged;
@@ -112,6 +117,9 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
   @override
   void didUpdateWidget(FlipPicture oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) {
+      _prefetched.clear();
+    }
     if (oldWidget.slug != widget.slug) {
       _cancelTimers();
       _stopTicker();
@@ -172,6 +180,10 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
         _interactive = true;
         _navSteady = true;
         if (_progress > 0.0) _animateTo(0.0);
+      } else if (_delayMs > 0 && _fromFace == -1 && _progress <= 0.0) {
+        _interactive = false;
+        _navSteady = false;
+        _activate();
       }
     }
   }
@@ -530,7 +542,7 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
   Widget _faceImage(int face) {
     final path = face >= 0 && face < _wallpapers.length ? _wallpapers[face] : widget.preview;
     return Image(
-      key: ValueKey('face-$path'),
+      key: ValueKey('face-${widget.revision}|$path'),
       image: ResizeImage(FileImage(File(path)), width: 640),
       fit: BoxFit.cover,
       gaplessPlayback: true,

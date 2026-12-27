@@ -11,6 +11,15 @@ import 'package:maprisma_manager/windows_settings.dart';
 
 void main() {
   testWidgets('Theme gallery previews, applies and restores a Settings palette', (tester) async {
+    const themeChannel = MethodChannel('maprisma/settings/theme');
+    final bridge = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    bridge.setMockMethodCallHandler(themeChannel, (call) async => switch (call.method) {
+      'capabilities' => <String, Object?>{'build': 22631, 'supports_window_colors': true},
+      'fonts' => <String>['Segoe UI', 'Cascadia Mono'],
+      'apply' => <String, Object?>{'applied': <String>[], 'skipped': <String>[], 'failed': <String>[], 'has_backup': false},
+      _ => null,
+    });
+    addTearDown(() => bridge.setMockMethodCallHandler(themeChannel, null));
     final dir = Directory.systemTemp.createTempSync('settings-gallery-');
     addTearDown(() => dir.deleteSync(recursive: true));
     final store = ManagedApps(dir);

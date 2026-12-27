@@ -135,13 +135,14 @@ double cornerRadius(String setting, int? windowRounding) => switch (setting) {
 /// The desktop's palette (desktop.look colors) as a Material theme; an
 /// empty palette (generic desktops) follows the platform's light or dark. [fonts] (desktop.look
 /// `fonts`): the desktop's interface font for all text, its monospace font for [monoFont].
-ThemeData appTheme(Brightness platform, Map colors, double radius, {Map? fonts, String? skin}) {
+ThemeData appTheme(Brightness platform, Map colors, double radius, {Map? fonts, String? skin, Brightness? explicitBrightness}) {
   final activeSkin = skinStyle(skin);
   final effectiveColors = activeSkin == null ? colors : {...colors, ...activeSkin.desktopColors(selectionMix: 0.28)};
   final background = hexColor(effectiveColors, 'background');
-  final brightness = background == null
-      ? platform
-      : (background.computeLuminance() < .5 ? Brightness.dark : Brightness.light);
+  final brightness = explicitBrightness ??
+      (background == null
+          ? platform
+          : (background.computeLuminance() < .5 ? Brightness.dark : Brightness.light));
   var scheme = ColorScheme.fromSeed(
     seedColor: hexColor(effectiveColors, 'accent') ?? const Color(0xff3584e4),
     brightness: brightness,

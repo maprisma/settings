@@ -190,7 +190,17 @@ void _desktopTests() {
             'url': 'https://github.com/maprisma/launcher',
             'public': true,
             'defaultBranch': 'main',
-            'release': {'tag': 'v0.1.5', 'name': 'v0.1.5', 'published': '2026-11-08T10:00:00Z', 'url': 'https://github.com/maprisma/launcher/releases/tag/v0.1.5', 'prerelease': false, 'assets': []},
+            'release': {
+              'tag': 'v0.1.5',
+              'name': 'v0.1.5',
+              'published': '2026-11-08T10:00:00Z',
+              'url': 'https://github.com/maprisma/launcher/releases/tag/v0.1.5',
+              'prerelease': false,
+              'assets': [
+                {'name': 'maprisma-launcher-0.1.5-x86_64.tar.gz', 'url': 'https://example.invalid/maprisma-launcher-0.1.5-x86_64.tar.gz', 'size': 1024},
+                {'name': 'maprisma-launcher-0.1.5-x86_64.tar.gz.sha256', 'url': 'https://example.invalid/maprisma-launcher-0.1.5-x86_64.tar.gz.sha256', 'size': 64},
+              ],
+            },
           },
         },
       },
