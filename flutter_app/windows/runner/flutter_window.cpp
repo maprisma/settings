@@ -2,6 +2,7 @@
 #include "system_controls.h"
 #include "desktop_tools.h"
 #include "shell_actions.h"
+#include "theme_actions.h"
 
 #include <optional>
 
@@ -31,6 +32,7 @@ bool FlutterWindow::OnCreate() {
   RegisterShellActions(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterSystemControls(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterDesktopTools(flutter_controller_->engine()->messenger(), GetHandle());
+  RegisterThemeActions(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   tray_host_.Initialize(
@@ -59,6 +61,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   tray_host_.Shutdown();
   CancelDeviceRequests();
+  CancelThemeRequests();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -78,6 +81,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
   if (message == kDeviceReady) {
     FinishDeviceRequest(wparam);
+    return 0;
+  }
+  if (message == kThemeReady) {
+    FinishThemeRequest(wparam);
     return 0;
   }
   // Give Flutter, including plugins, an opportunity to handle window messages.
@@ -103,5 +110,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
   }
 
-  return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  const LRESULT res = Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  if (message == WM_DWMCOLORIZATIONCOLORCHANGED || message == WM_SYSCOLORCHANGE) {
+    ReapplySettingsWindowFrame(hwnd);
+  }
+  return res;
 }

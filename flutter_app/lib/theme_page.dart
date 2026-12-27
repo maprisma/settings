@@ -22,9 +22,29 @@ import 'theme.dart';
 /// Theme's, shown here read only. Double-click or Enter applies; Dark/Light narrows the grid.
 /// Everything else (editor, wallpapers, import) stays in Maprisma Theme ("More in Maprisma Theme…").
 class ThemePage extends StatefulWidget {
-  const ThemePage({super.key, required this.core, this.onShowApps, this.searchFocus, this.paletteOnly = false});
+  const ThemePage({
+    super.key,
+    required this.core,
+    this.onShowApps,
+    this.searchFocus,
+    this.paletteOnly = false,
+    this.showFavorites = false,
+    this.extraActions = const [],
+    this.bottomSection,
+    this.onToggleFavorite,
+    this.onRemoveTheme,
+    this.busy = false,
+    this.allowWallpaperApply = true,
+  });
   final CoreCall core;
   final bool paletteOnly;
+  final bool showFavorites;
+  final List<Widget> extraActions;
+  final Widget? bottomSection;
+  final Future<void> Function(String slug)? onToggleFavorite;
+  final Future<void> Function(String slug)? onRemoveTheme;
+  final bool busy;
+  final bool allowWallpaperApply;
 
   /// "Install it on the Apps page".
   final VoidCallback? onShowApps;
@@ -32,7 +52,7 @@ class ThemePage extends StatefulWidget {
   /// Focused by Ctrl+F while on the Theme section.
   final FocusNode? searchFocus;
   @override
-  State<ThemePage> createState() => _ThemePageState();
+  State<ThemePage> createState() => ThemePageState();
 }
 
 /// A pointer resting this long on a card selects it (passing over cards on the way to the big
@@ -42,7 +62,7 @@ const hoverSelectDelay = Duration(milliseconds: 220);
 /// Two clicks on the same card within this apply it.
 const doubleClickTime = Duration(milliseconds: 400);
 
-class _ThemePageState extends State<ThemePage> with PageRefreshListener {
+class ThemePageState extends State<ThemePage> with PageRefreshListener {
   @override
   void onPageRefresh() {
     if (applying == null) unawaited(load());
@@ -106,17 +126,24 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
     super.dispose();
   }
 
-  Future<void> load() async {
+  int _loadGen = 0;
+
+  Future<void> load({bool refresh = false}) async {
+    if (!mounted) return;
+    final gen = ++_loadGen;
     try {
-      final r = await widget.core('theme.list');
-      if (mounted) {
+      final r = await widget.core(
+        'theme.list',
+        refresh ? const {'refresh': true} : const {},
+      );
+      if (mounted && gen == _loadGen) {
         setState(() {
           data = r;
           problem = null;
         });
       }
     } on ServiceError catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _loadGen) return;
       if (data != null) {
         tellOn(this, failure(e));
       } else {
@@ -131,11 +158,13 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
   }
 
   Future<void> apply(Map t, {String? wallpaper}) async {
-    if (applying != null) return;
+    if (applying != null || widget.busy) return;
     final isCurrent = t['current'] == true;
     final pinned = t['pinned_wallpaper'] as String?;
     if (isCurrent) {
-      if (wallpaper == null || wallpaper == pinned) return;
+      if (!widget.allowWallpaperApply || wallpaper == null || wallpaper == pinned) {
+        return;
+      }
       setState(() => applying = t['slug'] as String);
       try {
         await widget.core('theme.set_wallpaper', {'slug': t['slug'], 'path': wallpaper});
@@ -149,11 +178,17 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
     }
     setState(() => applying = t['slug'] as String);
     try {
-      await widget.core('theme.apply', {
+      final res = await widget.core('theme.apply', {
         'slug': t['slug'],
         'wallpaper': ?wallpaper,
       });
-      tellOn(this, trf('{0} is the theme now', [t['name']]));
+      final customMsg = res['message'];
+      tellOn(
+        this,
+        customMsg is String && customMsg.isNotEmpty
+            ? customMsg
+            : trf('{0} is the theme now', [t['name']]),
+      );
     } on ServiceError catch (e) {
       tellOn(this, failure(e));
     } finally {
@@ -251,7 +286,8 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
 
   List<Widget> _actions() => [
     if (applying != null) const Padding(padding: EdgeInsets.only(right: 8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
-    IconButton(tooltip: tr('Reload'), onPressed: applying == null ? load : null, icon: const Icon(Icons.refresh)),
+    IconButton(tooltip: tr('Reload'), onPressed: applying == null ? () => load(refresh: true) : null, icon: const Icon(Icons.refresh)),
+    ...widget.extraActions,
     if (!widget.paletteOnly) TextButton(key: const ValueKey('theme-more'), onPressed: openTheme, child: Text(tr('More in Maprisma Theme…'))),
   ];
 
@@ -347,7 +383,7 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
                 ),
               ),
             ),
-            if (!widget.paletteOnly) FilterChip(
+            if (!widget.paletteOnly || widget.showFavorites) FilterChip(
               key: const ValueKey('theme-favorites-chip'),
               avatar: Icon(
                 favoritesOnly ? Icons.star : Icons.star_outline,
@@ -456,8 +492,21 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
               delaySeconds: autoRotate ? delay : 0,
               instant: reduced,
               busy: applying == big['slug'],
-              canApply: applying == null,
+              canApply: !widget.busy && applying == null,
+              allowWallpaperApply: widget.allowWallpaperApply,
               onApply: (wp) => apply(big, wallpaper: wp),
+              onToggleFavorite: widget.onToggleFavorite == null
+                  ? null
+                  : () async {
+                      await widget.onToggleFavorite!(big['slug'] as String);
+                      await load();
+                    },
+              onRemove: widget.onRemoveTheme != null && big['removable'] == true
+                  ? () async {
+                      await widget.onRemoveTheme!(big['slug'] as String);
+                      await load();
+                    }
+                  : null,
             ),
             const SizedBox(height: 16),
           ],
@@ -465,6 +514,10 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
         final body = <Widget>[
           _grid(list, big, flip, delay, reduced),
           const SizedBox(height: SettingsMetrics.sectionGap),
+          if (widget.bottomSection != null) ...[
+            widget.bottomSection!,
+            const SizedBox(height: SettingsMetrics.sectionGap),
+          ],
           if (!widget.paletteOnly) _settings(reduced),
         ];
         Widget column(List<Widget> children) => Center(
@@ -478,10 +531,13 @@ class _ThemePageState extends State<ThemePage> with PageRefreshListener {
           return Padding(padding: EdgeInsets.fromLTRB(side, 16, side, 24), child: Column(children: [column(header), keys]));
         }
         if (widget.paletteOnly && (outer.maxHeight < 640 || outer.maxWidth < 620)) {
-          return ListView(
+          return SingleChildScrollView(
             controller: scroll,
             padding: EdgeInsets.fromLTRB(side, 16, side, 24),
-            children: [column(header), keys],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [column(header), keys],
+            ),
           );
         }
         // The big preview stays in view; only the cards scroll under it.
@@ -546,11 +602,12 @@ Widget themePicture({
 }) {
   final colors = (theme['colors'] as Map?) ?? const {};
   final preview = theme['preview'] as String?;
+  final revision = theme['revision'] as String? ?? '';
   final walls = _wallpapers(theme);
   final swatch = _Swatches(colors: colors);
   if (flip && preview != null && walls.isNotEmpty) {
     return FlipPicture(
-      key: flipKey ?? ValueKey('flip-${theme['slug']}'),
+      key: flipKey ?? ValueKey('flip-${theme['slug']}-$revision'),
       slug: theme['slug'] as String,
       preview: preview,
       wallpapers: walls,
@@ -562,12 +619,22 @@ Widget themePicture({
       badges: badges,
       alwaysShowNavigation: alwaysShowNavigation,
       onShownChanged: onShownChanged,
+      revision: revision,
     );
   }
   return ClipRRect(
     borderRadius: BorderRadius.circular(radius),
     child: Stack(fit: StackFit.expand, children: [
-      if (preview != null) Image.file(File(preview), fit: BoxFit.cover, cacheWidth: cacheWidth, errorBuilder: (_, _, _) => swatch) else swatch,
+      if (preview != null)
+        Image.file(
+          File(preview),
+          key: ValueKey('$revision|$preview'),
+          fit: BoxFit.cover,
+          cacheWidth: cacheWidth,
+          errorBuilder: (_, _, _) => swatch,
+        )
+      else
+        swatch,
       if (badges != null) Positioned(left: 6, bottom: 6, child: badges),
     ]),
   );
@@ -589,6 +656,9 @@ class BigThemePreview extends StatelessWidget {
     required this.busy,
     required this.canApply,
     required this.onApply,
+    this.allowWallpaperApply = true,
+    this.onToggleFavorite,
+    this.onRemove,
   });
   final Map theme;
   final GlobalKey<FlipPictureState> flipKey;
@@ -596,8 +666,10 @@ class BigThemePreview extends StatelessWidget {
   final VoidCallback onShownChanged;
   final double maxPictureHeight;
   final double delaySeconds;
-  final bool instant, busy, canApply;
+  final bool instant, busy, canApply, allowWallpaperApply;
   final void Function(String? wallpaper) onApply;
+  final VoidCallback? onToggleFavorite;
+  final VoidCallback? onRemove;
 
   static const _swatchKeys = ['background', 'foreground', 'accent', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
 
@@ -668,27 +740,52 @@ class BigThemePreview extends StatelessWidget {
           Text(trf('Wallpapers: {0} (‹ › on the picture)', [_wallpapers(t).length]), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ],
         const SizedBox(height: 16),
-        ValueListenableBuilder<int>(
-          valueListenable: shown,
-          builder: (context, _, _) {
-            final flip = flipKey.currentState;
-            final wp = flip != null && flip.widget.slug == t['slug'] ? flip.currentWallpaperPath : null;
-            final pinned = t['pinned_wallpaper'] as String?;
-            final wallpaperChange = current && wp != null && wp != pinned;
-            final enabled = canApply && (!current || wallpaperChange);
-            final label = wallpaperChange
-                ? tr('Apply')
-                : current
-                ? tr('In use')
-                : tr('Apply theme');
-            final icon = current && !wallpaperChange ? Icons.check : Icons.play_arrow;
-            return FilledButton.icon(
-              key: const ValueKey('theme-apply'),
-              onPressed: enabled ? () => onApply(wp) : null,
-              icon: Icon(icon, size: 18),
-              label: Text(label),
-            );
-          },
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ValueListenableBuilder<int>(
+              valueListenable: shown,
+              builder: (context, _, _) {
+                final flip = flipKey.currentState;
+                final wp = flip != null && flip.widget.slug == t['slug'] ? flip.currentWallpaperPath : null;
+                final pinned = t['pinned_wallpaper'] as String?;
+                final wallpaperChange =
+                    allowWallpaperApply && current && wp != null && wp != pinned;
+                final enabled = canApply && (!current || wallpaperChange);
+                final label = wallpaperChange
+                    ? tr('Apply')
+                    : current
+                    ? tr('In use')
+                    : tr('Apply theme');
+                final icon = current && !wallpaperChange ? Icons.check : Icons.play_arrow;
+                return FilledButton.icon(
+                  key: const ValueKey('theme-apply'),
+                  onPressed: enabled ? () => onApply(wp) : null,
+                  icon: Icon(icon, size: 18),
+                  label: Text(label),
+                );
+              },
+            ),
+            if (onToggleFavorite != null)
+              IconButton(
+                key: const ValueKey('theme-favorite-toggle'),
+                tooltip: tr('Favorites'),
+                onPressed: canApply ? onToggleFavorite : null,
+                icon: Icon(
+                  t['favorite'] == true ? Icons.star : Icons.star_outline,
+                  color: t['favorite'] == true ? scheme.primary : null,
+                ),
+              ),
+            if (onRemove != null)
+              IconButton(
+                key: const ValueKey('theme-remove'),
+                tooltip: tr('Remove'),
+                onPressed: canApply ? onRemove : null,
+                icon: const Icon(Icons.delete_outline),
+              ),
+          ],
         ),
       ],
     );
