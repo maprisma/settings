@@ -90,7 +90,8 @@ import hashlib, pathlib, re, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 ver = re.search(r'^MAPRISMA_VERSION = "([0-9.]+)"', (root / 'addons.py').read_text(), re.M).group(1)
 addons = pathlib.Path(sys.argv[sys.argv.index('--addons') + 1])
-if not (addons / 'dist' / f'adapters-{ver}.zip').is_file():
+adapters = pathlib.Path(sys.argv[sys.argv.index('--adapters') + 1]) if '--adapters' in sys.argv else (addons / 'dist' / f'adapters-{ver}.zip')
+if not adapters.is_file():
     sys.exit('adapters missing')
 (root / 'dist').mkdir(exist_ok=True)
 out = root / 'dist' / f'maprisma-{ver}-x86_64.tar.gz'
@@ -423,6 +424,79 @@ void main() {
       expect(a['updates']['sourceDiffers'], isFalse);
       job = await run(c, 'maprisma', 'update');
       expect(job['result']['up_to_date'], isTrue, reason: log(job));
+    });
+
+    test('Windows-only release (no Linux tarball): not installable; update & reinstall fall back to folder build and pre-signed add-ons', () async {
+      installedOld();
+      // Latest GitHub release only has Windows assets (no maprisma-2.4.7-x86_64.tar.gz).
+      release = {
+        'tag_name': 'v2.4.7',
+        'published_at': '2026-12-27T00:00:00Z',
+        'html_url': 'https://github.com/maprisma/maprisma/releases/tag/v2.4.7',
+        'assets': [
+          {'name': 'Maprisma-Setup-Windows-x64.exe', 'size': 1000, 'browser_download_url': 'https://github.com/maprisma/maprisma/releases/download/v2.4.7/Maprisma-Setup-Windows-x64.exe'},
+          {'name': 'Maprisma-Windows-x64.zip', 'size': 900, 'browser_download_url': 'https://github.com/maprisma/maprisma/releases/download/v2.4.7/Maprisma-Windows-x64.zip'},
+        ],
+      };
+      final repo = w.repo('maprisma');
+      w.writeFile(p.join(repo, 'addons.py'), 'MAPRISMA_VERSION = "2.4.7"\n');
+      w.writeFile(p.join(repo, 'tools/build-release.py'), _fakeBuildRelease, mode: '755');
+      stageArchive(p.join(repo, 'stage'), '2.4.7');
+      w.git(repo, ['add', '.']);
+      w.git(repo, ['commit', '-q', '-m', '2.4.7']);
+
+      final addons = w.repo('maprisma-addons');
+      w.writeFile(p.join(addons, 'tools/zip_bundle.py'), '''
+import pathlib, sys
+pathlib.Path(sys.argv[1]).write_bytes(b'PK\\x05\\x06' + b'\\x00' * 18)
+''', mode: '755');
+      final addonJsonPath = p.join(addons, 'agent-claude/addon.json');
+      w.writeFile(addonJsonPath, '{"id":"agent-claude","needs":"maprisma >= 2.4.1"}\n');
+      final addonHash = sha256File(addonJsonPath);
+      w.writeFile(p.join(addons, 'agent-claude/MANIFEST.sha256'), '$addonHash  addon.json\n');
+      w.writeFile(p.join(addons, 'agent-claude/SIGNATURE'), 'sig\n');
+      w.git(addons, ['add', '.']);
+      w.git(addons, ['commit', '-q', '-m', 'signed']);
+
+      final c = core();
+      await c.call('github.refresh', {'only': ['maprisma/maprisma'], 'force': true});
+      final before = appOf(await c.call('apps.list'), 'maprisma');
+      // Windows-only release is not reported as an installable Linux release, while folder 2.4.7 still triggers update.
+      expect(before['updates']['releaseNew'], isNull);
+      expect(before['updates']['sourceDiffers'], isTrue);
+      expect(before['sources']['releaseInstall']['ready'], isFalse);
+
+      // Explicit release job still fails with no_asset.
+      final relJob = await run(c, 'maprisma', 'release', {'tag': 'v2.4.7'});
+      expect(relJob['state'], 'failed');
+      expect(relJob['result']['code'], 'no_asset');
+
+      // Locally modified add-on file (hash mismatch against MANIFEST.sha256) is refused with missing_addons.
+      w.writeFile(addonJsonPath, '{"id":"agent-claude","needs":"maprisma >= 2.4.1","tampered":true}\n');
+      var upd = await run(c, 'maprisma', 'update');
+      expect(upd['state'], 'failed');
+      expect(upd['result']['code'], 'missing_addons');
+
+      // Add-on requiring a newer Maprisma version than the folder build is refused with missing_addons.
+      w.writeFile(addonJsonPath, '{"id":"agent-claude","needs":"maprisma >= 3.0.0"}\n');
+      w.writeFile(p.join(addons, 'agent-claude/MANIFEST.sha256'), '${sha256File(addonJsonPath)}  addon.json\n');
+      upd = await run(c, 'maprisma', 'update');
+      expect(upd['state'], 'failed');
+      expect(upd['result']['code'], 'missing_addons');
+
+      // Restore valid compatible signed add-on: update skips Windows-only release and builds from folder.
+      w.writeFile(addonJsonPath, '{"id":"agent-claude","needs":"maprisma >= 2.4.1"}\n');
+      w.writeFile(p.join(addons, 'agent-claude/MANIFEST.sha256'), '$addonHash  addon.json\n');
+      upd = await run(c, 'maprisma', 'update');
+      expect(upd['state'], 'succeeded', reason: log(upd));
+      expect(installedVersion(), '2.4.7-1');
+      expect(log(upd), contains('source: folder 2.4.7'));
+      expect(log(upd), contains('bundled 1 pre-signed add-ons'));
+
+      // Reinstall also succeeds cleanly (next pkgrel).
+      final re = await run(c, 'maprisma', 'reinstall');
+      expect(re['state'], 'succeeded', reason: log(re));
+      expect(installedVersion(), '2.4.7-2');
     });
 
     test('remove: the plan, the service stopped and disabled, pkexec pacman -R, settings only when asked', () async {

@@ -83,6 +83,25 @@ void main() {
     expect([for (final s in plan.steps) '${s.app['id']}:${s.kind}'], ['radio:update']);
   });
 
+  test('releaseInstallable is false when the latest release has no Linux assets (ready: false)', () {
+    final maprisma = {
+      ...app('maprisma'),
+      'sources': {
+        'release': {'tag': 'v2.4.7'},
+        'releaseInstall': {'supported': true, 'ready': false},
+      },
+    };
+    expect(releaseInstallable(maprisma), isFalse);
+    final ready = {
+      ...app('maprisma'),
+      'sources': {
+        'release': {'tag': 'v2.4.7'},
+        'releaseInstall': {'supported': true, 'ready': true},
+      },
+    };
+    expect(releaseInstallable(ready), isTrue);
+  });
+
   test('Update all does not skip repos with only untracked files, but skips tracked changes', () {
     App up(String id, {required bool dirty, required int dirtyTracked, required int untracked}) => {
       ...app(id),

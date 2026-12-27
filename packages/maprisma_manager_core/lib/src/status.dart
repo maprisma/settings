@@ -350,15 +350,17 @@ final class StatusReader {
     }
     final mainFacts = sources.first['github'] as Map<String, dynamic>?;
     final latest = mainFacts?['release'] as Map<String, dynamic>?;
+    final releaseHasAssets = app.release?.hasAssets(latest) == true;
     Map<String, dynamic>? releaseNew;
     if (latest != null && latest['tag'] is String && installedAtAll) {
       final cmp = compareVersions(latest['tag'] as String, installedVersion);
-      if (cmp != null && cmp > 0) {
+      // For apps with Linux release archives, ignore releases that lack Linux assets (e.g. Windows-only).
+      if (cmp != null && cmp > 0 && (app.release?.supported != true || releaseHasAssets)) {
         releaseNew = {
           'tag': latest['tag'],
           'version': tagVersion(latest['tag'] as String),
           'installed': installedVersion,
-          'installable': app.release?.supported == true,
+          'installable': releaseHasAssets,
         };
       }
     }
@@ -413,7 +415,9 @@ final class StatusReader {
         'where': whereOf(sources.first),
         'url': mainFacts?['url'],
         'release': latest,
-        'releaseInstall': app.release == null ? null : {'supported': app.release!.supported, 'note': ?app.release!.note},
+        'releaseInstall': app.release == null
+            ? null
+            : {'supported': app.release!.supported, 'ready': releaseHasAssets, 'note': ?app.release!.note},
         'inputs': sources,
       },
       'repos': [

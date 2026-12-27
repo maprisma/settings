@@ -155,7 +155,14 @@ extension _Pacman on JobEngine {
       final tag = options['tag'] as String?;
       try {
         final rel = await ctx.github.release(app.mainInput.github!, tag: tag);
-        if (rel != null && rel['tag'] is String) relVersion = tagVersion(rel['tag'] as String);
+        if (rel != null && rel['tag'] is String) {
+          final v = tagVersion(rel['tag'] as String);
+          if (asked == 'release' || app.release == null || app.release!.hasAssets(rel)) {
+            relVersion = v;
+          } else {
+            relError = trf('release {0} has no {1}', [rel['tag'], app.release!.asset(v)]);
+          }
+        }
         if (rel == null) relError = tag == null ? tr('no release') : trf('no release {0}', [tag]);
       } on Object catch (e) {
         relError = e is GitHubError ? e.message : 'offline? ($e)';
@@ -350,13 +357,23 @@ extension _Pacman on JobEngine {
     final folder = ctx.repoFolder(c.repo);
     final addons = ctx.repoFolder(app.inputs[1].repo);
     final zip = p.join(addons, 'dist', 'adapters-$version.zip');
+    String? bundledAdapters;
     if (!File(zip).existsSync()) {
-      throw JobFailure('missing_addons', trf('{0} is missing: sign the {1} add-ons first (tools/release-adapters.sh in {2}); Maprisma Settings doesn\'t sign add-ons', [zip, version, app.inputs[1].repo]));
+      bundledAdapters = await _bundleSignedAddons(r, addons, version);
+      if (bundledAdapters == null) {
+        throw JobFailure('missing_addons', trf('{0} is missing: sign the {1} add-ons first (tools/release-adapters.sh in {2}); Maprisma Settings doesn\'t sign add-ons', [zip, version, app.inputs[1].repo]));
+      }
     }
     final archive = p.join(folder, 'dist', 'maprisma-$version-x86_64.tar.gz');
     if (File(archive).existsSync()) r.log.note(trf('build-release.py replaces {0} (and its .sha256)', [archive]));
     final started = DateTime.now().subtract(const Duration(seconds: 2));
-    await _runScript(r, c, argv: ['python3', 'tools/build-release.py', '--addons', addons]);
+    await _runScript(r, c, argv: [
+      'python3',
+      'tools/build-release.py',
+      '--addons',
+      addons,
+      if (bundledAdapters != null) ...['--adapters', bundledAdapters],
+    ]);
     final st = FileSystemEntity.typeSync(archive, followLinks: false) == FileSystemEntityType.file ? File(archive).statSync() : null;
     if (st == null || st.modified.isBefore(started)) throw JobFailure('build_failed', trf('build-release.py made no new {0}', [archive]));
     final sha = await sha256OfFile(archive);
@@ -367,6 +384,70 @@ extension _Pacman on JobEngine {
     }
     r.log.note(trf('built {0} (sha256 {1})', [archive, sha]));
     return _Archive(kind: 'folder', version: version, file: archive, sha256: sha);
+  }
+
+  /// Packs already-signed add-on folders from [addons] (without signing anything) when
+  /// `dist/adapters-<version>.zip` was not pre-built. Returns null if `tools/zip_bundle.py` or
+  /// any signed add-on folder (`MANIFEST.sha256` + `SIGNATURE`) is missing.
+  Future<String?> _bundleSignedAddons(_Run r, String addons, String version) async {
+    final bundler = p.join(addons, 'tools', 'zip_bundle.py');
+    if (!File(bundler).existsSync() || !Directory(addons).existsSync()) return null;
+    final folders = [
+      for (final e in Directory(addons).listSync(followLinks: false))
+        if (e is Directory)
+          if (p.basename(e.path) case final n when n.startsWith('agent-') || n.startsWith('llm-') || n == 'providers-online') n,
+    ]..sort();
+    if (folders.isEmpty) return null;
+    final manifestLine = RegExp(r'^([0-9a-f]{64})  (.+)$');
+    final needsRe = RegExp(r'maprisma\s*>=\s*([0-9]+(?:\.[0-9]+)*)');
+    for (final name in folders) {
+      final dir = p.join(addons, name);
+      final manifestFile = File(p.join(dir, 'MANIFEST.sha256'));
+      final sigFile = File(p.join(dir, 'SIGNATURE'));
+      if (!manifestFile.existsSync() || !sigFile.existsSync()) return null;
+      // Verify every manifest entry matches the file on disk (reject locally modified add-ons).
+      final lines = const LineSplitter().convert(manifestFile.readAsStringSync()).where((l) => l.isNotEmpty).toList();
+      if (lines.isEmpty) return null;
+      for (final line in lines) {
+        final m = manifestLine.firstMatch(line);
+        if (m == null) return null;
+        final wantHash = m.group(1)!;
+        final relPath = m.group(2)!;
+        final target = p.normalize(p.join(dir, relPath));
+        if (!p.isWithin(dir, target) || FileSystemEntity.typeSync(target, followLinks: false) != FileSystemEntityType.file) {
+          return null;
+        }
+        if (await sha256OfFile(target) != wantHash) return null;
+      }
+      // Verify addon.json `needs` does not require a newer Maprisma version than [version].
+      final addonJsonFile = File(p.join(dir, 'addon.json'));
+      if (addonJsonFile.existsSync()) {
+        try {
+          final meta = jsonDecode(addonJsonFile.readAsStringSync());
+          final needs = meta is Map ? meta['needs'] : null;
+          if (needs is String) {
+            final nm = needsRe.firstMatch(needs);
+            if (nm != null) {
+              final cmp = compareVersions(nm.group(1)!, version);
+              if (cmp == null || cmp > 0) return null;
+            }
+          }
+        } on Object {
+          return null;
+        }
+      }
+    }
+    final base = p.join(paths.cache, appFolder, 'pkg');
+    for (final d in [p.join(paths.cache, appFolder), base]) {
+      if (FileSystemEntity.typeSync(d, followLinks: false) == FileSystemEntityType.link) return null;
+    }
+    Directory(base).createSync(recursive: true);
+    final outZip = p.join(base, 'adapters-$version.zip');
+    if (File(outZip).existsSync()) File(outZip).deleteSync();
+    final res = await ctx.runner.run(['python3', bundler, outZip, ...folders], cwd: addons, timeout: const Duration(seconds: 60));
+    if (!res.ok || !File(outZip).existsSync()) return null;
+    r.log.note('bundled ${folders.length} pre-signed add-ons from $addons into $outZip');
+    return outZip;
   }
 
   /// The recipe in `~/.cache/maprisma-settings/pkg/<version>/` (made afresh), makepkg there, the

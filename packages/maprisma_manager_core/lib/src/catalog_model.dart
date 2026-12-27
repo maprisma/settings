@@ -387,6 +387,20 @@ final class ReleaseSpec {
   final String? note;
 
   String asset(String version) => tarball.replaceAll('{version}', version);
+
+  /// Whether [release] (from GitHub facts) carries both this app's Linux tarball and its `.sha256`.
+  bool hasAssets(Map<String, dynamic>? release) {
+    if (!supported || release == null) return false;
+    final tag = release['tag'];
+    if (tag is! String || tag.isEmpty) return false;
+    final ver = tag.startsWith('v') || tag.startsWith('V') ? tag.substring(1) : tag;
+    if (ver.isEmpty) return false;
+    final name = asset(ver);
+    final assets = [for (final a in (release['assets'] as List? ?? const [])) if (a is Map) a];
+    final hasTar = assets.any((a) => a['name'] == name && a['url'] is String);
+    final hasSum = assets.any((a) => a['name'] == '$name.sha256' && a['url'] is String);
+    return hasTar && hasSum;
+  }
 }
 
 /// Where the installed and the folder's version can be read (optional).

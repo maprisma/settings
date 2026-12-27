@@ -23,8 +23,11 @@ Map? mainFolder(App a) {
 /// The latest release (as last checked), or null.
 Map? latestRelease(App a) => (a['sources'] as Map?)?['release'] as Map?;
 
-/// A release the Manager can install (Launcher, Maprisma).
-bool releaseInstallable(App a) => ((a['sources'] as Map?)?['releaseInstall'] as Map?)?['supported'] == true && latestRelease(a) != null;
+/// A release the Manager can install (Launcher, Maprisma), when the latest release has Linux assets.
+bool releaseInstallable(App a) {
+  final ri = (a['sources'] as Map?)?['releaseInstall'] as Map?;
+  return ri?['supported'] == true && ri?['ready'] != false && latestRelease(a) != null;
+}
 
 /// Which sources it has: `Folder`, `GitHub`.
 List<String> sourceChips(App a) {
