@@ -1749,7 +1749,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                     onPressed: themeBusy ? null : _openOmarchyCatalog,
                                     icon: const Icon(Icons.explore_outlined, size: 18),
                                     label: Text(
-                                      t('Omarchy gallery', 'Omarchy-Galerie'),
+                                      t('Discover themes', 'Themes entdecken'),
                                     ),
                                   ),
                                   IconButton(

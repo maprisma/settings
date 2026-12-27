@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maprisma_manager/omarchy_gallery_dialog.dart';
 import 'package:maprisma_manager/omarchy_theme_catalog.dart';
 import 'package:maprisma_manager/windows_apps.dart';
 import 'package:maprisma_manager/windows_settings.dart';
@@ -172,10 +173,18 @@ color4 = "#268bd2"
     final fakePlatform = FakeWindowsThemePlatform();
     final writtenSkins = <String>[];
 
+    final requests = <Uri>[];
     final catalogJson = utf8.encode(
       jsonEncode({
         'schema_version': 1,
         'themes': [
+          {
+            'slug': 'night-sky',
+            'name': 'Night Sky',
+            'repo': 'https://github.com/example/night-sky',
+            'commit': '3333333333333333333333333333333333333333',
+            'mode': 'dark',
+          },
           {
             'slug': 'nord-frost',
             'name': 'Nord Frost',
@@ -196,6 +205,7 @@ color4 = "#268bd2"
     final catalog = OmarchyThemeCatalog(
       Directory(p.join(dir.path, 'Themes')),
       fetcher: (uri, {required allowedHosts, maxBytes = 0, allowGitHubCodeloadRedirect = false, onProgress}) async {
+        requests.add(uri);
         return catalogJson;
       },
     );
@@ -223,6 +233,9 @@ color4 = "#268bd2"
     expect(find.byKey(const ValueKey('omarchy-gallery-open')), findsOneWidget);
     expect(find.byKey(const ValueKey('windows-theme-scope')), findsOneWidget);
     expect(find.byKey(const ValueKey('windows-theme-fonts')), findsOneWidget);
+
+    expect(requests, isEmpty);
+    expect(library.findById('omarchy:night-sky'), isNull);
 
     // Apply Zen skin and verify global skin + platform apply + restore button appears.
     await tester.enterText(find.byKey(const ValueKey('theme-search')), 'zen');
@@ -264,6 +277,23 @@ color4 = "#268bd2"
       find.byKey(const ValueKey('omarchy-title-nord-frost')),
       findsOneWidget,
     );
+
+    expect(requests, [Uri.parse(omarchyCatalogJsonUrl)]);
+    final search = find.byKey(const ValueKey('omarchy-catalog-search'));
+    await tester.enterText(search, 'Night Sky');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('omarchy-install-night-sky')), findsOneWidget);
+    expect(find.byKey(const ValueKey('omarchy-title-nord-frost')), findsNothing);
+    await tester.tap(find.descendant(
+      of: find.byType(OmarchyGalleryDialog),
+      matching: find.text('Light'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching themes.'), findsOneWidget);
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
+    expect(library.findById('omarchy:night-sky'), isNull);
+    expect(requests, [Uri.parse(omarchyCatalogJsonUrl)]);
 
     final useTheme = find.byKey(const ValueKey('omarchy-use-nord-frost'));
     await tester.ensureVisible(useTheme);

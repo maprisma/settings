@@ -378,7 +378,7 @@ class _OmarchyGalleryDialogState extends State<OmarchyGalleryDialog> {
                           child: Text(
                             hasUpdate
                                 ? t('Update', 'Aktualisieren')
-                                : t('Install', 'Installieren'),
+                                : t('Download', 'Herunterladen'),
                           ),
                         ),
                       if (!isInstalled)
@@ -387,7 +387,7 @@ class _OmarchyGalleryDialogState extends State<OmarchyGalleryDialog> {
                           onPressed: _busySlug != null
                               ? null
                               : () => _install(entry, applyAfter: true),
-                          child: Text(t('Install & apply', 'Installieren & anwenden')),
+                          child: Text(t('Download & apply', 'Laden & anwenden')),
                         )
                       else ...[
                         FilledButton(
@@ -472,7 +472,7 @@ class _OmarchyGalleryDialogState extends State<OmarchyGalleryDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          t('Omarchy Theme Gallery', 'Omarchy-Theme-Galerie'),
+                          t('Discover Omarchy themes', 'Omarchy-Themes entdecken'),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         Text(
