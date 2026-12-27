@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.23.3" date="2026-12-27">
+      <description>
+        <p>Fix Maprisma update and reinstall failures when the latest GitHub release lacks Linux tarball assets, and add verified pre-signed add-on bundling fallback for local folder builds.</p>
+      </description>
+    </release>
     <release version="0.23.1" date="2026-12-26">
       <description>
         <p>Add native in-app Permanent tray icon and Autostart as tray icon settings on Windows, with CLI --page forwarding to the running window.</p>
