@@ -983,12 +983,14 @@ class _WindowsSettingsState extends State<WindowsSettings>
   }
 
   Future<void> _importLocalThemeFolder() async {
+    if (themeBusy) return;
     final picked = widget.pickDirectory != null
         ? await widget.pickDirectory!()
         : await getDirectoryPath(
             confirmButtonText: t('Import theme', 'Theme importieren'),
           );
-    if (picked == null || picked.isEmpty || !mounted) return;
+    if (picked == null || picked.isEmpty || !mounted || themeBusy) return;
+    setState(() => themeBusy = true);
     try {
       final rec = await themes.importLocalFolder(Directory(picked));
       await _themePageKey.currentState?.load();
@@ -1015,6 +1017,10 @@ class _WindowsSettingsState extends State<WindowsSettings>
           ),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() => themeBusy = false);
+      }
     }
   }
 

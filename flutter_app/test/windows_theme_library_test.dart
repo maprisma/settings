@@ -17,6 +17,7 @@ class FakeWindowsThemePlatform extends WindowsThemePlatform {
   int restoreCalls = 0;
   bool hasBackup = false;
   bool highContrast = false;
+  WindowsThemeRestoreOutcome? nextRestoreOutcome;
 
   @override
   Future<WindowsThemeCapabilities> capabilities() async =>
@@ -85,6 +86,8 @@ class FakeWindowsThemePlatform extends WindowsThemePlatform {
   @override
   Future<WindowsThemeRestoreOutcome> restoreBaseline() async {
     restoreCalls++;
+    final override = nextRestoreOutcome;
+    if (override != null) return override;
     hasBackup = false;
     return const WindowsThemeRestoreOutcome(
       restored: ['wallpaper', 'mode', 'accent'],
@@ -332,5 +335,44 @@ color4 = "#268bd2"
     expect(library.loadState().selectedId, 'builtin:system');
     expect(library.findById('builtin:dark'), isNotNull);
     expect(source.existsSync(), isTrue);
+  });
+
+  test('resetToDefault aborts on platform errors and preserves unmanaged folders', () async {
+    final dir = Directory.systemTemp.createTempSync('win-theme-reset-guard-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+
+    final fakePlatform = FakeWindowsThemePlatform();
+    final themesDir = Directory(p.join(dir.path, 'Themes'))..createSync();
+    final unmanagedDir = Directory(p.join(themesDir.path, 'my-custom-notes'))
+      ..createSync();
+    File(p.join(unmanagedDir.path, 'colors.toml'))
+        .writeAsStringSync('accent = "#224466"');
+
+    final source = Directory(p.join(dir.path, 'ImportSource'))..createSync();
+    File(p.join(source.path, 'colors.toml'))
+        .writeAsStringSync('accent = "#112233"');
+
+    final library = WindowsThemeLibrary(
+      themesRoot: themesDir,
+      platform: fakePlatform,
+      writeGlobalSkinFn: (_) async {},
+      refreshGlobalSkinsFn: () {},
+    );
+    final imported = await library.importLocalFolder(source);
+    library.saveState(
+      library.loadState().copyWith(selectedId: imported.id),
+    );
+
+    fakePlatform.nextRestoreOutcome =
+        const WindowsThemeRestoreOutcome(fromPlatformError: true);
+    await expectLater(library.resetToDefault(), throwsStateError);
+    expect(library.findById(imported.id), isNotNull);
+    expect(library.loadState().selectedId, imported.id);
+
+    fakePlatform.nextRestoreOutcome = null;
+    await library.resetToDefault();
+    expect(library.findById(imported.id), isNull);
+    expect(unmanagedDir.existsSync(), isTrue);
+    expect(library.loadState().selectedId, 'builtin:system');
   });
 }
