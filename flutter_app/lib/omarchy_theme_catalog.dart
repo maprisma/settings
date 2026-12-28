@@ -16,7 +16,7 @@ const _codeloadHost = 'codeload.github.com';
 
 const maxCatalogBytes = 16 * 1024 * 1024;
 const maxPreviewBytes = 3 * 1024 * 1024;
-const maxArchiveBytes = 96 * 1024 * 1024;
+const maxArchiveBytes = 128 * 1024 * 1024;
 const maxExpandedBytes = 128 * 1024 * 1024;
 const maxArchiveEntries = 500;
 const maxWallpapers = 64;

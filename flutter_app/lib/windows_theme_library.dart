@@ -1196,16 +1196,7 @@ class WindowsThemeLibrary {
     }
   }
 
-  static bool _isManagedThemeFolder(WindowsThemeRecord rec) {
-    final dir = rec.directory;
-    if (dir == null) return false;
-    return rec.omarchySlug != null || p.basename(dir.path).startsWith('local-');
-  }
-
-  void _deleteThemeDirectoryAndBackups(
-    WindowsThemeRecord rec, {
-    List<Directory>? rootDirs,
-  }) {
+  void _deleteThemeDirectoryAndBackups(WindowsThemeRecord rec) {
     final dir = rec.directory;
     if (dir == null) return;
     final removedFolder = p.basename(dir.path);
@@ -1219,7 +1210,6 @@ class WindowsThemeLibrary {
         marker.deleteSync();
       }
       final dirs =
-          rootDirs ??
           themesRoot
               .listSync(followLinks: false)
               .whereType<Directory>()
@@ -1240,13 +1230,6 @@ class WindowsThemeLibrary {
   }
 
   Future<void> resetToDefault() async {
-    final installed = installedThemes(refresh: true);
-    if (lastScanFailed) {
-      throw FileSystemException(
-        'Could not read the theme library',
-        themesRoot.path,
-      );
-    }
     final result = await platform.restoreBaseline();
     if (result.failed.isNotEmpty) {
       throw StateError('Windows: ${result.failed.join(", ")}');
@@ -1260,18 +1243,10 @@ class WindowsThemeLibrary {
     }
     final legacy = legacyAppearanceFile;
     if (legacy != null && legacy.existsSync()) legacy.writeAsStringSync('system');
-    resetState();
-    final rootDirs = themesRoot.existsSync()
-        ? themesRoot
-            .listSync(followLinks: false)
-            .whereType<Directory>()
-            .toList()
-        : const <Directory>[];
-    for (final theme in installed) {
-      if (!theme.removable || !_isManagedThemeFolder(theme)) continue;
-      _deleteThemeDirectoryAndBackups(theme, rootDirs: rootDirs);
-    }
-    invalidateCache();
+    saveState(
+      effectiveState.copyWith(selectedId: 'builtin:system', pinnedWallpaper: null),
+      allowOverwriteCorrupt: true,
+    );
   }
 
   Future<void> removeTheme(String id) async {
