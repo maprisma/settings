@@ -983,12 +983,14 @@ class _WindowsSettingsState extends State<WindowsSettings>
   }
 
   Future<void> _importLocalThemeFolder() async {
+    if (themeBusy) return;
     final picked = widget.pickDirectory != null
         ? await widget.pickDirectory!()
         : await getDirectoryPath(
             confirmButtonText: t('Import theme', 'Theme importieren'),
           );
-    if (picked == null || picked.isEmpty || !mounted) return;
+    if (picked == null || picked.isEmpty || !mounted || themeBusy) return;
+    setState(() => themeBusy = true);
     try {
       final rec = await themes.importLocalFolder(Directory(picked));
       await _themePageKey.currentState?.load();
@@ -1015,6 +1017,10 @@ class _WindowsSettingsState extends State<WindowsSettings>
           ),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() => themeBusy = false);
+      }
     }
   }
 
@@ -1053,6 +1059,47 @@ class _WindowsSettingsState extends State<WindowsSettings>
       return;
     }
     setState(() => themeState = next);
+  }
+
+  Future<void> _setThemeToDefault() async {
+    final navContext = _navigator.currentContext;
+    if (themeBusy || navContext == null) return;
+    final confirmed = await showDialog<bool>(
+      context: navContext,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Set to default?', 'Auf Standard zurücksetzen?')),
+        content: Text(t(
+          'Restore your original Windows appearance and remove all downloaded and imported themes from this library. Your original import folders are kept.',
+          'Das ursprüngliche Windows-Design wiederherstellen und alle heruntergeladenen und importierten Themes aus der Bibliothek entfernen. Die Quellordner bleiben erhalten.',
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('Cancel', 'Abbrechen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('Set to default', 'Auf Standard zurücksetzen'))),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || themeBusy) return;
+    _themeSaveTimer?.cancel();
+    _themeCapsEpoch++;
+    setState(() => themeBusy = true);
+    var message = t('Default theme restored.', 'Standarddesign wiederhergestellt.');
+    try {
+      await themes.resetToDefault();
+    } catch (e) {
+      message = t('Could not finish resetting themes: $e', 'Themes konnten nicht vollständig zurückgesetzt werden: $e');
+    } finally {
+      if (mounted) {
+        themes.invalidateCache();
+        setState(() {
+          themeState = themes.effectiveState;
+          themeBusy = false;
+        });
+        _syncWindowFrame(force: true);
+        messenger.currentState?.showSnackBar(SnackBar(content: Text(message)));
+        await _themePageKey.currentState?.load();
+        if (mounted) await _loadThemePlatform();
+      }
+    }
   }
 
   Future<void> _removeInstalledTheme(String id) async {
@@ -1773,21 +1820,31 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                     icon: const Icon(Icons.folder_open_outlined),
                                   ),
                                 ],
-                                bottomSection: WindowsThemePanel(
-                                  state: themeState,
-                                  capabilities: themeCapabilities,
-                                  installedFonts: installedFonts,
-                                  busy: themeBusy,
-                                  t: t,
-                                  onPreviewChanged: _previewThemePanelState,
-                                  onChanged: _updateThemePanelState,
-                                  onApplyNow: _applyCurrentThemeNow,
-                                  onRestoreWindows: _restoreWindowsBaseline,
-                                  stateReadFailed: themes.lastStateReadFailed,
-                                  onResetState: themes.lastStateReadFailed
-                                      ? () => unawaited(_resetThemeSettingsState())
-                                      : null,
-                                  onOpenWindowsSettings: open,
+                                bottomSection: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    OutlinedButton(
+                                      key: const ValueKey('theme-set-default'),
+                                      onPressed: themeBusy ? null : _setThemeToDefault,
+                                      child: Text(t('Set to default', 'Auf Standard zurücksetzen')),
+                                    ),
+                                    WindowsThemePanel(
+                                      state: themeState,
+                                      capabilities: themeCapabilities,
+                                      installedFonts: installedFonts,
+                                      busy: themeBusy,
+                                      t: t,
+                                      onPreviewChanged: _previewThemePanelState,
+                                      onChanged: _updateThemePanelState,
+                                      onApplyNow: _applyCurrentThemeNow,
+                                      onRestoreWindows: _restoreWindowsBaseline,
+                                      stateReadFailed: themes.lastStateReadFailed,
+                                      onResetState: themes.lastStateReadFailed
+                                          ? () => unawaited(_resetThemeSettingsState())
+                                          : null,
+                                      onOpenWindowsSettings: open,
+                                    ),
+                                  ],
                                 ),
                               )
                             : ListView(

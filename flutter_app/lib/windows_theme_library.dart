@@ -1196,10 +1196,19 @@ class WindowsThemeLibrary {
     }
   }
 
-  Future<void> removeTheme(String id) async {
-    final rec = findById(id);
-    if (rec == null || !rec.removable || rec.directory == null) return;
-    final removedFolder = p.basename(rec.directory!.path);
+  static bool _isManagedThemeFolder(WindowsThemeRecord rec) {
+    final dir = rec.directory;
+    if (dir == null) return false;
+    return rec.omarchySlug != null || p.basename(dir.path).startsWith('local-');
+  }
+
+  void _deleteThemeDirectoryAndBackups(
+    WindowsThemeRecord rec, {
+    List<Directory>? rootDirs,
+  }) {
+    final dir = rec.directory;
+    if (dir == null) return;
+    final removedFolder = p.basename(dir.path);
     // Remove recoverable update backups and markers BEFORE deleting the active
     // folder so a failed cleanup cannot resurrect the deleted theme on scan.
     if (themesRoot.existsSync()) {
@@ -1209,20 +1218,66 @@ class WindowsThemeLibrary {
       if (marker.existsSync()) {
         marker.deleteSync();
       }
-      for (final entity in themesRoot.listSync(followLinks: false)) {
-        if (entity is Directory) {
-          final recovered = omarchyFolderForBackupName(p.basename(entity.path));
-          if (recovered != null &&
-              (recovered == removedFolder ||
-                  (caseFoldBackup && recovered.toLowerCase() == removedLower))) {
-            entity.deleteSync(recursive: true);
-          }
+      final dirs =
+          rootDirs ??
+          themesRoot
+              .listSync(followLinks: false)
+              .whereType<Directory>()
+              .toList();
+      for (final entity in dirs) {
+        if (!entity.existsSync()) continue;
+        final recovered = omarchyFolderForBackupName(p.basename(entity.path));
+        if (recovered != null &&
+            (recovered == removedFolder ||
+                (caseFoldBackup && recovered.toLowerCase() == removedLower))) {
+          entity.deleteSync(recursive: true);
         }
       }
     }
-    if (rec.directory!.existsSync()) {
-      rec.directory!.deleteSync(recursive: true);
+    if (dir.existsSync()) {
+      dir.deleteSync(recursive: true);
     }
+  }
+
+  Future<void> resetToDefault() async {
+    final installed = installedThemes(refresh: true);
+    if (lastScanFailed) {
+      throw FileSystemException(
+        'Could not read the theme library',
+        themesRoot.path,
+      );
+    }
+    final result = await platform.restoreBaseline();
+    if (result.failed.isNotEmpty) {
+      throw StateError('Windows: ${result.failed.join(", ")}');
+    }
+    if (result.fromPlatformError) {
+      throw StateError('Could not restore the Windows baseline.');
+    }
+    if (effectiveState.applyMaprismaApps) {
+      await _writeGlobalSkin('native');
+      _refreshGlobalSkins();
+    }
+    final legacy = legacyAppearanceFile;
+    if (legacy != null && legacy.existsSync()) legacy.writeAsStringSync('system');
+    resetState();
+    final rootDirs = themesRoot.existsSync()
+        ? themesRoot
+            .listSync(followLinks: false)
+            .whereType<Directory>()
+            .toList()
+        : const <Directory>[];
+    for (final theme in installed) {
+      if (!theme.removable || !_isManagedThemeFolder(theme)) continue;
+      _deleteThemeDirectoryAndBackups(theme, rootDirs: rootDirs);
+    }
+    invalidateCache();
+  }
+
+  Future<void> removeTheme(String id) async {
+    final rec = findById(id);
+    if (rec == null || !rec.removable || rec.directory == null) return;
+    _deleteThemeDirectoryAndBackups(rec);
     invalidateCache();
     final state = _unpersistedState ?? loadState();
     final lowerTarget = rec.id.toLowerCase();
