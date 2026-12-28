@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.24.2" date="2026-12-28">
+      <description>
+        <p>Add a confirmed Set to default action on the Windows Theme page to restore the original Windows appearance and remove downloaded and imported themes from the library while keeping original import folders.</p>
+      </description>
+    </release>
     <release version="0.24.1" date="2026-12-27">
       <description>
         <p>Add a Theme category and gallery to Maprisma Settings for Windows with built-in skins, custom local themes, online Omarchy marketplace installation, 3D-flipping wallpaper previews, and Windows theme/wallpaper/accent/border/font/text-scale integration with full baseline restore.</p>
