@@ -312,5 +312,25 @@ color4 = "#268bd2"
     await tester.pumpAndSettle();
     expect(find.text('This theme is no longer available in your library.'), findsOneWidget);
     expect(fakePlatform.applyCalls.length, callsBefore);
+
+    final source = Directory(p.join(dir.path, 'My palette'))..createSync();
+    File(p.join(source.path, 'colors.toml')).writeAsStringSync('accent = "#112233"');
+    final imported = (await tester.runAsync(() => library.importLocalFolder(source)))!;
+    final reset = find.byKey(const ValueKey('theme-set-default'));
+    await tester.ensureVisible(reset);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(library.findById(imported.id), isNotNull);
+    await tester.ensureVisible(reset);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Set to default'));
+    await tester.pumpAndSettle();
+    expect(library.installedThemes(), isEmpty);
+    expect(library.loadState().selectedId, 'builtin:system');
+    expect(library.findById('builtin:dark'), isNotNull);
+    expect(source.existsSync(), isTrue);
   });
 }

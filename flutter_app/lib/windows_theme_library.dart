@@ -1196,6 +1196,27 @@ class WindowsThemeLibrary {
     }
   }
 
+  Future<void> resetToDefault() async {
+    final installed = installedThemes(refresh: true);
+    if (lastScanFailed) {
+      throw FileSystemException('Could not read the theme library', themesRoot.path);
+    }
+    final result = await platform.restoreBaseline();
+    if (result.failed.isNotEmpty) {
+      throw StateError('Windows: ${result.failed.join(", ")}');
+    }
+    if (effectiveState.applyMaprismaApps) {
+      await _writeGlobalSkin('native');
+      _refreshGlobalSkins();
+    }
+    final legacy = legacyAppearanceFile;
+    if (legacy != null && legacy.existsSync()) legacy.writeAsStringSync('system');
+    resetState();
+    for (final theme in installed) {
+      await removeTheme(theme.id);
+    }
+  }
+
   Future<void> removeTheme(String id) async {
     final rec = findById(id);
     if (rec == null || !rec.removable || rec.directory == null) return;
