@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.24.3" date="2026-12-29">
+      <description>
+        <p>Retain the Windows theme library on baseline restore, group Windows themes into collapsible cards, support 128 MiB marketplace archives such as Event Horizon, and add Windows Presets discovery, layout creation/application, and per-app keyboard shortcuts.</p>
+      </description>
+    </release>
     <release version="0.24.2" date="2026-12-28">
       <description>
         <p>Add a confirmed Set to default action on the Windows Theme page to restore the original Windows appearance and remove downloaded and imported themes from the library while keeping original import folders.</p>
