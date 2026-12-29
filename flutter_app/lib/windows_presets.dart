@@ -1,12 +1,13 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import 'windows_apps.dart';
 import 'windows_hardware.dart' show Labels;
 import 'windows_portable.dart';
+import 'windows_preset_store.dart';
 
 class WindowsPresetsPage extends StatefulWidget {
   const WindowsPresetsPage({
@@ -55,20 +56,147 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
     executable = _findExecutable();
   });
 
-  Future<Map<String, dynamic>?> _readConfig() async {
-    final local = Platform.environment['LOCALAPPDATA'];
-    final file =
-        widget.configFile ??
-        (local == null
-            ? null
-            : File(p.join(local, 'Maprisma', 'Presets', 'config.json')));
-    if (file == null || !await file.exists()) return null;
-    if (await file.length() > 512 * 1024) throw const FormatException();
-    final data = jsonDecode(await file.readAsString());
-    if (data is! Map<String, dynamic> || data['presets'] is! List) {
-      throw const FormatException();
+  WindowsPresetStore get store => widget.configFile == null
+      ? WindowsPresetStore.local()
+      : WindowsPresetStore(widget.configFile!);
+
+  Future<Map<String, dynamic>?> _readConfig() {
+    final result = Future.sync(() => store.read());
+    // FutureBuilder subscribes during the next frame after a refresh.
+    result.ignore();
+    return result;
+  }
+
+  Future<void> editPreset({Map? previous}) async {
+    final t = widget.t;
+    try {
+      final config = store.read();
+      final cards = (config?['presets'] as List? ?? []).cast<Map>();
+      final occupied = cards
+          .where(
+            (card) =>
+                (card['name'] as String? ?? '').trim().isNotEmpty ||
+                card['app_preset'] != null ||
+                card['target_monitor'] != null ||
+                card['split'] != null ||
+                card['cap'] != null ||
+                card['layout'] != null,
+          )
+          .map((card) => card['id'])
+          .toSet();
+      final available = [
+        for (var i = 1; i <= 8; i++)
+          if (!occupied.contains(i)) i,
+      ];
+      if (previous == null && available.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(
+                'All eight slots are in use. Edit an existing preset.',
+                'Alle acht Plätze sind belegt. Bearbeite eine vorhandene Vorlage.',
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+      final id = previous?['id'] as int? ?? available.first;
+      final original =
+          previous ?? cards.where((card) => card['id'] == id).firstOrNull;
+      var name = previous?['name'] as String? ?? '';
+      var cap = previous?['cap'] as int? ?? config?['default_cap'] as int? ?? 2;
+      if (!WindowsPresetStore.layouts.containsKey(cap)) cap = 2;
+      var layout =
+          previous?['layout'] as String? ??
+          WindowsPresetStore.layouts[cap]!.first;
+      if (!WindowsPresetStore.layouts[cap]!.contains(layout))
+        layout = WindowsPresetStore.layouts[cap]!.first;
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            title: Text(
+              previous == null
+                  ? t('Create preset', 'Vorlage erstellen')
+                  : t('Edit preset', 'Vorlage bearbeiten'),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: name,
+                  autofocus: true,
+                  maxLength: 80,
+                  decoration: InputDecoration(labelText: t('Name', 'Name')),
+                  onChanged: (value) => update(() => name = value),
+                ),
+                DropdownButtonFormField<int>(
+                  initialValue: cap,
+                  decoration: InputDecoration(
+                    labelText: t('Window limit', 'Fensterlimit'),
+                  ),
+                  items: [
+                    for (final value in WindowsPresetStore.layouts.keys)
+                      DropdownMenuItem(value: value, child: Text('$value')),
+                  ],
+                  onChanged: (value) => update(() {
+                    cap = value!;
+                    layout = WindowsPresetStore.layouts[cap]!.first;
+                  }),
+                ),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(cap),
+                  initialValue: layout,
+                  decoration: InputDecoration(labelText: t('Layout', 'Layout')),
+                  items: [
+                    for (final value in WindowsPresetStore.layouts[cap]!)
+                      DropdownMenuItem(
+                        value: value,
+                        child: Text(layoutName(value)),
+                      ),
+                  ],
+                  onChanged: (value) => update(() => layout = value!),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(t('Cancel', 'Abbrechen')),
+              ),
+              FilledButton(
+                onPressed: name.trim().isEmpty
+                    ? null
+                    : () => Navigator.pop(context, true),
+                child: Text(t('Save', 'Speichern')),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (saved != true || !mounted) return;
+      store.save(
+        id: id,
+        name: name,
+        cap: cap,
+        layout: layout,
+        previous: original,
+      );
+      refresh();
+    } on Object {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(
+                'Could not save this preset. Refresh and try again.',
+                'Vorlage konnte nicht gespeichert werden. Aktualisiere die Liste und versuche es erneut.',
+              ),
+            ),
+          ),
+        );
     }
-    return data;
   }
 
   Future<String?> _findExecutable() async {
@@ -213,14 +341,65 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
     );
   }
 
+  Future<void> applyLayout(Map card, Map config, String layout, int cap) async {
+    final t = widget.t;
+    try {
+      final split = (card['split'] ?? config['default_split'] ?? 0.5) as num;
+      final count = await const MethodChannel('maprisma/settings/desktop')
+          .invokeMethod<int>('presetLayout', [
+            layout,
+            cap,
+            split.toDouble(),
+            config['gap_px'] ?? 8,
+            card['target_monitor'] ?? '',
+          ]);
+      if (count == null || count < 0) throw StateError('layout');
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              layout == 'native' || layout == 'floating'
+                  ? t(
+                      'This layout leaves window positions unchanged.',
+                      'Dieses Layout behält die Fensterpositionen bei.',
+                    )
+                  : t(
+                      'Windows arranged: $count',
+                      'Angeordnete Fenster: $count',
+                    ),
+            ),
+          ),
+        );
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(
+                'Could not apply the layout on this monitor.',
+                'Das Layout konnte auf diesem Monitor nicht angewendet werden.',
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
   Widget presetCard(Map card, Map config) {
     final t = widget.t;
     final id = card['id'];
     final name = card['name'];
-    final cap = card['cap'] ?? config['default_cap'] ?? 2;
+    final rawCap = card['cap'] ?? config['default_cap'];
+    final cap = rawCap is int && WindowsPresetStore.layouts.containsKey(rawCap)
+        ? rawCap
+        : 2;
     final defaults = config['default_layouts'];
-    final layout =
+    final candidate =
         card['layout'] ?? (defaults is Map ? defaults['$cap'] : null);
+    final choices = WindowsPresetStore.layouts[cap]!;
+    final layout = candidate is String && choices.contains(candidate)
+        ? candidate
+        : choices.first;
     final appMode = card['mode'] == 'app-preset';
     final app = card['app_preset'];
     final windows = app is Map && app['windows'] is List
@@ -255,6 +434,17 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
                   ? monitor
                   : t('Primary monitor', 'Hauptmonitor'),
             ),
+          ),
+          if (!appMode)
+            TextButton.icon(
+              onPressed: () => applyLayout(card, config, layout, cap),
+              icon: const Icon(Icons.grid_view),
+              label: Text(t('Apply layout', 'Layout anwenden')),
+            ),
+          TextButton.icon(
+            onPressed: () => editPreset(previous: card),
+            icon: const Icon(Icons.edit),
+            label: Text(t('Edit preset', 'Vorlage bearbeiten')),
           ),
           if (!appMode)
             ListTile(
@@ -297,7 +487,7 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
         const SizedBox(height: 8),
         Text(
           t(
-            'Open Presets to arrange windows on this desktop, save an app layout, or set it to restore at sign-in.',
+            'Create and edit window layouts for this desktop.',
             'Öffne Presets, um Fenster auf diesem Desktop anzuordnen, ein App-Layout zu speichern oder es bei der Anmeldung wiederherzustellen.',
           ),
         ),
@@ -306,6 +496,11 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
           spacing: 8,
           runSpacing: 8,
           children: [
+            FilledButton.icon(
+              onPressed: () => editPreset(),
+              icon: const Icon(Icons.add),
+              label: Text(t('Create preset', 'Vorlage erstellen')),
+            ),
             FutureBuilder<String?>(
               future: executable,
               builder: (context, result) {
@@ -360,8 +555,8 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
             if (config == null || cards == null || cards.isEmpty) {
               return Text(
                 t(
-                  'Your preset cards appear here after you save a layout in Presets.',
-                  'Deine Vorlagen erscheinen hier, sobald du ein Layout in Presets speicherst.',
+                  'No saved presets yet.',
+                  'Noch keine gespeicherten Vorlagen.',
                 ),
               );
             }

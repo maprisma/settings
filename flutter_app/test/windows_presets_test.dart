@@ -61,9 +61,28 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
 
-    await waitFor(
-      'Your preset cards appear here after you save a layout in Presets.',
-    );
+    await waitFor('No saved presets yet.');
+    await tester.tap(find.text('Create preset'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Studio');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await waitFor('Studio');
+    await tester.ensureVisible(find.text('Studio'));
+    await tester.tap(find.text('Studio'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Edit preset'));
+    await tester.tap(find.text('Edit preset'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Studio revised');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await waitFor('Studio revised');
+    expect(file.readAsStringSync(), contains('Studio revised'));
     file.writeAsStringSync(
       '{"default_cap":2,"default_layouts":{"2":"stacked"},"presets":[{"id":1},{"id":2,"name":"Writing","mode":"app-preset","app_preset":{"autostart":true,"windows":[{"display_name":"Editor"}]}}]}',
     );

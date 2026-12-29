@@ -11,6 +11,7 @@ add_executable(${BINARY_NAME} WIN32
   "windows_tray.cpp"
   "system_controls.cpp"
   "desktop_tools.cpp"
+  "preset_layout.cpp"
   "app_links.cpp"
   "shell_actions.cpp"
   "theme_actions.cpp"

@@ -91,7 +91,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         WindowsSettings(
-          page: 'apps',
+          page: 'maprisma',
           createManager: () => _Apps(root),
           fetch: () async => (
             failed: 0,

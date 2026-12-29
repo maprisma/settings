@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert' show jsonEncode;
 
 import 'windows_shell.dart';
+import 'windows_app_keys.dart';
 import 'windows_features.dart';
 import 'windows_tray.dart';
 
@@ -23,6 +24,7 @@ import 'package:maprisma_manager_core/maprisma_manager_core.dart' show configure
 import 'windows_catalog.dart';
 import 'windows_apps.dart';
 import 'windows_presets.dart';
+import 'windows_installed_apps.dart';
 import 'windows_local_dialog.dart';
 import 'windows_dashboard.dart';
 import 'windows_hardware.dart';
@@ -64,9 +66,10 @@ const sections = [
   ),
   ('Theme', 'Theme', Icons.style_outlined, <String>{}),
   ('Presets', 'Presets', Icons.dashboard_customize_outlined, <String>{}),
+  ('Apps', 'Apps', Icons.apps, <String>{}),
 ];
 
-const _navOrder = [0, 1, 2, 3, 4, 6, 7, 5];
+const _navOrder = [0, 8, 1, 2, 3, 4, 6, 7, 5];
 
 const appDetails = {
   'presets': (
@@ -222,10 +225,12 @@ class WindowsSettings extends StatefulWidget {
     this.createManager = ManagedApps.local,
     this.open = launchUrl,
     this.readPower = powerInfo,
+    this.readInstalledApps = installedWindowsApps,
     this.themeLibrary,
     this.themePlatform = const WindowsThemePlatform(),
     this.pickDirectory,
   });
+  final Future<List<Map>> Function() readInstalledApps;
   final Future<Map> Function([String?]) readPower;
   final String? page;
   final ManagedApps? Function() createManager;
@@ -1224,9 +1229,9 @@ class _WindowsSettingsState extends State<WindowsSettings>
     final colors = Theme.of(context).colorScheme;
     return Material(
       color: colors.surfaceContainerLow,
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 24, 12, 16),
-        children: [
+        child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 4, 22),
             child: Row(
@@ -1259,7 +1264,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
               ),
             ),
           ],
-        ],
+        ]),
       ),
     );
   }
@@ -1561,7 +1566,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
     final page = rawPage?.toLowerCase();
     final target = switch (page) {
       'power' => 'powersleep',
-      'apps' || 'shortcuts' => 'maprisma',
+      'shortcuts' => 'maprisma',
       'input' || 'displays' => 'devices',
       _ => page,
     };
@@ -1587,7 +1592,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
       if (next != null) {
         final target = switch (next.toLowerCase()) {
           'power' => 'powersleep',
-          'apps' || 'shortcuts' => 'maprisma',
+          'shortcuts' => 'maprisma',
           'input' || 'displays' => 'devices',
           final p => p,
         };
@@ -1854,6 +1859,8 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                   ],
                                 ),
                               )
+                            : sections[section].$1 == 'Apps'
+                            ? InstalledWindowsAppsPage(t: t, load: widget.readInstalledApps)
                             : sections[section].$1 == 'Presets'
                             ? WindowsPresetsPage(
                                 t: t,
@@ -2158,6 +2165,10 @@ class _WindowsSettingsState extends State<WindowsSettings>
     if (busy != null) return;
     final store = manager!;
     final name = windowsApps[repo]!;
+    if (action == 'keys') {
+      await showWindowsAppKeys(context, t, name, executable: store.executable(repo).absolute.path);
+      return;
+    }
     if (action == 'shortcuts') {
       await shortcuts(context, AppShortcuts.managed(store, repo));
       return;
@@ -2398,6 +2409,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                 ),
                               ),
                             if (current != null) ...[
+                              PopupMenuItem(value: 'keys', child: Text(t('Keyboard shortcuts', 'Tastenkombinationen'))),
                               PopupMenuItem(
                                 value: 'shortcuts',
                                 child: Text(
