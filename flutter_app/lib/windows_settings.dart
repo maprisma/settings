@@ -22,6 +22,7 @@ import 'omarchy_gallery_dialog.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart' show configureLanguage;
 import 'windows_catalog.dart';
 import 'windows_apps.dart';
+import 'windows_presets.dart';
 import 'windows_local_dialog.dart';
 import 'windows_dashboard.dart';
 import 'windows_hardware.dart';
@@ -62,11 +63,17 @@ const sections = [
     },
   ),
   ('Theme', 'Theme', Icons.style_outlined, <String>{}),
+  ('Presets', 'Presets', Icons.dashboard_customize_outlined, <String>{}),
 ];
 
-const _navOrder = [0, 1, 2, 3, 4, 6, 5];
+const _navOrder = [0, 1, 2, 3, 4, 6, 7, 5];
 
 const appDetails = {
+  'presets': (
+    Icons.dashboard_customize_outlined,
+    'Arrange windows and restore workspaces',
+    'Fenster anordnen und Arbeitsbereiche wiederherstellen',
+  ),
   'maprisma': (
     Icons.account_tree_outlined,
     'Explore projects and work with AI',
@@ -1846,6 +1853,18 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                     ),
                                   ],
                                 ),
+                              )
+                            : sections[section].$1 == 'Presets'
+                            ? WindowsPresetsPage(
+                                t: t,
+                                manager: manager,
+                                onGet: () {
+                                  selectSection(1);
+                                  setState(() {
+                                    search.text = 'Presets';
+                                    query = 'presets';
+                                  });
+                                },
                               )
                             : ListView(
                           key: ValueKey(section),
