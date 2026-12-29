@@ -20,6 +20,11 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.24.4" date="2026-12-29">
+      <description>
+        <p>Fix transparent window on Wayland after hiding and re-showing the app.</p>
+      </description>
+    </release>
     <release version="0.24.3" date="2026-12-29">
       <description>
         <p>Retain the Windows theme library on baseline restore, group Windows themes into collapsible cards, support 128 MiB marketplace archives such as Event Horizon, and add Windows Presets discovery, layout creation/application, and per-app keyboard shortcuts.</p>

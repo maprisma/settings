@@ -87,13 +87,27 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Shows and presents an existing main window, re-mapping its FlView child when it was
+// hidden so Wayland re-attaches the Flutter surface and restores keyboard focus.
+static void show_main_window(GtkWindow* window) {
+  const gboolean was_visible = gtk_widget_get_visible(GTK_WIDGET(window));
+  gtk_widget_show(GTK_WIDGET(window));
+  gtk_window_present(window);
+  if (GtkWidget* child = gtk_bin_get_child(GTK_BIN(window))) {
+    if (!was_visible) {
+      gtk_widget_hide(child);
+      gtk_widget_show(child);
+    }
+    gtk_widget_grab_focus(child);
+  }
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   GtkWindow* existing = main_window(application);
   if (existing != nullptr) {
-    gtk_widget_show(GTK_WIDGET(existing));
-    gtk_window_present(existing);
+    show_main_window(existing);
     return;
   }
   GtkWindow* window =
