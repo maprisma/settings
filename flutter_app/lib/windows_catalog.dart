@@ -10,6 +10,7 @@ const windowsApps = {
   'hue-lights': 'Lights',
   'llm-monitor': 'LLM Monitor',
   'mail': 'Mail',
+  'presets': 'Presets',
   'wlan-monitor': 'WLAN Monitor',
 };
 
