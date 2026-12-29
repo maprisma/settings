@@ -74,7 +74,18 @@ void main() {
     });
   }
 
-  for (final page in ['apps', 'maprisma']) {
+  testWidgets('Apps opens the installed inventory with per-app actions', (tester) async {
+    await tester.pumpWidget(WindowsSettings(page: 'apps', createManager: () => null,
+        readInstalledApps: () async => [{'name':'Fixture editor','id':'fixture','version':'1','publisher':'Fixture'}]));
+    await tester.pumpAndSettle();
+    final tile=find.widgetWithText(ListTile, 'Fixture editor');
+    expect(tile,findsOneWidget);
+    await tester.tap(find.descendant(of:tile,matching:find.byType(PopupMenuButton<String>)));
+    await tester.pumpAndSettle();
+    expect(find.text(Platform.localeName.startsWith('de') ? 'Tastenkombinationen' : 'Keyboard shortcuts'),findsOneWidget);
+  });
+
+  for (final page in ['shortcuts', 'maprisma']) {
     testWidgets('Windows startup page $page opens Maprisma and loads catalog', (tester) async {
       var fetched = 0;
       await tester.pumpWidget(

@@ -18,6 +18,7 @@ const executables = {
   'hue-lights': 'Maprisma-Lights.exe',
   'llm-monitor': 'Maprisma-LLM-Monitor.exe',
   'mail': 'maprisma_mail.exe',
+  'presets': 'Maprisma-Presets.exe',
   'wlan-monitor': 'Maprisma-WLAN-Monitor.exe',
 };
 

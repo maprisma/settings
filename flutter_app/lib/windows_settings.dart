@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert' show jsonEncode;
 
 import 'windows_shell.dart';
+import 'windows_app_keys.dart';
 import 'windows_features.dart';
 import 'windows_tray.dart';
 
@@ -22,6 +23,8 @@ import 'omarchy_gallery_dialog.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart' show configureLanguage;
 import 'windows_catalog.dart';
 import 'windows_apps.dart';
+import 'windows_presets.dart';
+import 'windows_installed_apps.dart';
 import 'windows_local_dialog.dart';
 import 'windows_dashboard.dart';
 import 'windows_hardware.dart';
@@ -62,11 +65,18 @@ const sections = [
     },
   ),
   ('Theme', 'Theme', Icons.style_outlined, <String>{}),
+  ('Presets', 'Presets', Icons.dashboard_customize_outlined, <String>{}),
+  ('Apps', 'Apps', Icons.apps, <String>{}),
 ];
 
-const _navOrder = [0, 1, 2, 3, 4, 6, 5];
+const _navOrder = [0, 8, 1, 2, 3, 4, 6, 7, 5];
 
 const appDetails = {
+  'presets': (
+    Icons.dashboard_customize_outlined,
+    'Arrange windows and restore workspaces',
+    'Fenster anordnen und Arbeitsbereiche wiederherstellen',
+  ),
   'maprisma': (
     Icons.account_tree_outlined,
     'Explore projects and work with AI',
@@ -215,10 +225,12 @@ class WindowsSettings extends StatefulWidget {
     this.createManager = ManagedApps.local,
     this.open = launchUrl,
     this.readPower = powerInfo,
+    this.readInstalledApps = installedWindowsApps,
     this.themeLibrary,
     this.themePlatform = const WindowsThemePlatform(),
     this.pickDirectory,
   });
+  final Future<List<Map>> Function() readInstalledApps;
   final Future<Map> Function([String?]) readPower;
   final String? page;
   final ManagedApps? Function() createManager;
@@ -1067,14 +1079,14 @@ class _WindowsSettingsState extends State<WindowsSettings>
     final confirmed = await showDialog<bool>(
       context: navContext,
       builder: (ctx) => AlertDialog(
-        title: Text(t('Set to default?', 'Auf Standard zurücksetzen?')),
+        title: Text(t('Set to Windows default?', 'Windows-Standard wiederherstellen?')),
         content: Text(t(
-          'Restore your original Windows appearance and remove all downloaded and imported themes from this library. Your original import folders are kept.',
-          'Das ursprüngliche Windows-Design wiederherstellen und alle heruntergeladenen und importierten Themes aus der Bibliothek entfernen. Die Quellordner bleiben erhalten.',
+          'Restore your original Windows appearance? Your themes stay in the library.',
+          'Das ursprüngliche Windows-Design wiederherstellen? Deine Themes bleiben in der Bibliothek.',
         )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('Cancel', 'Abbrechen'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('Set to default', 'Auf Standard zurücksetzen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('Set to Windows default', 'Windows-Standard wiederherstellen'))),
         ],
       ),
     );
@@ -1085,6 +1097,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
     var message = t('Default theme restored.', 'Standarddesign wiederhergestellt.');
     try {
       await themes.resetToDefault();
+      _themePageKey.currentState?.select('builtin:system');
     } catch (e) {
       message = t('Could not finish resetting themes: $e', 'Themes konnten nicht vollständig zurückgesetzt werden: $e');
     } finally {
@@ -1217,9 +1230,9 @@ class _WindowsSettingsState extends State<WindowsSettings>
     final colors = Theme.of(context).colorScheme;
     return Material(
       color: colors.surfaceContainerLow,
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 24, 12, 16),
-        children: [
+        child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 4, 22),
             child: Row(
@@ -1252,7 +1265,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
               ),
             ),
           ],
-        ],
+        ]),
       ),
     );
   }
@@ -1554,7 +1567,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
     final page = rawPage?.toLowerCase();
     final target = switch (page) {
       'power' => 'powersleep',
-      'apps' || 'shortcuts' => 'maprisma',
+      'shortcuts' => 'maprisma',
       'input' || 'displays' => 'devices',
       _ => page,
     };
@@ -1580,7 +1593,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
       if (next != null) {
         final target = switch (next.toLowerCase()) {
           'power' => 'powersleep',
-          'apps' || 'shortcuts' => 'maprisma',
+          'shortcuts' => 'maprisma',
           'input' || 'displays' => 'devices',
           final p => p,
         };
@@ -1820,32 +1833,43 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                     icon: const Icon(Icons.folder_open_outlined),
                                   ),
                                 ],
-                                bottomSection: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    OutlinedButton(
-                                      key: const ValueKey('theme-set-default'),
-                                      onPressed: themeBusy ? null : _setThemeToDefault,
-                                      child: Text(t('Set to default', 'Auf Standard zurücksetzen')),
-                                    ),
-                                    WindowsThemePanel(
-                                      state: themeState,
-                                      capabilities: themeCapabilities,
-                                      installedFonts: installedFonts,
-                                      busy: themeBusy,
-                                      t: t,
-                                      onPreviewChanged: _previewThemePanelState,
-                                      onChanged: _updateThemePanelState,
-                                      onApplyNow: _applyCurrentThemeNow,
-                                      onRestoreWindows: _restoreWindowsBaseline,
-                                      stateReadFailed: themes.lastStateReadFailed,
-                                      onResetState: themes.lastStateReadFailed
-                                          ? () => unawaited(_resetThemeSettingsState())
-                                          : null,
-                                      onOpenWindowsSettings: open,
-                                    ),
-                                  ],
+                                groupTitles: (t('Built-in skins', 'Integrierte Skins'), t('Downloaded themes', 'Heruntergeladene Themes')),
+                                topAction: OutlinedButton.icon(
+                                  key: const ValueKey('theme-set-default'),
+                                  onPressed: themeBusy ? null : _setThemeToDefault,
+                                  icon: const Icon(Icons.restore),
+                                  label: Text(t('Set to Windows default', 'Windows-Standard wiederherstellen')),
                                 ),
+                                bottomSection: WindowsThemePanel(
+                                  state: themeState,
+                                  capabilities: themeCapabilities,
+                                  installedFonts: installedFonts,
+                                  busy: themeBusy,
+                                  t: t,
+                                  onPreviewChanged: _previewThemePanelState,
+                                  onChanged: _updateThemePanelState,
+                                  onApplyNow: _applyCurrentThemeNow,
+                                  onRestoreWindows: _restoreWindowsBaseline,
+                                  stateReadFailed: themes.lastStateReadFailed,
+                                  onResetState: themes.lastStateReadFailed
+                                      ? () => unawaited(_resetThemeSettingsState())
+                                      : null,
+                                  onOpenWindowsSettings: open,
+                                ),
+                              )
+                            : sections[section].$1 == 'Apps'
+                            ? InstalledWindowsAppsPage(t: t, load: widget.readInstalledApps)
+                            : sections[section].$1 == 'Presets'
+                            ? WindowsPresetsPage(
+                                t: t,
+                                manager: manager,
+                                onGet: () {
+                                  selectSection(1);
+                                  setState(() {
+                                    search.text = 'Presets';
+                                    query = 'presets';
+                                  });
+                                },
                               )
                             : ListView(
                           key: ValueKey(section),
@@ -2139,6 +2163,10 @@ class _WindowsSettingsState extends State<WindowsSettings>
     if (busy != null) return;
     final store = manager!;
     final name = windowsApps[repo]!;
+    if (action == 'keys') {
+      await showWindowsAppKeys(context, t, name, executable: store.executable(repo).absolute.path);
+      return;
+    }
     if (action == 'shortcuts') {
       await shortcuts(context, AppShortcuts.managed(store, repo));
       return;
@@ -2379,6 +2407,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                 ),
                               ),
                             if (current != null) ...[
+                              PopupMenuItem(value: 'keys', child: Text(t('Keyboard shortcuts', 'Tastenkombinationen'))),
                               PopupMenuItem(
                                 value: 'shortcuts',
                                 child: Text(
