@@ -1079,14 +1079,14 @@ class _WindowsSettingsState extends State<WindowsSettings>
     final confirmed = await showDialog<bool>(
       context: navContext,
       builder: (ctx) => AlertDialog(
-        title: Text(t('Set to default?', 'Auf Standard zurücksetzen?')),
+        title: Text(t('Set to Windows default?', 'Windows-Standard wiederherstellen?')),
         content: Text(t(
-          'Restore your original Windows appearance and remove all downloaded and imported themes from this library. Your original import folders are kept.',
-          'Das ursprüngliche Windows-Design wiederherstellen und alle heruntergeladenen und importierten Themes aus der Bibliothek entfernen. Die Quellordner bleiben erhalten.',
+          'Restore your original Windows appearance? Your themes stay in the library.',
+          'Das ursprüngliche Windows-Design wiederherstellen? Deine Themes bleiben in der Bibliothek.',
         )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('Cancel', 'Abbrechen'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('Set to default', 'Auf Standard zurücksetzen'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('Set to Windows default', 'Windows-Standard wiederherstellen'))),
         ],
       ),
     );
@@ -1097,6 +1097,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
     var message = t('Default theme restored.', 'Standarddesign wiederhergestellt.');
     try {
       await themes.resetToDefault();
+      _themePageKey.currentState?.select('builtin:system');
     } catch (e) {
       message = t('Could not finish resetting themes: $e', 'Themes konnten nicht vollständig zurückgesetzt werden: $e');
     } finally {
@@ -1832,31 +1833,28 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                     icon: const Icon(Icons.folder_open_outlined),
                                   ),
                                 ],
-                                bottomSection: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    OutlinedButton(
-                                      key: const ValueKey('theme-set-default'),
-                                      onPressed: themeBusy ? null : _setThemeToDefault,
-                                      child: Text(t('Set to default', 'Auf Standard zurücksetzen')),
-                                    ),
-                                    WindowsThemePanel(
-                                      state: themeState,
-                                      capabilities: themeCapabilities,
-                                      installedFonts: installedFonts,
-                                      busy: themeBusy,
-                                      t: t,
-                                      onPreviewChanged: _previewThemePanelState,
-                                      onChanged: _updateThemePanelState,
-                                      onApplyNow: _applyCurrentThemeNow,
-                                      onRestoreWindows: _restoreWindowsBaseline,
-                                      stateReadFailed: themes.lastStateReadFailed,
-                                      onResetState: themes.lastStateReadFailed
-                                          ? () => unawaited(_resetThemeSettingsState())
-                                          : null,
-                                      onOpenWindowsSettings: open,
-                                    ),
-                                  ],
+                                groupTitles: (t('Built-in skins', 'Integrierte Skins'), t('Downloaded themes', 'Heruntergeladene Themes')),
+                                topAction: OutlinedButton.icon(
+                                  key: const ValueKey('theme-set-default'),
+                                  onPressed: themeBusy ? null : _setThemeToDefault,
+                                  icon: const Icon(Icons.restore),
+                                  label: Text(t('Set to Windows default', 'Windows-Standard wiederherstellen')),
+                                ),
+                                bottomSection: WindowsThemePanel(
+                                  state: themeState,
+                                  capabilities: themeCapabilities,
+                                  installedFonts: installedFonts,
+                                  busy: themeBusy,
+                                  t: t,
+                                  onPreviewChanged: _previewThemePanelState,
+                                  onChanged: _updateThemePanelState,
+                                  onApplyNow: _applyCurrentThemeNow,
+                                  onRestoreWindows: _restoreWindowsBaseline,
+                                  stateReadFailed: themes.lastStateReadFailed,
+                                  onResetState: themes.lastStateReadFailed
+                                      ? () => unawaited(_resetThemeSettingsState())
+                                      : null,
+                                  onOpenWindowsSettings: open,
                                 ),
                               )
                             : sections[section].$1 == 'Apps'

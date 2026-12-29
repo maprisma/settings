@@ -31,6 +31,8 @@ class ThemePage extends StatefulWidget {
     this.showFavorites = false,
     this.extraActions = const [],
     this.bottomSection,
+    this.topAction,
+    this.groupTitles,
     this.onToggleFavorite,
     this.onRemoveTheme,
     this.busy = false,
@@ -41,6 +43,8 @@ class ThemePage extends StatefulWidget {
   final bool showFavorites;
   final List<Widget> extraActions;
   final Widget? bottomSection;
+  final Widget? topAction;
+  final (String, String)? groupTitles;
   final Future<void> Function(String slug)? onToggleFavorite;
   final Future<void> Function(String slug)? onRemoveTheme;
   final bool busy;
@@ -97,6 +101,7 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
   final _bigShown = ValueNotifier<int>(0);
   final _tileKeys = <String, GlobalKey>{};
   int columns = 1;
+  final _collapsedGroups = <bool>{};
   Timer? _hoverTimer;
   (String, DateTime)? _lastTap;
 
@@ -256,7 +261,8 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     // Only while the grid itself has the keyboard (a focused button keeps its own keys).
     if (!gridFocus.hasPrimaryFocus) return KeyEventResult.ignored;
-    final list = shown;
+    final list = shown.where((theme) =>
+        !_collapsedGroups.contains(theme['source'] == 'builtin')).toList();
     if (list.isEmpty) return KeyEventResult.ignored;
     final cur = previewed(list);
     final i = cur == null ? 0 : list.indexOf(cur);
@@ -479,6 +485,8 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
         final previewHeight = bounded ? (outer.maxHeight * .4).clamp(130.0, 340.0) : 300.0;
         final header = <Widget>[
           SettingsTitle(tr('Theme'), trailing: _actions()),
+          if (widget.topAction != null)
+            Align(alignment: AlignmentDirectional.centerStart, child: widget.topAction),
           _status(all, current),
           const SizedBox(height: 12),
           if (big != null) ...[
@@ -512,7 +520,31 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
           ],
         ];
         final body = <Widget>[
-          _grid(list, big, flip, delay, reduced),
+          if (widget.groupTitles == null || list.isEmpty)
+            _grid(list, big, flip, delay, reduced)
+          else
+            for (final builtin in [true, false])
+              if (list.any((t) => (t['source'] == 'builtin') == builtin) ||
+                  (query.trim().isEmpty && !favoritesOnly && mode.isEmpty))
+                Card(
+                  child: ExpansionTile(
+                    key: PageStorageKey('theme-group-$builtin'),
+                    title: Text(builtin ? widget.groupTitles!.$1 : widget.groupTitles!.$2),
+                    initiallyExpanded: !_collapsedGroups.contains(builtin),
+                    onExpansionChanged: (expanded) => setState(() {
+                      if (expanded) {
+                        _collapsedGroups.remove(builtin);
+                      } else {
+                        _collapsedGroups.add(builtin);
+                      }
+                    }),
+                    childrenPadding: const EdgeInsets.all(8),
+                    children: [
+                      _grid(list.where((t) => (t['source'] == 'builtin') == builtin).toList(),
+                          big, flip, delay, reduced),
+                    ],
+                  ),
+                ),
           const SizedBox(height: SettingsMetrics.sectionGap),
           if (widget.bottomSection != null) ...[
             widget.bottomSection!,

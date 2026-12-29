@@ -237,6 +237,21 @@ color4 = "#268bd2"
     expect(find.byKey(const ValueKey('windows-theme-scope')), findsOneWidget);
     expect(find.byKey(const ValueKey('windows-theme-fonts')), findsOneWidget);
 
+    final skins = find.text('Built-in skins');
+    final downloads = find.text('Downloaded themes');
+    expect(tester.getTopLeft(find.byKey(const ValueKey('theme-set-default'))).dy,
+        lessThan(tester.getTopLeft(skins).dy));
+    await tester.ensureVisible(skins);
+    await tester.tap(skins);
+    await tester.pumpAndSettle();
+    expect(downloads, findsOneWidget);
+    expect(find.byKey(const ValueKey('theme-builtin:zen')), findsNothing);
+    await tester.ensureVisible(skins);
+    await tester.tap(skins);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('theme-builtin:zen')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('theme-search')));
+
     expect(requests, isEmpty);
     expect(library.findById('omarchy:night-sky'), isNull);
 
@@ -329,9 +344,9 @@ color4 = "#268bd2"
     await tester.ensureVisible(reset);
     await tester.tap(reset);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Set to default'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Set to Windows default'));
     await tester.pumpAndSettle();
-    expect(library.installedThemes(), isEmpty);
+    expect(library.findById(imported.id), isNotNull);
     expect(library.loadState().selectedId, 'builtin:system');
     expect(library.findById('builtin:dark'), isNotNull);
     expect(source.existsSync(), isTrue);
@@ -360,7 +375,7 @@ color4 = "#268bd2"
     );
     final imported = await library.importLocalFolder(source);
     library.saveState(
-      library.loadState().copyWith(selectedId: imported.id),
+      library.loadState().copyWith(selectedId: imported.id, favorites: {imported.id}),
     );
 
     fakePlatform.nextRestoreOutcome =
@@ -371,8 +386,9 @@ color4 = "#268bd2"
 
     fakePlatform.nextRestoreOutcome = null;
     await library.resetToDefault();
-    expect(library.findById(imported.id), isNull);
+    expect(library.findById(imported.id), isNotNull);
     expect(unmanagedDir.existsSync(), isTrue);
+    expect(library.loadState().favorites, contains(imported.id));
     expect(library.loadState().selectedId, 'builtin:system');
   });
 }
