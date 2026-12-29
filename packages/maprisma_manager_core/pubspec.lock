@@ -165,11 +165,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/maprisma_core_kit"
-      resolved-ref: da9e8ae70eff5cf6fdf5b4f6a7fb63ece77b5471
+      resolved-ref: e41bb21e6787b932a85af58ba53cede3f335df71
       tag-pattern: "v{{version}}"
       url: "https://github.com/maprisma/maprisma-kit.git"
     source: git
-    version: "0.8.14"
+    version: "0.8.15"
   matcher:
     dependency: transitive
     description:
