@@ -78,13 +78,28 @@ RECT Cell(RECT area, bool horizontal, int index, int count, int gap) {
 }
 
 std::string CurrentWorkspace() {
-  GUID desktop{};
-  DWORD bytes = sizeof(desktop);
-  if (RegGetValueW(HKEY_CURRENT_USER,
-      L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops",
-      L"CurrentVirtualDesktop", RRF_RT_REG_BINARY, nullptr, &desktop, &bytes) !=
-      ERROR_SUCCESS || bytes != sizeof(desktop)) return {};
-  return DesktopKey(desktop);
+  const std::wstring explorer =
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\";
+  const auto desktops = explorer + L"VirtualDesktops";
+  // A single GUID buffer also rejects a list containing multiple desktops.
+  auto read = [](const std::wstring& key, const wchar_t* name) {
+    GUID desktop{};
+    DWORD bytes = sizeof(desktop);
+    if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_BINARY,
+                     nullptr, &desktop, &bytes) != ERROR_SUCCESS ||
+        bytes != sizeof(desktop)) return std::string();
+    return DesktopKey(desktop);
+  };
+  auto current = read(desktops, L"CurrentVirtualDesktop");
+  if (!current.empty()) return current;
+  DWORD session = 0;
+  if (ProcessIdToSessionId(GetCurrentProcessId(), &session)) {
+    current = read(explorer + L"SessionInfo\\" + std::to_wstring(session) +
+                       L"\\VirtualDesktops", L"CurrentVirtualDesktop");
+    if (!current.empty()) return current;
+  }
+  // Explorer may not record the current desktop until the first switch.
+  return read(desktops, L"VirtualDesktopIDs");
 }
 
 int ApplyWorkspaceLayout(const std::string& layout, int cap, double split,

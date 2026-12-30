@@ -122,9 +122,12 @@ class DesktopLayouts extends ChangeNotifier {
     _applying = true;
     try {
       final id = await channel.invokeMethod<String>('presetDesktop');
-      if (id == null || id.isEmpty || _disposed) throw StateError('desktop');
-      desktop = id;
-      final scope = everywhere ? all : id;
+      // A shared layout enumerates all desktops and needs no current GUID.
+      if (_disposed || (!everywhere && (id == null || id.isEmpty))) {
+        throw StateError('desktop');
+      }
+      desktop = id ?? '';
+      final scope = everywhere ? all : desktop;
       final next = <String, int>{
         if (!everywhere) ..._bindings,
         scope: card['id'] as int,

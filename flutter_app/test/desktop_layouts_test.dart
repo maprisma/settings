@@ -43,6 +43,23 @@ void main() {
       dir.deleteSync(recursive: true);
     });
   });
+  test(
+    'missing desktop ID never widens a local layout to all desktops',
+    () async {
+      desktop = '';
+      await layouts.start();
+      await expectLater(
+        layouts.apply(first, config, everywhere: false),
+        throwsStateError,
+      );
+      expect(calls, isEmpty);
+      expect(layouts.hasAssignments, isFalse);
+      await layouts.apply(first, config, everywhere: true);
+      expect(calls.single.last, '*');
+      expect(layouts.shared, 1);
+    },
+  );
+
   test('desktop overrides survive a restart and leave other desktops and apps alone', () async {
     await layouts.start();
     await layouts.apply(first, config, everywhere: true);

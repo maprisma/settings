@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_manager/app.dart';
 import 'package:maprisma_manager/app_facts.dart';
+import 'package:maprisma_manager/apps_page.dart' show AppsPage, AppsPageState;
 import 'package:maprisma_manager/bar_editor.dart';
 import 'package:maprisma_manager/core_call.dart';
 import 'package:maprisma_manager/jobs_model.dart';
@@ -934,10 +935,15 @@ void _desktopTests() {
     final jobs = await open(tester, 900, height: 1250);
     await tapAction(tester, 'fake');
     await tester.tap(find.text('Install'));
-    for (var i = 0; i < 40 && (jobs.jobs.isEmpty || jobs.busy); i++) {
+    // Job completion starts an asynchronous list refresh. Wait for the
+    // installed row before opening its menu, including on slow CI hosts.
+    final page = tester.state<AppsPageState>(find.byType(AppsPage));
+    bool refreshed() => page.apps.any((a) => a['id'] == 'fake' && installed(a));
+    for (var i = 0; i < 150 && (jobs.jobs.isEmpty || jobs.busy || !refreshed()); i++) {
       await settle(tester, 1);
     }
-    await settle(tester, 4);
+    expect(jobs.jobs.last.state, 'succeeded');
+    expect(refreshed(), isTrue);
     w.writeFile(p.join(w.paths.config, 'mm-fake/settings.json'), '{}');
     w.writeFile(p.join(w.paths.config, 'mm-fake-shared/x.json'), '{}');
     await tapAction(tester, 'fake');

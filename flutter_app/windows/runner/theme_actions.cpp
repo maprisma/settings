@@ -744,19 +744,28 @@ bool CaptureWallpaperBaseline(
         for (const auto& item : workspaces.items) {
           const std::string key = "workspace:" + item.id;
           if (store.count("wallpaper:" + key)) continue;
-          // A new desktop may inherit our cached wallpaper. Restore that
-          // desktop to the original monitor image instead of pinning the cache.
-          if (alreadyCapturedCom && existingCount == 1) {
-            const auto cache = backupDir.parent_path() / L".wallpaper-cache";
-            if (item.path.empty() || std::filesystem::equivalent(
-                    std::filesystem::path(item.path).parent_path(), cache, ec)) {
-              if (!store.count("wallpaper:path:0")) return failCleanup();
-              pending["wallpaper:" + key] = store.at("wallpaper:path:0");
-              if (store.count("wallpaper:copy:0")) {
-                pending["wallpaper:copy:" + key] = store.at("wallpaper:copy:0");
+          // Explorer can report an inherited background as an empty path.
+          // A desktop created after Apply can also inherit our cached image.
+          // Save the first backed-up monitor image in either case, keeping
+          // every monitor's own original intact for the per-monitor restore.
+          const auto cache = backupDir.parent_path() / L".wallpaper-cache";
+          if (item.path.empty() || (alreadyCapturedCom && std::filesystem::equivalent(
+                  std::filesystem::path(item.path).parent_path(), cache, ec))) {
+            const auto& originals = alreadyCapturedCom ? store : pending;
+            const UINT countSaved = alreadyCapturedCom ? existingCount : capturedCount;
+            pending["wallpaper:" + key] = "";
+            for (UINT n = 0; n < countSaved; ++n) {
+              const auto index = std::to_string(n);
+              const auto path = originals.find("wallpaper:path:" + index);
+              if (path == originals.end() || path->second.empty()) continue;
+              pending["wallpaper:" + key] = path->second;
+              const auto copy = originals.find("wallpaper:copy:" + index);
+              if (copy != originals.end()) {
+                pending["wallpaper:copy:" + key] = copy->second;
               }
-              continue;
+              break;
             }
+            continue;
           }
           const auto utf8 = Utf8FromUtf16(item.path.c_str());
           pending["wallpaper:" + key] =
@@ -1202,7 +1211,12 @@ bool RestoreWallpaperBaseline(const BaselineStore& store,
     if (first != store.end() && first->first.rfind("wallpaper:workspace:", 0) == 0 &&
         !hasSlideshow && !disableWallpaper && !solidColor) {
       desktops::Snapshot workspaces;
-      if (!ReadWorkspaces(workspaces) || !workspaces.manager) return false;
+      // After a Windows upgrade the private interface may be unavailable.
+      // Finish the supported monitor settings, but keep the backup for retry.
+      if (!ReadWorkspaces(workspaces) || !workspaces.manager) {
+        ok = false;
+        workspaces.items.clear();
+      }
       for (const auto& item : workspaces.items) {
         const std::string key = "workspace:" + item.id;
         auto found = store.find("wallpaper:" + key);
