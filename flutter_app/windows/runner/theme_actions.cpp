@@ -761,7 +761,14 @@ bool CaptureWallpaperBaseline(
               shared = image != originals.end() && image->second == firstImage->second;
             }
             if (!shared) {
-              pending[inherited] = "1";
+              // No override means the monitors still own this desktop. An
+              // explicit cached path, however, must follow future changes
+              // and be cleared on Restore, never replaced with monitor 0.
+              if (item.path.empty()) {
+                pending[inherited] = "1";
+              } else {
+                pending["wallpaper:" + key] = "";
+              }
               continue;
             }
             pending["wallpaper:" + key] = firstImage->second;
@@ -1224,6 +1231,23 @@ bool RestoreWallpaperBaseline(const BaselineStore& store,
         const std::string key = "workspace:" + item.id;
         auto found = store.find("wallpaper:" + key);
         if (found == store.end()) continue;
+        if (found->second.empty()) {
+          // A desktop created while the theme was active had no earlier
+          // image of its own. Only clear a remaining app-owned override.
+          const auto baseline = BaselineFilePath();
+          if (item.path.empty()) continue;
+          if (baseline.empty()) {
+            ok = false;
+            continue;
+          }
+          const auto cache = std::filesystem::path(baseline).parent_path() /
+                             L".wallpaper-cache";
+          std::error_code cacheError;
+          const bool cached = std::filesystem::equivalent(
+              std::filesystem::path(item.path).parent_path(), cache, cacheError);
+          if (cacheError || (cached && !workspaces.Set(item, L""))) ok = false;
+          continue;
+        }
         auto original = decodeHexUtf16(found->second);
         if (!original) return false;
         std::optional<std::wstring> copy;
