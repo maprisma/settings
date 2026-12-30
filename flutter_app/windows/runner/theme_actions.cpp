@@ -743,28 +743,30 @@ bool CaptureWallpaperBaseline(
       if (workspaces.items.size() > 1) {
         for (const auto& item : workspaces.items) {
           const std::string key = "workspace:" + item.id;
-          if (store.count("wallpaper:" + key)) continue;
-          // Explorer can report an inherited background as an empty path.
-          // A desktop created after Apply can also inherit our cached image.
-          // Save the first backed-up monitor image in either case, keeping
-          // every monitor's own original intact for the per-monitor restore.
+          const std::string inherited = "wallpaper:inherited:" + item.id;
+          if (store.count("wallpaper:" + key) || store.count(inherited)) continue;
+          // A new desktop may inherit the monitor background or our cached
+          // theme. A desktop-wide override is reversible only when the
+          // monitor originals agree. Otherwise leave inheritance intact.
           const auto cache = backupDir.parent_path() / L".wallpaper-cache";
           if (item.path.empty() || (alreadyCapturedCom && std::filesystem::equivalent(
                   std::filesystem::path(item.path).parent_path(), cache, ec))) {
             const auto& originals = alreadyCapturedCom ? store : pending;
             const UINT countSaved = alreadyCapturedCom ? existingCount : capturedCount;
-            pending["wallpaper:" + key] = "";
-            for (UINT n = 0; n < countSaved; ++n) {
-              const auto index = std::to_string(n);
-              const auto path = originals.find("wallpaper:path:" + index);
-              if (path == originals.end() || path->second.empty()) continue;
-              pending["wallpaper:" + key] = path->second;
-              const auto copy = originals.find("wallpaper:copy:" + index);
-              if (copy != originals.end()) {
-                pending["wallpaper:copy:" + key] = copy->second;
-              }
-              break;
+            const auto firstImage = originals.find("wallpaper:path:0");
+            bool shared = countSaved > 0 && firstImage != originals.end() &&
+                          !firstImage->second.empty();
+            for (UINT n = 1; shared && n < countSaved; ++n) {
+              const auto image = originals.find("wallpaper:path:" + std::to_string(n));
+              shared = image != originals.end() && image->second == firstImage->second;
             }
+            if (!shared) {
+              pending[inherited] = "1";
+              continue;
+            }
+            pending["wallpaper:" + key] = firstImage->second;
+            const auto copy = originals.find("wallpaper:copy:0");
+            if (copy != originals.end()) pending["wallpaper:copy:" + key] = copy->second;
             continue;
           }
           const auto utf8 = Utf8FromUtf16(item.path.c_str());
@@ -965,6 +967,7 @@ bool ApplyWallpaperPath(const std::wstring& path,
     }
     if (appliedAny && allOk && workspaces.items.size() > 1) {
       for (const auto& item : workspaces.items) {
+        if (store.count("wallpaper:inherited:" + item.id)) continue;
         if (!store.count("wallpaper:workspace:" + item.id) ||
             !workspaces.Set(item, path)) {
           allOk = false;
