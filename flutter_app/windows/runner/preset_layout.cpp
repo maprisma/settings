@@ -2,14 +2,27 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <vector>
+#include <shobjidl.h>
+#include <wrl/client.h>
 #include <dwmapi.h>
 
 namespace {
+std::string DesktopKey(const GUID& guid) {
+  wchar_t text[39]{};
+  if (guid == GUID_NULL || !StringFromGUID2(guid, text, 39)) return {};
+  std::string result;
+  for (const wchar_t* c = text; *c; ++c) result += static_cast<char>(*c);
+  return result;
+}
+
 struct Candidates {
   HMONITOR monitor;
   size_t cap;
-  std::vector<HWND> windows;
+  IVirtualDesktopManager* desktops;
+  const std::string& scope;
+  std::map<std::string, std::vector<HWND>> groups;
 };
 
 BOOL CALLBACK Collect(HWND window, LPARAM data) {
@@ -22,10 +35,21 @@ BOOL CALLBACK Collect(HWND window, LPARAM data) {
       GetWindow(window, GW_OWNER) || (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) ||
       !(GetWindowLongPtrW(window, GWL_STYLE) & WS_THICKFRAME) ||
       GetWindowTextLengthW(window) == 0 ||
-      FAILED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || cloaked ||
+      FAILED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) ||
+      (cloaked && cloaked != DWM_CLOAKED_SHELL) ||
       MonitorFromWindow(window, MONITOR_DEFAULTTONULL) != state.monitor) return TRUE;
-  state.windows.push_back(window);
-  return state.windows.size() < state.cap;
+  // Shell cloaking can mean a different desktop. Never unhide a window
+  // hidden by the application, or treat a cloaked current window as a tile.
+  BOOL current = FALSE;
+  GUID desktop{};
+  if (FAILED(state.desktops->IsWindowOnCurrentVirtualDesktop(window, &current)) ||
+      (cloaked && current) ||
+      FAILED(state.desktops->GetWindowDesktopId(window, &desktop))) return TRUE;
+  auto key = DesktopKey(desktop);
+  if (key.empty() || (state.scope != "*" && key != state.scope)) return TRUE;
+  auto& windows = state.groups[key];
+  if (windows.size() < state.cap) windows.push_back(window);
+  return TRUE;
 }
 
 struct MonitorChoice {
@@ -53,8 +77,20 @@ RECT Cell(RECT area, bool horizontal, int index, int count, int gap) {
 }
 }
 
+std::string CurrentWorkspace() {
+  GUID desktop{};
+  DWORD bytes = sizeof(desktop);
+  if (RegGetValueW(HKEY_CURRENT_USER,
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops",
+      L"CurrentVirtualDesktop", RRF_RT_REG_BINARY, nullptr, &desktop, &bytes) !=
+      ERROR_SUCCESS || bytes != sizeof(desktop)) return {};
+  return DesktopKey(desktop);
+}
+
 int ApplyWorkspaceLayout(const std::string& layout, int cap, double split,
-                         int gap, const std::string& device) {
+                         int gap, const std::string& device,
+                         const std::string& scope) {
+  if (scope.empty() || (scope != "*" && scope != CurrentWorkspace())) return -1;
   if (cap < 1 || cap > 4 || !std::isfinite(split) || gap < 0 || gap > 24) return -1;
   if (layout == "native" || layout == "floating") return 0;
   if (layout != "one-window" && layout != "stacked" && layout != "grid" &&
@@ -67,63 +103,69 @@ int ApplyWorkspaceLayout(const std::string& layout, int cap, double split,
   MONITORINFO info{};
   info.cbSize = sizeof(info);
   if (!choice.monitor || !GetMonitorInfoW(choice.monitor, &info)) return -1;
-  Candidates state{choice.monitor, static_cast<size_t>(cap), {}};
-  EnumWindows(Collect, reinterpret_cast<LPARAM>(&state));
+  Microsoft::WRL::ComPtr<IVirtualDesktopManager> desktops;
+  if (FAILED(CoCreateInstance(CLSID_VirtualDesktopManager, nullptr, CLSCTX_ALL,
+                              IID_PPV_ARGS(&desktops)))) return -1;
+  Candidates state{choice.monitor, static_cast<size_t>(cap), desktops.Get(), scope, {}};
+  if (!EnumWindows(Collect, reinterpret_cast<LPARAM>(&state))) return -1;
   RECT work = info.rcWork;
   InflateRect(&work, -gap, -gap);
-  const int count = static_cast<int>(state.windows.size());
-  std::vector<WINDOWPLACEMENT> previous;
-  for (int i = 0; i < count; ++i) {
-    RECT rect = work;
-    if (count > 1 && layout != "one-window") {
-      if (layout == "master-left" || layout == "master-right") {
-        const LONG width = std::lround((work.right-work.left-gap)*split);
-        if (layout == "master-left") {
-          if (i == 0) rect.right = work.left+width; else rect.left = work.left+width+gap;
+  std::vector<std::pair<HWND, WINDOWPLACEMENT>> previous;
+  for (const auto& group : state.groups) {
+    const auto& windows = group.second;
+    const int count = static_cast<int>(windows.size());
+    for (int i = 0; i < count; ++i) {
+      RECT rect = work;
+      if (count > 1 && layout != "one-window") {
+        if (layout == "master-left" || layout == "master-right") {
+          const LONG width = std::lround((work.right-work.left-gap)*split);
+          if (layout == "master-left") {
+            if (i == 0) rect.right = work.left+width; else rect.left = work.left+width+gap;
+          } else {
+            if (i == 0) rect.left = work.right-width; else rect.right = work.right-width-gap;
+          }
+          if (i) rect = Cell(rect, false, i-1, count-1, gap);
+        } else if (layout == "grid") {
+          const int rows = (count+1)/2;
+          rect = Cell(Cell(work, false, i/2, rows, gap), true, i%2,
+                      std::min(2,count-(i/2)*2), gap);
+        } else if (layout == "columns" && count == 3) {
+          const LONG usable = work.right-work.left-2*gap;
+          const LONG center = std::lround(usable*split), left = (usable-center)/2;
+          if (i==0) rect.right = rect.left+left;
+          if (i==1) {rect.left += left+gap; rect.right=rect.left+center;}
+          if (i==2) rect.left += left+center+2*gap;
         } else {
-          if (i == 0) rect.left = work.right-width; else rect.right = work.right-width-gap;
+          const bool horizontal = layout != "stacked";
+          if (count==2 && layout != "columns") {
+            LONG& a = horizontal ? rect.left : rect.top;
+            LONG& b = horizontal ? rect.right : rect.bottom;
+            const LONG boundary = a+std::lround((b-a-gap)*split);
+            if (i==0) b=boundary; else a=boundary+gap;
+          } else rect=Cell(rect,horizontal,i,count,gap);
         }
-        if (i) rect = Cell(rect, false, i-1, count-1, gap);
-      } else if (layout == "grid") {
-        const int rows = (count+1)/2;
-        rect = Cell(Cell(work, false, i/2, rows, gap), true, i%2,
-                    std::min(2,count-(i/2)*2), gap);
-      } else if (layout == "columns" && count == 3) {
-        const LONG usable = work.right-work.left-2*gap;
-        const LONG center = std::lround(usable*split), left = (usable-center)/2;
-        if (i==0) rect.right = rect.left+left;
-        if (i==1) {rect.left += left+gap; rect.right=rect.left+center;}
-        if (i==2) rect.left += left+center+2*gap;
-      } else {
-        const bool horizontal = layout != "stacked";
-        if (count==2 && layout != "columns") {
-          LONG& a = horizontal ? rect.left : rect.top;
-          LONG& b = horizontal ? rect.right : rect.bottom;
-          const LONG boundary = a+std::lround((b-a-gap)*split);
-          if (i==0) b=boundary; else a=boundary+gap;
-        } else rect=Cell(rect,horizontal,i,count,gap);
       }
+      const HWND w = windows[i];
+      WINDOWPLACEMENT saved{};
+      saved.length = sizeof(saved);
+      bool applied = false;
+      if (!IsHungAppWindow(w) && GetWindowPlacement(w, &saved)) {
+        auto placement = saved;
+        OffsetRect(&rect, info.rcMonitor.left-info.rcWork.left,
+                   info.rcMonitor.top-info.rcWork.top);
+        placement.rcNormalPosition = rect;
+        placement.showCmd = SW_SHOWNOACTIVATE;
+        placement.flags = 0;
+        applied = SetWindowPlacement(w, &placement) != FALSE;
+      }
+      if (!applied) {
+        for (size_t j = previous.size(); j > 0; --j)
+          SetWindowPlacement(previous[j-1].first, &previous[j-1].second);
+        return -1;
+      }
+      previous.emplace_back(w, saved);
+      if (layout == "one-window") break;
     }
-    const HWND w = state.windows[i];
-    WINDOWPLACEMENT saved{};
-    saved.length = sizeof(saved);
-    bool applied = false;
-    if (!IsHungAppWindow(w) && GetWindowPlacement(w, &saved)) {
-      auto placement = saved;
-      OffsetRect(&rect, info.rcMonitor.left-info.rcWork.left,
-                 info.rcMonitor.top-info.rcWork.top);
-      placement.rcNormalPosition = rect;
-      placement.showCmd = SW_SHOWNOACTIVATE;
-      placement.flags = 0;
-      applied = SetWindowPlacement(w, &placement) != FALSE;
-    }
-    if (!applied) {
-      for (size_t j = previous.size(); j > 0; --j)
-        SetWindowPlacement(state.windows[j-1], &previous[j-1]);
-      return -1;
-    }
-    previous.push_back(saved);
-    if (layout == "one-window") return 1;
   }
-  return count;
+  return static_cast<int>(previous.size());
 }

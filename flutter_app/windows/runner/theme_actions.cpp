@@ -29,6 +29,7 @@
 #include <flutter/standard_method_codec.h>
 
 #include "utils.h"
+#include "virtual_wallpaper.h"
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -504,8 +505,20 @@ std::optional<std::wstring> ReadRegString(const wchar_t* subKey,
   return buf;
 }
 
+// Older shells have no workspace wallpaper service. Keep the existing
+// monitor path there, but do not claim success after a partial enumeration.
+bool ReadWorkspaces(desktops::Snapshot& snapshot) {
+  const DWORD build = WindowsBuildNumber();
+  if (build != 26100 && build != 26200 && build != 26300) return true;
+  const HRESULT hr = snapshot.Read();
+  if (SUCCEEDED(hr)) return true;
+  if (!snapshot.manager && (hr == E_NOINTERFACE || hr == REGDB_E_CLASSNOTREG ||
+                            hr == E_NOTIMPL)) return true;
+  return false;
+}
+
 bool CaptureWallpaperBaseline(
-    BaselineStore& store,
+    BaselineStore& store, const desktops::Snapshot& workspaces,
     std::vector<std::filesystem::path>* outCreatedFiles = nullptr,
     bool* outSkippedUnrestorable = nullptr) {
   if (outSkippedUnrestorable) *outSkippedUnrestorable = false;
@@ -684,11 +697,8 @@ bool CaptureWallpaperBaseline(
         ++capturedCount;
       }
 
-      if (alreadyCapturedCom) {
-        if (capturedCount == existingCount) return true;
-        pending["wallpaper:count"] = std::to_string(capturedCount);
-      } else {
-        pending["wallpaper:count"] = std::to_string(capturedCount);
+      pending["wallpaper:count"] = std::to_string(capturedCount);
+      if (!alreadyCapturedCom) {
         DESKTOP_WALLPAPER_POSITION pos = DWPOS_FILL;
         if (SUCCEEDED(dw->GetPosition(&pos))) {
           pending["wallpaper:pos"] = std::to_string(static_cast<int>(pos));
@@ -726,6 +736,37 @@ bool CaptureWallpaperBaseline(
           }
         }
         pending["wallpaper:captured"] = "com";
+      }
+      // Explorer stores its own wallpaper per desktop, independently of
+      // IDesktopWallpaper's per-monitor state. Keep originals across reapply,
+      // including desktops added after the initial theme was installed.
+      if (workspaces.items.size() > 1) {
+        for (const auto& item : workspaces.items) {
+          const std::string key = "workspace:" + item.id;
+          if (store.count("wallpaper:" + key)) continue;
+          // A new desktop may inherit our cached wallpaper. Restore that
+          // desktop to the original monitor image instead of pinning the cache.
+          if (alreadyCapturedCom && existingCount == 1) {
+            const auto cache = backupDir.parent_path() / L".wallpaper-cache";
+            if (item.path.empty() || std::filesystem::equivalent(
+                    std::filesystem::path(item.path).parent_path(), cache, ec)) {
+              if (!store.count("wallpaper:path:0")) return failCleanup();
+              pending["wallpaper:" + key] = store.at("wallpaper:path:0");
+              if (store.count("wallpaper:copy:0")) {
+                pending["wallpaper:copy:" + key] = store.at("wallpaper:copy:0");
+              }
+              continue;
+            }
+          }
+          const auto utf8 = Utf8FromUtf16(item.path.c_str());
+          pending["wallpaper:" + key] =
+              HexEncode(reinterpret_cast<const BYTE*>(utf8.data()), utf8.size());
+          if (!item.path.empty()) {
+            auto copy = backupFileCopy(item.path, "desktop_" + item.id);
+            if (copy.empty()) return failCleanup();
+            pending["wallpaper:copy:" + key] = std::move(copy);
+          }
+        }
       }
       for (auto& kv : pending) {
         store[kv.first] = std::move(kv.second);
@@ -782,6 +823,11 @@ std::vector<std::string> CollectLiveWallpaperPaths(
   }
   if (auto spi = ReadSpiWallpaper(); spi && !spi->empty()) {
     seen.insert(*spi);
+  }
+  desktops::Snapshot workspaces;
+  if (!ReadWorkspaces(workspaces)) complete = false;
+  for (const auto& item : workspaces.items) {
+    if (!item.path.empty()) seen.insert(item.path);
   }
   if (outComplete) *outComplete = complete;
   std::vector<std::string> out;
@@ -866,6 +912,7 @@ std::vector<std::wstring> CapturedWallpaperMonitorIds(const BaselineStore& store
 
 bool ApplyWallpaperPath(const std::wstring& path,
                         const BaselineStore& store,
+                        const desktops::Snapshot& workspaces,
                         bool& outAnyApplied) {
   outAnyApplied = false;
   const auto monitorIds = CapturedWallpaperMonitorIds(store);
@@ -906,6 +953,15 @@ bool ApplyWallpaperPath(const std::wstring& path,
         allOk = false;
       }
       CoTaskMemFree(devId);
+    }
+    if (appliedAny && allOk && workspaces.items.size() > 1) {
+      for (const auto& item : workspaces.items) {
+        if (!store.count("wallpaper:workspace:" + item.id) ||
+            !workspaces.Set(item, path)) {
+          allOk = false;
+          break;
+        }
+      }
     }
     outAnyApplied = appliedAny;
     return appliedAny && allOk;
@@ -1138,6 +1194,30 @@ bool RestoreWallpaperBaseline(const BaselineStore& store,
         ok = false;
       } else {
         usedPaths.emplace_back(restorePath);
+      }
+    }
+    // Put each surviving desktop back by GUID, even if it changed order.
+    // Slideshows, solid colors and disabled backgrounds are restored below.
+    const auto first = store.lower_bound("wallpaper:workspace:");
+    if (first != store.end() && first->first.rfind("wallpaper:workspace:", 0) == 0 &&
+        !hasSlideshow && !disableWallpaper && !solidColor) {
+      desktops::Snapshot workspaces;
+      if (!ReadWorkspaces(workspaces) || !workspaces.manager) return false;
+      for (const auto& item : workspaces.items) {
+        const std::string key = "workspace:" + item.id;
+        auto found = store.find("wallpaper:" + key);
+        if (found == store.end()) continue;
+        auto original = decodeHexUtf16(found->second);
+        if (!original) return false;
+        std::optional<std::wstring> copy;
+        auto saved = store.find("wallpaper:copy:" + key);
+        if (saved != store.end()) copy = decodeHexUtf16(saved->second);
+        auto path = ChooseBaselineWallpaperPath(*original, copy);
+        if ((!original->empty() && path.empty()) || !workspaces.Set(item, path)) {
+          ok = false;
+        } else if (!path.empty()) {
+          usedPaths.emplace_back(path);
+        }
       }
     }
     if (auto posIt = store.find("wallpaper:pos"); posIt != store.end()) {
@@ -1623,8 +1703,10 @@ EncodableMap ApplyThemeEffects(const EncodableMap& args) {
       BaselineStore nextBaseline = baseline;
       std::vector<std::filesystem::path> createdCopies;
       bool skippedDisabled = false;
+      desktops::Snapshot workspaces;
       const bool wallpaperCaptured =
-          CaptureWallpaperBaseline(nextBaseline, &createdCopies,
+          ReadWorkspaces(workspaces) &&
+          CaptureWallpaperBaseline(nextBaseline, workspaces, &createdCopies,
                                    &skippedDisabled);
       bool autoAccentCaptured = true;
       if (wallpaperCaptured && autoColorization && !highContrast) {
@@ -1652,7 +1734,7 @@ EncodableMap ApplyThemeEffects(const EncodableMap& args) {
         failed.emplace_back("wallpaper");
       } else {
         baseline = std::move(nextBaseline);
-        if (ApplyWallpaperPath(wide, baseline, wallpaperInUse)) {
+        if (ApplyWallpaperPath(wide, baseline, workspaces, wallpaperInUse)) {
           applied.emplace_back("wallpaper");
         } else {
           failed.emplace_back("wallpaper");
@@ -1709,7 +1791,10 @@ EncodableMap ApplyThemeEffects(const EncodableMap& args) {
       const bool captureTaskbar = tbAccent && *tbAccent && !sysIsLight;
       BaselineStore accentBaseline = baseline;
       const bool captured =
-          CaptureAccentBaseline(accentBaseline, captureTaskbar);
+          CaptureAccentBaseline(accentBaseline, captureTaskbar) &&
+          (!autoColorization ||
+           CaptureRegIfMissing(accentBaseline, "reg:desktop:AutoColorization",
+                               kRegDesktop, L"AutoColorization"));
       if (captured && captureTaskbar) {
         // Persist ownership before changing ColorPrevalence so a later crash
         // or disabled taskbar toggle still knows to restore it.
@@ -1737,7 +1822,10 @@ EncodableMap ApplyThemeEffects(const EncodableMap& args) {
           if (w) anyWrite = true;
           return w;
         };
-        bool ok = trackWrite(WriteRegDWord(kRegDwm, L"AccentColor", abgr));
+        // An explicitly selected accent must survive wallpaper changes.
+        bool ok = !autoColorization ||
+                  trackWrite(WriteRegDWord(kRegDesktop, L"AutoColorization", 0));
+        ok &= trackWrite(WriteRegDWord(kRegDwm, L"AccentColor", abgr));
         ok &= trackWrite(WriteRegDWord(kRegDwm, L"ColorizationColor", argb));
         ok &= trackWrite(
             WriteRegDWord(kRegDwm, L"ColorizationAfterglow", argb));
@@ -2036,6 +2124,7 @@ EncodableMap RestoreWindowsBaseline() {
   // wallpaper restore will not leave auto-colorized desktop accents behind.
   if (!wallpaperRestored) {
     const bool hasAccentSnapshot =
+        store.count("reg:desktop:AutoColorization") ||
         store.find("reg:dwm:AccentColor") != store.end() ||
         store.find("reg:dwm:ColorizationColor") != store.end() ||
         store.find("reg:dwm:ColorizationAfterglow") != store.end() ||
@@ -2062,6 +2151,8 @@ EncodableMap RestoreWindowsBaseline() {
                         L"StartColorMenu", true, false, accTouched);
     accOk &= restoreReg("reg:acc:AccentPalette", kRegExplorerAccent,
                         L"AccentPalette", true, false, accTouched);
+    accOk &= restoreReg("reg:desktop:AutoColorization", kRegDesktop,
+                        L"AutoColorization", true, false, accTouched);
     const bool tbRestoreOk = restoreReg(
         "reg:pers:ColorPrevalence", kRegPersonalize, L"ColorPrevalence", true,
         false, accTouched);

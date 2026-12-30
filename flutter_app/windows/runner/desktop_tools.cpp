@@ -160,14 +160,19 @@ void RegisterDesktopTools(flutter::BinaryMessenger* messenger, HWND window) {
     const auto* list = arg ? std::get_if<List>(arg) : nullptr;
     const UINT flags = SPIF_UPDATEINIFILE | SPIF_SENDCHANGE;
     bool ok = false;
-    if (method == "presetLayout" && list && list->size() == 5) {
+    if (method == "presetDesktop") {
+      result->Success(V(CurrentWorkspace()));
+      return;
+    }
+    if (method == "presetLayout" && list && list->size() == 6) {
       auto layout = std::get_if<std::string>(&list->at(0));
       auto cap = std::get_if<int>(&list->at(1));
       auto split = std::get_if<double>(&list->at(2));
       auto gap = std::get_if<int>(&list->at(3));
       auto device = std::get_if<std::string>(&list->at(4));
-      result->Success(V(layout && cap && split && gap && device
-          ? ApplyWorkspaceLayout(*layout,*cap,*split,*gap,*device) : -1));
+      auto scope = std::get_if<std::string>(&list->at(5));
+      result->Success(V(layout && cap && split && gap && device && scope
+          ? ApplyWorkspaceLayout(*layout,*cap,*split,*gap,*device,*scope) : -1));
       return;
     }
     if (method == "read") {

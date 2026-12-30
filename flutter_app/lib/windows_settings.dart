@@ -24,6 +24,8 @@ import 'package:maprisma_manager_core/maprisma_manager_core.dart' show configure
 import 'windows_catalog.dart';
 import 'windows_apps.dart';
 import 'windows_presets.dart';
+import 'desktop_layouts.dart';
+import 'windows_preset_store.dart';
 import 'windows_installed_apps.dart';
 import 'windows_local_dialog.dart';
 import 'windows_dashboard.dart';
@@ -229,7 +231,9 @@ class WindowsSettings extends StatefulWidget {
     this.themeLibrary,
     this.themePlatform = const WindowsThemePlatform(),
     this.pickDirectory,
+    this.watchDesktopLayouts = false,
   });
+  final bool watchDesktopLayouts;
   final Future<List<Map>> Function() readInstalledApps;
   final Future<Map> Function([String?]) readPower;
   final String? page;
@@ -245,6 +249,7 @@ class WindowsSettings extends StatefulWidget {
 
 class _WindowsSettingsState extends State<WindowsSettings>
     with WidgetsBindingObserver {
+  DesktopLayouts? desktopLayouts;
   int section = 0;
   bool get apps => section == 1;
   int filter = 0;
@@ -1583,6 +1588,10 @@ class _WindowsSettingsState extends State<WindowsSettings>
     WidgetsBinding.instance.addObserver(this);
     configureLanguage(t('en', 'de'));
     _jumpToPage(widget.page);
+    if (widget.watchDesktopLayouts && Platform.isWindows) {
+      desktopLayouts = DesktopLayouts(WindowsPresetStore.local());
+      unawaited(desktopLayouts!.start());
+    }
     WindowsTrayClient.defaultClient.channel.setMethodCallHandler((call) async {
       if (call.method != 'open' || !mounted) return null;
       final args = [
@@ -1683,6 +1692,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
     WidgetsBinding.instance.removeObserver(this);
     WindowsTrayClient.defaultClient.channel.setMethodCallHandler(null);
     if (notices != null) shellChannel.setMethodCallHandler(null);
+    desktopLayouts?.dispose();
     tray?.dispose();
     hotkeys.dispose();
     notices?.dispose();
@@ -1861,6 +1871,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
                             ? InstalledWindowsAppsPage(t: t, load: widget.readInstalledApps)
                             : sections[section].$1 == 'Presets'
                             ? WindowsPresetsPage(
+                                layouts: desktopLayouts,
                                 t: t,
                                 manager: manager,
                                 onGet: () {

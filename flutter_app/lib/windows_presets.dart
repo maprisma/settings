@@ -1,8 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+
+import 'desktop_layouts.dart';
 
 import 'windows_apps.dart';
 import 'windows_hardware.dart' show Labels;
@@ -16,12 +17,14 @@ class WindowsPresetsPage extends StatefulWidget {
     required this.manager,
     required this.onGet,
     this.configFile,
+    this.layouts,
   });
 
   final Labels t;
   final ManagedApps? manager;
   final VoidCallback onGet;
   final File? configFile;
+  final DesktopLayouts? layouts;
 
   @override
   State<WindowsPresetsPage> createState() => _WindowsPresetsPageState();
@@ -32,16 +35,30 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
   late var snapshot = _readConfig();
   late var executable = _findExecutable();
   bool opening = false;
+  bool everywhere = false;
+  bool applying = false;
+  late final DesktopLayouts? layouts =
+      widget.layouts ??
+      (widget.configFile == null ? null : DesktopLayouts(store));
+
+  void changed() {
+    if (mounted) setState(() {});
+  }
+
   String preview = 'side-by-side';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    layouts?.addListener(changed);
+    if (widget.layouts == null) layouts?.start();
   }
 
   @override
   void dispose() {
+    layouts?.removeListener(changed);
+    if (widget.layouts == null) layouts?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -341,20 +358,40 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
     );
   }
 
-  Future<void> applyLayout(Map card, Map config, String layout, int cap) async {
+  Future<void> applyLayout(Map card, Map config, String layout) async {
     final t = widget.t;
+    if (applying || layouts == null) return;
+    if (everywhere && layouts!.hasOverrides) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            t('Replace desktop layouts?', 'Desktop-Layouts ersetzen?'),
+          ),
+          content: Text(
+            t(
+              'All desktops will use this layout. Your saved presets will stay available.',
+              'Alle Desktops verwenden dieses Layout. Gespeicherte Vorlagen bleiben erhalten.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t('Cancel', 'Abbrechen')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(t('Apply to all', 'Auf alle anwenden')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    setState(() => applying = true);
     try {
-      final split = (card['split'] ?? config['default_split'] ?? 0.5) as num;
-      final count = await const MethodChannel('maprisma/settings/desktop')
-          .invokeMethod<int>('presetLayout', [
-            layout,
-            cap,
-            split.toDouble(),
-            config['gap_px'] ?? 8,
-            card['target_monitor'] ?? '',
-          ]);
-      if (count == null || count < 0) throw StateError('layout');
-      if (mounted)
+      final count = await layouts!.apply(card, config, everywhere: everywhere);
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -370,8 +407,9 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
             ),
           ),
         );
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -382,6 +420,9 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
             ),
           ),
         );
+      }
+    } finally {
+      if (mounted) setState(() => applying = false);
     }
   }
 
@@ -389,17 +430,10 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
     final t = widget.t;
     final id = card['id'];
     final name = card['name'];
-    final rawCap = card['cap'] ?? config['default_cap'];
-    final cap = rawCap is int && WindowsPresetStore.layouts.containsKey(rawCap)
-        ? rawCap
-        : 2;
-    final defaults = config['default_layouts'];
-    final candidate =
-        card['layout'] ?? (defaults is Map ? defaults['$cap'] : null);
-    final choices = WindowsPresetStore.layouts[cap]!;
-    final layout = candidate is String && choices.contains(candidate)
-        ? candidate
-        : choices.first;
+    final (cap, layout) = DesktopLayouts.layoutFor(card, config);
+    final selected = layouts?.hasAssignments == true
+        ? (everywhere ? layouts?.shared : layouts?.active)
+        : config['active_preset_id'];
     final appMode = card['mode'] == 'app-preset';
     final app = card['app_preset'];
     final windows = app is Map && app['windows'] is List
@@ -420,7 +454,7 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
                 )
               : layoutName(layout),
         ),
-        trailing: id == config['active_preset_id']
+        trailing: id == selected
             ? Tooltip(
                 message: t('Active preset', 'Aktive Vorlage'),
                 child: const Icon(Icons.check_circle_outline),
@@ -437,7 +471,9 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
           ),
           if (!appMode)
             TextButton.icon(
-              onPressed: () => applyLayout(card, config, layout, cap),
+              onPressed: applying
+                  ? null
+                  : () => applyLayout(card, config, layout),
               icon: const Icon(Icons.grid_view),
               label: Text(t('Apply layout', 'Layout anwenden')),
             ),
@@ -487,9 +523,52 @@ class _WindowsPresetsPageState extends State<WindowsPresetsPage>
         const SizedBox(height: 8),
         Text(
           t(
-            'Create and edit window layouts for this desktop.',
-            'Öffne Presets, um Fenster auf diesem Desktop anzuordnen, ein App-Layout zu speichern oder es bei der Anmeldung wiederherzustellen.',
+            'Each desktop keeps its own apps. Settings reapplies the layout when you switch desktops.',
+            'Jeder Desktop behält seine Apps. Beim Wechsel wendet Settings das Layout erneut an.',
           ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final all in [false, true])
+              ChoiceChip(
+                label: Text(
+                  all
+                      ? t('All desktops', 'Alle Desktops')
+                      : t('This desktop', 'Dieser Desktop'),
+                ),
+                selected: everywhere == all,
+                onSelected: applying
+                    ? null
+                    : (_) => setState(() => everywhere = all),
+              ),
+            if (layouts?.hasAssignments == true)
+              TextButton(
+                onPressed: applying
+                    ? null
+                    : () {
+                        try {
+                          layouts!.clear();
+                        } on FileSystemException {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                t(
+                                  'Could not clear layouts.',
+                                  'Layouts konnten nicht zurückgesetzt werden.',
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                child: Text(
+                  t('Clear all assignments', 'Alle Zuordnungen entfernen'),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 12),
         Wrap(
