@@ -517,6 +517,16 @@ bool ReadWorkspaces(desktops::Snapshot& snapshot) {
   return false;
 }
 
+// Compare the recorded location, even when a drive has been disconnected.
+// Only the direct cache directory created by Settings owns an override.
+bool IsThemeCacheImage(const std::wstring& image,
+                       const std::filesystem::path& themes) {
+  if (image.empty() || themes.empty()) return false;
+  const auto parent = std::filesystem::path(image).parent_path().lexically_normal();
+  const auto cache = (themes / L".wallpaper-cache").lexically_normal();
+  return _wcsicmp(parent.c_str(), cache.c_str()) == 0;
+}
+
 bool CaptureWallpaperBaseline(
     BaselineStore& store, const desktops::Snapshot& workspaces,
     std::vector<std::filesystem::path>* outCreatedFiles = nullptr,
@@ -748,9 +758,8 @@ bool CaptureWallpaperBaseline(
           // A new desktop may inherit the monitor background or our cached
           // theme. A desktop-wide override is reversible only when the
           // monitor originals agree. Otherwise leave inheritance intact.
-          const auto cache = backupDir.parent_path() / L".wallpaper-cache";
-          if (item.path.empty() || (alreadyCapturedCom && std::filesystem::equivalent(
-                  std::filesystem::path(item.path).parent_path(), cache, ec))) {
+          if (item.path.empty() || (alreadyCapturedCom &&
+              IsThemeCacheImage(item.path, backupDir.parent_path()))) {
             const auto& originals = alreadyCapturedCom ? store : pending;
             const UINT countSaved = alreadyCapturedCom ? existingCount : capturedCount;
             const auto firstImage = originals.find("wallpaper:path:0");
@@ -1240,12 +1249,8 @@ bool RestoreWallpaperBaseline(const BaselineStore& store,
             ok = false;
             continue;
           }
-          const auto cache = std::filesystem::path(baseline).parent_path() /
-                             L".wallpaper-cache";
-          std::error_code cacheError;
-          const bool cached = std::filesystem::equivalent(
-              std::filesystem::path(item.path).parent_path(), cache, cacheError);
-          if (cacheError || (cached && !workspaces.Set(item, L""))) ok = false;
+          if (IsThemeCacheImage(item.path, std::filesystem::path(baseline).parent_path()) &&
+              !workspaces.Set(item, L"")) ok = false;
           continue;
         }
         auto original = decodeHexUtf16(found->second);
