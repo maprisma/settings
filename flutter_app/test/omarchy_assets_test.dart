@@ -77,6 +77,7 @@ void main() {
           blob('backgrounds/moon #1.webp'),
           blob('backgrounds/intros/moon.mp4', size: maxArchiveBytes + 1),
           blob('script.sh'),
+          {'path': 'extras', 'type': 'commit', 'mode': '160000'},
         ]).install(theme(video));
         expect(calls, [
           if (!video) 'github.com',

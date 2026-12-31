@@ -879,6 +879,8 @@ class OmarchyThemeCatalog {
         throw FormatException('Unsafe theme path: $path');
       }
       if (item['type'] == 'tree') continue;
+      // Ignore submodules like archive directories, without following them.
+      if (item['type'] == 'commit' && item['mode'] == '160000') continue;
       if (item['type'] != 'blob' ||
           !const {'100644', '100755'}.contains(item['mode'])) {
         throw FormatException('Unsupported theme entry: $path');
