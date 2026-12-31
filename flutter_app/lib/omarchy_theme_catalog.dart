@@ -79,6 +79,7 @@ class OmarchyCatalogEntry {
     this.previewUrl,
     this.backgroundCount = 0,
     this.backgroundBytes = 0,
+    this.containsVideo = false,
     this.archived = false,
   });
 
@@ -98,6 +99,7 @@ class OmarchyCatalogEntry {
   final String? previewUrl;
   final int backgroundCount;
   final int backgroundBytes;
+  final bool containsVideo;
   final bool archived;
 
   Uri? get archiveUri {
@@ -126,7 +128,11 @@ class OmarchyCatalogEntry {
       if (thumbUrl != null) 'thumb': thumbUrl,
       if (previewUrl != null) 'src': previewUrl,
     },
-    'backgrounds': {'count': backgroundCount, 'total_bytes': backgroundBytes},
+    'backgrounds': {
+      'count': backgroundCount,
+      'total_bytes': backgroundBytes,
+      if (containsVideo) 'has_video': true,
+    },
     'archived': archived,
   };
 
@@ -215,6 +221,14 @@ class OmarchyCatalogEntry {
       previewUrl: previewUrl,
       backgroundCount: bgCount,
       backgroundBytes: bgBytes,
+      // Nested intro clips can be missing from backgrounds.has_video.
+      containsVideo: (bg is Map && bg['has_video'] == true) ||
+          (raw['installed_files'] is List &&
+              (raw['installed_files'] as List).whereType<String>().any(
+                (name) => const {'.mp4', '.webm', '.mov'}.contains(
+                  p.posix.extension(name).toLowerCase(),
+                ),
+              )),
       archived: raw['archived'] == true,
     );
   }
@@ -241,6 +255,10 @@ typedef OmarchyBytesFetch = Future<List<int>> Function(
   bool allowGitHubCodeloadRedirect,
   void Function(double)? onProgress,
 });
+
+class OmarchyResponseTooLarge extends FormatException {
+  const OmarchyResponseTooLarge() : super('Response exceeds size cap');
+}
 
 Future<List<int>> defaultOmarchyFetch(
   Uri uri, {
@@ -289,7 +307,7 @@ Future<List<int>> defaultOmarchyFetch(
       throw HttpException('HTTP ${resp.statusCode}', uri: sourceUri);
     }
     if (resp.contentLength > maxBytes) {
-      throw const FormatException('Response exceeds size cap');
+      throw const OmarchyResponseTooLarge();
     }
     final expected = resp.contentLength > 0 ? resp.contentLength : null;
     final builder = BytesBuilder(copy: false);
@@ -299,7 +317,7 @@ Future<List<int>> defaultOmarchyFetch(
           throw TimeoutException('Download exceeded overall deadline');
         }
         if (builder.length + chunk.length > maxBytes) {
-          throw const FormatException('Response exceeds size cap');
+          throw const OmarchyResponseTooLarge();
         }
         builder.add(chunk);
         if (expected != null && onProgress != null) {
@@ -385,6 +403,29 @@ List<OmarchyCatalogEntry> parseOmarchyCatalogJson(String raw) {
   return out;
 }
 
+// Both transport paths accept exactly the same Windows theme assets.
+int? _assetLimit(List<String> parts) {
+  if (parts.length == 2 &&
+      parts.first.toLowerCase() == 'backgrounds' &&
+      _imageExts.contains(p.posix.extension(parts.last).toLowerCase())) {
+    return 32 * 1024 * 1024;
+  }
+  if (parts.length != 1) return null;
+  return switch (parts.single.toLowerCase()) {
+    'colors.toml' => 256 * 1024,
+    'light.mode' => 1024,
+    'preview.png' || 'preview.jpg' || 'preview.jpeg' || 'preview.webp' =>
+      16 * 1024 * 1024,
+    _ => null,
+  };
+}
+
+File _assetFile(String root, List<String> parts) => File(
+  parts.length == 2
+      ? p.join(root, 'backgrounds', parts.last)
+      : p.join(root, parts.single.toLowerCase()),
+);
+
 /// Extracts ONLY safe, recognized Omarchy theme files (`colors.toml`,
 /// `light.mode`, `preview.*`, and `backgrounds/*.{png,jpg,jpeg,bmp,webp}`)
 /// from an archive [zipPath] into [destination].
@@ -451,34 +492,9 @@ void unpackOmarchyArchive(String zipPath, String destination) {
         throw FormatException('Case-insensitive path collision: $rel');
       }
 
-      bool keep = false;
-      int fileCap = 32 * 1024 * 1024;
-      if (parts.length == 1) {
-        final name = parts.single.toLowerCase();
-        if (name == 'colors.toml') {
-          keep = true;
-          fileCap = 256 * 1024;
-        } else if (name == 'light.mode') {
-          keep = true;
-          fileCap = 1024;
-        } else if (name == 'preview.png' ||
-            name == 'preview.jpg' ||
-            name == 'preview.jpeg' ||
-            name == 'preview.webp') {
-          keep = true;
-          fileCap = 16 * 1024 * 1024;
-        }
-      } else if (parts.length == 2 && parts[0].toLowerCase() == 'backgrounds') {
-        final ext = p.extension(parts[1]).toLowerCase();
-        if (_imageExts.contains(ext)) {
-          if (wallpaperCount >= maxWallpapers) continue;
-          keep = true;
-          wallpaperCount++;
-          fileCap = 32 * 1024 * 1024;
-        }
-      }
-
-      if (!keep) continue;
+      final fileCap = _assetLimit(parts);
+      if (fileCap == null) continue;
+      if (parts.length == 2 && wallpaperCount++ >= maxWallpapers) continue;
       if (header.uncompressedSize < 0 || header.uncompressedSize > fileCap) {
         throw FormatException('Theme file exceeds size limit: $rel');
       }
@@ -510,14 +526,7 @@ void unpackOmarchyArchive(String zipPath, String destination) {
         throw const FormatException('Theme exceeds unpacked size cap');
       }
 
-      final target = File(
-        p.joinAll([
-          destination,
-          ...parts.length == 2
-              ? ['backgrounds', parts[1]]
-              : [parts.single.toLowerCase()],
-        ]),
-      );
+      final target = _assetFile(destination, parts);
       target.parent.createSync(recursive: true);
       target.createSync(exclusive: true);
       target.writeAsBytesSync(content);
@@ -830,6 +839,132 @@ class OmarchyThemeCatalog {
     }
   }
 
+  // Resolve files from the same pinned revision as the ZIP. The catalog's
+  // file list is only a hint, never a source of paths or URLs.
+  Future<void> _downloadAssets(
+    OmarchyCatalogEntry entry,
+    Directory stage,
+    void Function(double)? onProgress,
+  ) async {
+    final (owner, repo) = parseGitHubRepo(entry.repo)!;
+    final commit = entry.commit;
+    const api = 'api.github.com';
+    const raw = 'raw.githubusercontent.com';
+    final index = await fetcher(
+      Uri.https(api, '/repos/$owner/$repo/git/trees/$commit', {'recursive': '1'}),
+      allowedHosts: const {api},
+      maxBytes: 1024 * 1024,
+    );
+    final response = jsonDecode(utf8.decode(index));
+    if (response is! Map ||
+        response['truncated'] != false ||
+        response['tree'] is! List) {
+      throw const FormatException('Incomplete GitHub theme tree');
+    }
+    final tree = response['tree'] as List;
+    if (tree.length > maxArchiveEntries) {
+      throw const FormatException('Too many archive entries');
+    }
+    final seen = <String>{};
+    final assets = <({List<String> parts, int size})>[];
+    var total = 0;
+    var wallpapers = 0;
+    for (final item in tree) {
+      if (item is! Map || item['path'] is! String) {
+        throw const FormatException('Invalid GitHub tree entry');
+      }
+      final path = item['path'] as String;
+      final parts = path.split('/');
+      if (path.contains('\\') || parts.any((s) => !isSafeWindowsSegment(s))) {
+        throw FormatException('Unsafe theme path: $path');
+      }
+      if (item['type'] == 'tree') continue;
+      if (item['type'] != 'blob' ||
+          !const {'100644', '100755'}.contains(item['mode'])) {
+        throw FormatException('Unsupported theme entry: $path');
+      }
+      if (!seen.add(path.toLowerCase())) {
+        throw FormatException('Case-insensitive path collision: $path');
+      }
+      final limit = _assetLimit(parts);
+      if (limit == null) continue;
+      if (parts.length == 2 && wallpapers++ >= maxWallpapers) continue;
+      final size = item['size'];
+      if (size is! int || size < 0 || size > limit) {
+        throw FormatException('Invalid theme file size: $path');
+      }
+      total += size;
+      if (total > maxExpandedBytes) {
+        throw const FormatException('Theme exceeds unpacked size cap');
+      }
+      assets.add((parts: parts, size: size));
+    }
+    if (assets.isEmpty) {
+      throw const FormatException('No recognized theme files');
+    }
+    var received = 0;
+    for (final asset in assets) {
+      final bytes = await fetcher(
+        Uri(
+          scheme: 'https',
+          host: raw,
+          pathSegments: [owner, repo, commit, ...asset.parts],
+        ),
+        allowedHosts: const {raw},
+        maxBytes: asset.size,
+      );
+      if (bytes.length != asset.size) {
+        throw const FormatException('Unexpected theme file size');
+      }
+      final file = _assetFile(stage.path, asset.parts);
+      await file.parent.create(recursive: true);
+      await file.create(exclusive: true);
+      await file.writeAsBytes(bytes);
+      received += bytes.length;
+      onProgress?.call(total == 0 ? 1 : received / total);
+    }
+  }
+
+  Future<void> _stageTheme(
+    OmarchyCatalogEntry entry,
+    Uri uri,
+    Directory stage,
+    void Function(double)? onProgress,
+  ) async {
+    if (entry.containsVideo) {
+      try {
+        await _downloadAssets(entry, stage, onProgress);
+        return;
+      } on Object catch (error) {
+        // Preserve ZIP installs when GitHub's API is unavailable or throttled.
+        if (error is! SocketException &&
+            error is! HttpException &&
+            error is! TimeoutException) {
+          rethrow;
+        }
+        await stage.delete(recursive: true);
+        await stage.create();
+      }
+    }
+    final List<int> bytes;
+    try {
+      bytes = await fetcher(
+        uri,
+        allowedHosts: const {_githubHost},
+        maxBytes: maxArchiveBytes,
+        allowGitHubCodeloadRedirect: true,
+        onProgress: onProgress,
+      );
+    } on OmarchyResponseTooLarge {
+      if (entry.containsVideo) rethrow;
+      await _downloadAssets(entry, stage, onProgress);
+      return;
+    }
+    final zipFile = File(p.join(stage.parent.path, 'theme.zip'));
+    await zipFile.writeAsBytes(bytes, flush: true);
+    await Isolate.run(() => unpackOmarchyArchive(zipFile.path, stage.path));
+  }
+
   Future<Directory> install(
     OmarchyCatalogEntry entry, {
     void Function(double progress)? onProgress,
@@ -841,18 +976,8 @@ class OmarchyThemeCatalog {
     themesRoot.createSync(recursive: true);
     final work = themesRoot.createTempSync('.staging-omarchy-');
     try {
-      final zipFile = File(p.join(work.path, 'theme.zip'));
-      final bytes = await fetcher(
-        uri,
-        allowedHosts: const {_githubHost},
-        maxBytes: maxArchiveBytes,
-        allowGitHubCodeloadRedirect: true,
-        onProgress: onProgress,
-      );
-      await zipFile.writeAsBytes(bytes, flush: true);
-
       final stageDir = Directory(p.join(work.path, 'extracted'))..createSync();
-      await Isolate.run(() => unpackOmarchyArchive(zipFile.path, stageDir.path));
+      await _stageTheme(entry, uri, stageDir, onProgress);
 
       final meta = {
         'slug': entry.slug,
