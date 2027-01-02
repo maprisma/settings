@@ -8,6 +8,7 @@ import 'package:maprisma_ui/update.dart';
 
 import 'ai_page.dart';
 import 'apps_page.dart';
+import 'app_facts.dart' show updateReasons;
 import 'bar_editor.dart';
 import 'core_call.dart';
 import 'jobs_model.dart';
@@ -25,10 +26,11 @@ import 'system_apps_page.dart';
 import 'theme_page.dart';
 import 'theme.dart';
 import 'voice_page.dart';
+import 'wallpaper_page.dart';
 import 'window.dart';
 
 /// The window's pages, in the sidebar's order.
-enum Section { systemApps, apps, plugins, network, bluetooth, appearance, theme, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, shortcuts, applications, time, storage, about, settings }
+enum Section { systemApps, apps, plugins, network, bluetooth, appearance, theme, wallpaper, presets, bar, displays, sound, notifications, ai, voice, power, optimize, input, shortcuts, applications, time, storage, overview, about, settings }
 
 /// The window as COSMIC Settings lays it out: a sidebar of pages left (icon and name, the open
 /// one highlighted), the page right. Below [condensedBelow] the sidebar hides behind a toggle
@@ -82,6 +84,8 @@ class ManagerHomeState extends State<ManagerHome> {
   final systemAppsKey = GlobalKey<SystemAppsPageState>();
   final appsKey = GlobalKey<AppsPageState>();
   final shortcutsSearchFocus = FocusNode();
+  String? wallpaperSlug;
+  final wallpaperSearchFocus = FocusNode();
   final themeSearchFocus = FocusNode();
   final ValueNotifier<int> _refreshTrigger = ValueNotifier<int>(0);
 
@@ -96,8 +100,8 @@ class ManagerHomeState extends State<ManagerHome> {
   bool welcomeSeen = false;
 
   static const everydayPages = <String>{
-    'systemApps', 'apps', 'applications', 'shortcuts', 'network', 'bluetooth', 'appearance', 'theme',
-    'displays', 'sound', 'input', 'power', 'time', 'storage', 'about', 'settings',
+    'systemApps', 'apps', 'applications', 'shortcuts', 'network', 'bluetooth', 'appearance', 'theme', 'wallpaper',
+    'displays', 'sound', 'input', 'power', 'time', 'storage', 'overview', 'about', 'settings',
   };
 
   final List<Section> _navHistory = <Section>[Section.systemApps];
@@ -125,10 +129,10 @@ class ManagerHomeState extends State<ManagerHome> {
   static const topics = <(String, List<Section>)>[
     ('apps', [Section.systemApps, Section.apps, Section.plugins, Section.applications, Section.notifications, Section.shortcuts]),
     ('network', [Section.network, Section.bluetooth]),
-    ('look', [Section.appearance, Section.theme, Section.presets, Section.bar]),
+    ('look', [Section.appearance, Section.theme, Section.wallpaper, Section.presets, Section.bar]),
     ('devices', [Section.displays, Section.sound, Section.input]),
     ('ai', [Section.ai, Section.voice]),
-    ('system', [Section.power, Section.optimize, Section.time, Section.storage, Section.about]),
+    ('system', [Section.overview, Section.power, Section.optimize, Section.time, Section.storage, Section.about]),
     ('', [Section.settings]),
   ];
 
@@ -450,6 +454,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.bluetooth => on ? Icons.bluetooth : Icons.bluetooth_outlined,
     Section.appearance => on ? Icons.palette : Icons.palette_outlined,
     Section.theme => on ? Icons.style : Icons.style_outlined,
+    Section.wallpaper => on ? Icons.wallpaper : Icons.wallpaper_outlined,
     Section.presets => on ? Icons.view_quilt : Icons.view_quilt_outlined,
     Section.bar => on ? Icons.view_week : Icons.view_week_outlined,
     Section.displays => on ? Icons.monitor : Icons.monitor_outlined,
@@ -463,6 +468,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.shortcuts => on ? Icons.keyboard_command_key : Icons.keyboard_command_key_outlined,
     Section.applications => on ? Icons.rocket_launch : Icons.rocket_launch_outlined,
     Section.time => on ? Icons.schedule : Icons.schedule_outlined,
+    Section.overview => on ? Icons.dashboard : Icons.dashboard_outlined,
     Section.storage => on ? Icons.storage : Icons.storage_outlined,
     Section.about => on ? Icons.info : Icons.info_outlined,
     Section.settings => on ? Icons.settings : Icons.settings_outlined,
@@ -476,6 +482,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.bluetooth => tr('Bluetooth'),
     Section.appearance => tr('Appearance'),
     Section.theme => tr('Theme'),
+    Section.wallpaper => tr('Wallpaper'),
     Section.presets => tr('Presets'),
     Section.bar => tr('Bar'),
     Section.displays => tr('Displays'),
@@ -489,6 +496,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.shortcuts => tr('Shortcuts'),
     Section.applications => tr('Applications'),
     Section.time => tr('Time & Language'),
+    Section.overview => tr('Overview'),
     Section.storage => tr('Storage & System'),
     Section.about => tr('About'),
     Section.settings => tr('Settings'),
@@ -503,6 +511,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.bluetooth => tr('bluetooth bt headphones speaker mouse keyboard pair devices'),
     Section.appearance => tr('appearance animations hyprland look windows rounding blur'),
     Section.theme => tr('theme themes colors dark light wallpapers favorites palette'),
+    Section.wallpaper => tr('wallpaper backgrounds images desktop wallhaven workspaces'),
     Section.presets => tr('presets workspaces tiling layouts split autostart app presets'),
     Section.bar => tr('bar panel dock applets tray icons top bar'),
     Section.displays => tr('displays monitors screen resolution refresh rate scale hdr vrr orientation'),
@@ -516,6 +525,7 @@ class ManagerHomeState extends State<ManagerHome> {
     Section.shortcuts => tr('shortcuts keybindings hotkeys keys binds conflicts cheat sheet chords'),
     Section.applications => tr('applications default apps browser terminal file manager autostart'),
     Section.time => tr('time clock timezone ntp date locale language region'),
+    Section.overview => tr('Quick start'),
     Section.storage => tr('storage disk partition nvme ssd luks btrfs fstab ram memory cpu gpu free space'),
     Section.about => tr('about system hardware cpu gpu memory kernel version os'),
     Section.settings => tr('settings language corners skin screenshot f12 preferences'),
@@ -648,6 +658,8 @@ class ManagerHomeState extends State<ManagerHome> {
         shortcutsSearchFocus.requestFocus();
       } else if (section == Section.theme) {
         themeSearchFocus.requestFocus();
+      } else if (section == Section.wallpaper) {
+        wallpaperSearchFocus.requestFocus();
       } else {
         open(Section.systemApps);
         systemAppsKey.currentState?.filterFocus.requestFocus();
@@ -711,11 +723,46 @@ class ManagerHomeState extends State<ManagerHome> {
     HardwareKeyboard.instance.removeHandler(_keys);
     shortcutsSearchFocus.dispose();
     themeSearchFocus.dispose();
+    wallpaperSearchFocus.dispose();
     _refreshTrigger.dispose();
     super.dispose();
   }
 
+  Widget _overview() {
+    final scheme = Theme.of(context).colorScheme;
+    final personal = appsKey.currentState?.apps.where((a) => updateReasons(a).isNotEmpty).length;
+    final system = systemAppsKey.currentState?.apps.where((a) => a['update'] != null).length;
+    return ListView(padding: const EdgeInsets.all(20), children: [
+      Text(tr('Overview'), style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 16),
+      for (final (label, pages) in [
+        (tr('Quick start'), [Section.theme, Section.wallpaper, Section.displays, Section.shortcuts, Section.sound, Section.storage]),
+        (tr('Updates'), [Section.systemApps, Section.apps, Section.plugins]),
+      ]) ...[
+        Text(label, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        LayoutBuilder(builder: (context, box) {
+          final cols = (box.maxWidth / 215).floor().clamp(1, 3);
+          return Wrap(spacing: 8, runSpacing: 8, children: [
+            for(final page in pages)
+              SizedBox(width:(box.maxWidth-8*(cols-1))/cols,
+                child: Card(margin: EdgeInsets.zero, clipBehavior:Clip.antiAlias, child:ListTile(
+                  leading: Icon(icon(page),color:scheme.primary),
+                  title: Text(name(page), maxLines:2, overflow:TextOverflow.ellipsis),
+                  trailing: switch(page){
+                    Section.apps when (personal??0)>0 => Badge(label: Text('$personal')),
+                    Section.systemApps when (system??0)>0 => Badge(label: Text('$system')),
+                    _=>const Icon(Icons.chevron_right, size:18),
+                  },onTap:()=>open(page)))),
+          ]);
+        }),
+        const SizedBox(height: 22),
+      ]
+    ]);
+  }
+
   Widget _page(Section s) => switch (s) {
+    Section.overview => _overview(),
     // Both app lists stay alive (their filter, scroll and job sheet) while another page is open.
     Section.systemApps || Section.apps => const SizedBox.shrink(),
     Section.bar => BarEditorPage(
@@ -734,7 +781,12 @@ class ManagerHomeState extends State<ManagerHome> {
       theme: appsKey.currentState?.apps.where((a) => a['id'] == 'theme').firstOrNull,
       onShowApps: () => open(Section.apps),
     ),
-    Section.theme => ThemePage(key: const ValueKey('theme-page'), core: widget.core, onShowApps: () => open(Section.apps), searchFocus: themeSearchFocus),
+    Section.theme => ThemePage(key: const ValueKey('theme-page'), core: widget.core, onShowApps: () => open(Section.apps), searchFocus: themeSearchFocus,
+      showFavorites: true, onWallpaper: (slug) {
+        wallpaperSlug = slug;
+        open(Section.wallpaper);
+      }),
+    Section.wallpaper => WallpaperPage(core: widget.core, initialSlug: wallpaperSlug, searchFocus: wallpaperSearchFocus, onThemes: () => open(Section.theme)),
     Section.presets => PresetsPage(key: const ValueKey('presets-page'), core: widget.core, onShowApps: () => open(Section.apps)),
     Section.network => NetworkPage(key: const ValueKey('network-page'), core: widget.core),
     Section.bluetooth => BluetoothPage(key: const ValueKey('bluetooth-page'), core: widget.core),
@@ -1046,7 +1098,7 @@ class Sidebar extends StatefulWidget {
   final Updater? updater;
 
   /// COSMIC's nav_bar: at most 280 wide, 8 padding, 32 px rows 8 apart, 16 px icons.
-  static const defaultWidth = 280.0, itemHeight = 32.0, gap = 8.0, minWidth = 180.0, maxWidth = 480.0;
+  static const defaultWidth = 280.0, itemHeight = 32.0, gap = 6.0, minWidth = 180.0, maxWidth = 480.0;
 
   /// A group without a name: a bar with room to grab it; with a name: its heading.
   static const grabHeight = 12.0, headingHeight = 36.0;
@@ -2264,12 +2316,13 @@ class _Entry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // As COSMIC's NavBar style: the open one on a 20 % neutral, accent text, semibold; hover 30 %.
+    final reduced = MediaQuery.disableAnimationsOf(context);
     final color = on ? scheme.primary : scheme.onSurface;
     final neutral = scheme.onSurface;
     final label = ManagerHomeState.name(section);
     final entry = Material(
-      color: on ? neutral.withValues(alpha: .12) : Colors.transparent,
+      animationDuration: reduced ? Duration.zero : const Duration(milliseconds: 160),
+      color: on ? scheme.primary.withValues(alpha: .13) : Colors.transparent,
       borderRadius: BorderRadius.circular(radius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -2279,10 +2332,14 @@ class _Entry extends StatelessWidget {
         child: SizedBox(
           height: Sidebar.itemHeight,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsetsDirectional.only(end: 10),
             child: Row(
               children: [
-                Icon(ManagerHomeState.icon(section, on: on), size: 16, color: color),
+                AnimatedContainer(duration: reduced ? Duration.zero : const Duration(milliseconds: 160),
+                  width: 3, height: on ? 18 : 0,
+                  decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(3))),
+                const SizedBox(width: 10),
+                Icon(ManagerHomeState.icon(section, on: on), size: 18, color: color),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: color, fontWeight: on ? FontWeight.w600 : FontWeight.w400)),
@@ -2293,6 +2350,6 @@ class _Entry extends StatelessWidget {
         ),
       ),
     );
-    return Semantics(selected: on, button: true, child: entry);
+    return Semantics(selected: on, button: true, child: Tooltip(message: label, excludeFromSemantics: true, child: entry));
   }
 }

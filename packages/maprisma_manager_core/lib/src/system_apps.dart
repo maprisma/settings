@@ -1242,29 +1242,54 @@ final class SystemAppsService {
       };
     }
 
+    final unavailable = <String>[];
+    var attempted = 0;
     Future<Map<String, (String, String)>> official() async {
-      if (_whichTool('checkupdates') == null) return const {};
+      if (_whichTool('checkupdates') == null) {
+        if (_whichTool('pacman') != null) unavailable.add('checkupdates');
+        return const {};
+      }
+      attempted++;
       final r = await ctx.runner.run(['checkupdates'], extraEnv: const {'LC_ALL': 'C'}, timeout: const Duration(seconds: 90));
-      if (r.code != 0 && r.code != 2) return const {};
+      if (r.code != 0 && r.code != 2) {
+        unavailable.add('checkupdates');
+        return _pacmanUpdates;
+      }
       return parseSystemUpdateLines(r.stdout);
     }
 
     Future<Map<String, (String, String)>> aur() async {
       final helper = _aurHelper();
-      if (helper == null) return const {};
+      if (helper == null) {
+        if (_whichTool('pacman') != null && (await _pacmanForeign()).isNotEmpty) unavailable.add('AUR');
+        return const {};
+      }
+      attempted++;
       final r = await ctx.runner.run([helper, '-Qua'], extraEnv: const {'LC_ALL': 'C'}, timeout: const Duration(seconds: 90));
-      if (r.code != 0 && r.code != 1) return const {};
+      // yay/paru can return 1 for an empty list and warn about local
+      // packages that aren't on the AUR. Other diagnostics are failures.
+      final fatal = r.stderr.split('\n').map((s) => s.trim().toLowerCase()).any((s) =>
+          s.isNotEmpty && !s.startsWith('warning:') && !s.contains('packages not in aur') &&
+          !s.contains('packages not in the aur'));
+      if (r.code != 0 && (r.code != 1 || fatal)) {
+        unavailable.add('AUR');
+        return _aurUpdates;
+      }
       return parseSystemUpdateLines(r.stdout);
     }
 
     Future<Map<String, String>> flatpak() async {
       if (_whichTool('flatpak') == null) return const {};
+      attempted++;
       final r = await ctx.runner.run(
         ['flatpak', 'remote-ls', '--updates', '--app', '--columns=application,version'],
         extraEnv: const {'LC_ALL': 'C'},
         timeout: const Duration(seconds: 90),
       );
-      if (!r.ok) return const {};
+      if (!r.ok) {
+        unavailable.add('Flatpak');
+        return _flatpakUpdates;
+      }
       return parseFlatpakUpdateLines(r.stdout);
     }
 
@@ -1272,9 +1297,10 @@ final class SystemAppsService {
     _pacmanUpdates = pac;
     _aurUpdates = aurRes;
     _flatpakUpdates = fp;
-    _lastUpdateCheck = now;
+    _lastUpdateCheck = unavailable.isEmpty && attempted > 0 ? now : null;
     return {
-      'checked': true,
+      'checked': attempted > 0,
+      if (unavailable.isNotEmpty) 'unavailable': unavailable,
       'pacman': pac.length,
       'aur': aurRes.length,
       'flatpak': fp.length,

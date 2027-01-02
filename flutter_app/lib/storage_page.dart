@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr;
+import 'package:maprisma_manager_core/maprisma_manager_core.dart' show tr, trf;
 import 'package:maprisma_ui/settings.dart';
 
 import 'core_call.dart';
@@ -498,8 +498,38 @@ class _StoragePageState extends State<StoragePage> with RoutePage {
       if (removable) tr('Removable'),
     ].join(' · ');
 
-    return SettingsSection(
-      title: '$title  —  $subtitle',
+    // A partition mounted at several paths must only count once. Unmounted
+    // and locked volumes are not free space, so use measured filesystems only.
+    var used = 0, free = 0;
+    final seen = <String>{};
+    for (final seg in segments) {
+      final u = seg['used_bytes'], a = seg['avail_bytes'];
+      if (u is! num || a is! num || u < 0 || a < 0 || seg['locked'] == true ||
+          !seen.add('${seg['uuid'] ?? seg['id']}')) continue;
+      used += u.toInt();
+      free += a.toInt();
+    }
+    final ratio = used + free > 0 ? used / (used + free) : null;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+      key: PageStorageKey('drive-$dName-$dModel-$dSize'),
+      initiallyExpanded: true,
+      shape: const Border(),
+      leading: Icon(removable ? Icons.usb : Icons.storage_outlined),
+      title: Text(title, style: Theme.of(context).textTheme.titleSmall),
+      subtitle: Padding(padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(subtitle),
+          if (ratio != null) ...[
+            const SizedBox(height: 6),
+            LinearProgressIndicator(key: ValueKey('drive-usage-$dName'), value: ratio,
+              semanticsLabel: tr('Mounted storage'), color: ratio >= .9 ? scheme.error : scheme.primary,
+              minHeight: 6, borderRadius: BorderRadius.circular(6)),
+            const SizedBox(height: 4),
+            Text(trf('{0}% used · {1} used · {2} available on mounted volumes', [(ratio * 100).round(), _fmtBytes(used), _fmtBytes(free)])),
+          ] else Text(tr('Usage unavailable')),
+        ])),
       children: [
         if (segments.isNotEmpty)
           Padding(
@@ -536,7 +566,7 @@ class _StoragePageState extends State<StoragePage> with RoutePage {
             scheme: scheme,
           ),
       ],
-    );
+    ));
   }
 
   Widget _buildSelectedOverview(

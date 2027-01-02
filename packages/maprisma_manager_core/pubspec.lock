@@ -97,6 +97,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
+  dbus:
+    dependency: transitive
+    description:
+      name: dbus
+      sha256: fe6b46eae35441227e9e750656d06a4f40c230fe96e4390da7d7ebc69a60f0b3
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.8.1"
   ffi:
     dependency: "direct main"
     description:
@@ -145,6 +153,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.2"
+  image:
+    dependency: transitive
+    description:
+      name: image
+      sha256: c2ea4b4c72d9d54359278cc843848c9b622fb82d0e596043b7ab6018490d56e5
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.15.1"
   io:
     dependency: transitive
     description:
@@ -176,6 +192,15 @@ packages:
       resolved-ref: "6fb2259866c70a5420e6b475508b27f47e52cbbc"
       tag-pattern: "v{{version}}"
       url: "https://github.com/maprisma/maprisma-kit.git"
+    source: git
+    version: "0.8.17"
+  maprisma_theme_core:
+    dependency: "direct main"
+    description:
+      path: "packages/maprisma_theme_core"
+      ref: "54432f609b7cb42b07c67381f9043e4f9dcb93c4"
+      resolved-ref: "54432f609b7cb42b07c67381f9043e4f9dcb93c4"
+      url: "https://github.com/maprisma/theme.git"
     source: git
     version: "0.8.17"
   matcher:

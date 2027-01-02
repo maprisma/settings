@@ -94,10 +94,39 @@ void main() {
     );
   });
 
-  test('without Theme: not_installed; an older Theme core without list: too_old', () async {
-    await expectLater(w.core().call('theme.list'), throwsA(isA<RouteError>().having((e) => e.code, 'code', 'not_installed')));
+  test('without Theme: use the embedded library; an older Theme core without list: too_old', () async {
+    expect((await w.core().call('theme.list'))['themes'], isEmpty);
     fakeThemeCore(w, old: true);
     await expectLater(w.core().call('theme.list'), throwsA(isA<RouteError>().having((e) => e.code, 'code', 'too_old')));
+  });
+
+  test('embedded library shares favorites and hidden pictures, without exposing other routes', () async {
+    final folder = p.join(w.home, '.config/maprisma-theme/themes/summer/backgrounds');
+    w.writeFile(p.join(folder, 'sky.png'), 'fixture');
+    w.writeFile(p.join(folder, 'sea.png'), 'fixture');
+    final core = w.core();
+    await core.call('theme.themes.favorite', {'slug': 'summer', 'favorite': true});
+    expect((await core.call('theme.list'))['themes'].single['favorite'], true);
+    await core.call('theme.wallpapers.hide', {'slug': 'summer', 'name': 'sky.png', 'hidden': true});
+    final list = await core.call('theme.wallpapers.list', {'slug': 'summer'});
+    expect((list['wallpapers'] as List).singleWhere((w) => w['name'] == 'sky.png')['hidden'], true);
+    await expectLater(core.call('theme.themes.delete', {'slug': 'summer'}), throwsA(isA<RouteError>()));
+    expect(Directory(folder).existsSync(), true);
+  });
+
+  test('the wallpaper library follows a Theme installation added during this session', () async {
+    final core = w.core();
+    const args = {'slug': 'rain'};
+    await expectLater(core.call('theme.wallpapers.list', args), throwsA(isA<RouteError>()));
+    final bundle = p.join(w.home, 'other-bundle');
+    final cli = p.join(bundle, 'bin/maprisma-theme-core');
+    w.writeFile(cli, '#!/bin/sh\nexit 1\n', mode: '755');
+    w.writeFile(p.join(bundle, 'share/maprisma-theme/themes/rain/backgrounds/drop.png'), 'fixture');
+    final link = Link(p.join(w.fakeBin, 'maprisma-theme-core'))..createSync(cli);
+    final list = await core.call('theme.wallpapers.list', args);
+    expect(list['wallpapers'].single['name'], 'drop.png');
+    link.deleteSync();
+    await expectLater(core.call('theme.wallpapers.list', args), throwsA(isA<RouteError>()));
   });
 
   test('MAPRISMA_THEME_CORE names another Theme core build', () async {

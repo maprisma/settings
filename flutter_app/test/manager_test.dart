@@ -472,6 +472,8 @@ void _desktopTests() {
       await tester.tap(find.byKey(ValueKey(width < 648 ? 'nav-toggle' : 'nav-bar')));
       if (width < 648) {
         await settle(tester, 2);
+        await tester.ensureVisible(find.byKey(const ValueKey('nav-bar')));
+        await tester.pump();
         await tester.tap(find.byKey(const ValueKey('nav-bar')));
       }
       await settle(tester);

@@ -820,11 +820,11 @@ void _desktopTests() {
     expect(find.descendant(of: find.byKey(const ValueKey('theme-nord')), matching: find.text('In use')), findsNothing);
   });
 
-  testWidgets('Theme without Maprisma Theme points to the Apps page', (tester) async {
+  testWidgets('Theme without Maprisma Theme offers the embedded library', (tester) async {
     await open(tester, 'Hyprland');
     await nav(tester, 'theme');
-    expect(find.text('Maprisma Theme is not installed'), findsOneWidget);
-    expect(find.byKey(const ValueKey('theme-install')), findsOneWidget);
+    expect(find.text('Discover Omarchy themes'), findsOneWidget);
+    expect(find.text('No themes.'), findsOneWidget);
     await shot(tester, 'page-theme-missing');
   });
 

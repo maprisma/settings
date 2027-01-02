@@ -154,9 +154,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  test('sidebar registers Presets right after Theme', () {
+  test('sidebar registers Wallpaper and Presets after Theme', () {
     final s = Section.values;
-    expect(s.indexOf(Section.presets), s.indexOf(Section.theme) + 1);
+    expect(s.indexOf(Section.wallpaper), s.indexOf(Section.theme) + 1);
+    expect(s.indexOf(Section.presets), s.indexOf(Section.wallpaper) + 1);
     expect(ManagerHomeState.sectionNamed('presets'), Section.presets);
     expect(ManagerHomeState.name(Section.presets), 'Presets');
   });

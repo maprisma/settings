@@ -14,6 +14,8 @@
     size), text rendering (antialiasing, hinting, subpixel order), the cursor theme and size and, on
     Omarchy, the glyph forms for Chinese, Japanese and Korean and the shell's text colour, on
     Hyprland, GNOME, KDE Plasma and COSMIC as far as each desktop has them.</p>
+    <p>Browse Omarchy themes and manage wallpapers in the Maprisma library. View storage
+    usage per drive, check for updates, and choose when to restart running Maprisma apps.</p>
   </description>
   <launchable type="desktop-id">com.maprisma.Settings.desktop</launchable>
   <url type="homepage">https://github.com/maprisma/settings</url>

@@ -13,6 +13,7 @@ import 'desktop_page.dart';
 import 'flip_picture.dart';
 import 'package:maprisma_ui/settings.dart';
 import 'theme.dart';
+import 'linux_gallery.dart';
 
 /// The Theme page: Maprisma Theme's themes in small (`theme.list`, through Theme's core) under a
 /// big preview of the selected one (pointer, click or arrow keys; else the one in use) with its
@@ -20,12 +21,13 @@ import 'theme.dart';
 /// card turns in 3D to its wallpapers under the pointer ("3D flip to wallpaper on hover") and the
 /// big preview turns by itself after the delay ("Auto-rotate big preview"); both settings are
 /// Theme's, shown here read only. Double-click or Enter applies; Dark/Light narrows the grid.
-/// Everything else (editor, wallpapers, import) stays in Maprisma Theme ("More in Maprisma Theme…").
+/// Linux can open the wallpaper editor or discover additional Omarchy themes.
 class ThemePage extends StatefulWidget {
   const ThemePage({
     super.key,
     required this.core,
     this.onShowApps,
+    this.onWallpaper,
     this.searchFocus,
     this.paletteOnly = false,
     this.showFavorites = false,
@@ -52,6 +54,7 @@ class ThemePage extends StatefulWidget {
 
   /// "Install it on the Apps page".
   final VoidCallback? onShowApps;
+  final ValueChanged<String>? onWallpaper;
 
   /// Focused by Ctrl+F while on the Theme section.
   final FocusNode? searchFocus;
@@ -522,6 +525,16 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
         final previewHeight = bounded ? (outer.maxHeight * .4).clamp(130.0, 340.0) : 300.0;
         final header = <Widget>[
           SettingsTitle(tr('Theme'), trailing: _actions()),
+          if (widget.onWallpaper != null)
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              FilledButton.tonalIcon(icon: const Icon(Icons.travel_explore), label: Text(tr('Discover Omarchy themes')),
+                onPressed: applying != null ? null : () async {
+                  await showDialog<void>(context: context, builder: (_) => LinuxGallery(core: widget.core));
+                  await load();
+                }),
+              if (big != null) OutlinedButton.icon(icon: const Icon(Icons.wallpaper), label: Text(tr('Wallpaper')),
+                onPressed: applying == null ? () => widget.onWallpaper!(big['slug'] as String) : null),
+            ]),
           if (widget.topAction != null)
             Align(alignment: AlignmentDirectional.centerStart, child: widget.topAction),
           _status(all, current),
@@ -540,7 +553,14 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
               canApply: !widget.busy && applying == null,
               allowWallpaperApply: widget.allowWallpaperApply,
               onApply: (wp) => apply(big, wallpaper: wp),
-              onToggleFavorite: widget.onToggleFavorite == null
+              onToggleFavorite: widget.onWallpaper != null ? () async {
+                      try {
+                        await widget.core('theme.themes.favorite', {'slug': big['slug'], 'favorite': big['favorite'] != true});
+                        await load();
+                      } on ServiceError catch (e) {
+                        tellOn(this, failure(e));
+                      }
+                    } : widget.onToggleFavorite == null
                   ? null
                   : () async {
                       await widget.onToggleFavorite!(big['slug'] as String);

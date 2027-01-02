@@ -2,18 +2,83 @@ import 'translations.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:maprisma_theme_core/maprisma_theme_core.dart' as mt;
 import 'package:path/path.dart' as p;
 
 import 'context.dart';
 
-/// The Theme page: Maprisma Theme's themes in short (`maprisma-theme-core list`, its route
-/// themes.brief) and applying one (`maprisma-theme-core apply <slug>`, the same route the Theme
-/// app, its applet and its shortcuts use; Theme core runs one apply at a time). Nothing of
-/// Theme's own files is written here; its settings.json is only read for the preview settings
-/// when an older Theme core's list doesn't carry them.
+/// Keep using the installed CLI for existing workflows. The embedded engine
+/// also supports a standalone library and the full Linux wallpaper editor.
 final class ThemeViewService {
   ThemeViewService(this.ctx);
   final Ctx ctx;
+
+  mt.CoreService? _engine;
+  String? _share;
+
+  mt.CoreService get _library {
+    // Installing or removing Theme through Settings can change the bundle
+    // while this backend is running. Keep undo receipts between normal calls.
+    final environment = _environment();
+    final share = environment['MAPRISMA_THEME_SHARE'];
+    if (_engine == null || share != _share) {
+      _engine?.dispose();
+      _engine = mt.CoreService(environment: environment);
+      _share = share;
+    }
+    return _engine!;
+  }
+
+  // Resolve the CLI symlink, including AppImage and non-default installs.
+  // Its themes and templates must come from the same bundle as the list.
+  Map<String, String> _environment() {
+    final env = ctx.environment;
+    if (env.containsKey('MAPRISMA_THEME_SHARE')) return env;
+    final exe = binary();
+    if (exe != null) {
+      try {
+        final bin = p.dirname(File(exe).resolveSymbolicLinksSync());
+        for (final dir in ['../share/maprisma-theme', 'share/maprisma-theme', 'data/maprisma-theme']) {
+          final share = p.normalize(p.join(bin, dir));
+          if (Directory(p.join(share, 'themes')).existsSync()) {
+            return {...env, 'MAPRISMA_THEME_SHARE': share};
+          }
+        }
+      } on FileSystemException {
+        // A missing installation still has the per-user library.
+      }
+    }
+    return env;
+  }
+
+  bool get _standalone => Platform.isLinux && binary() == null;
+
+  Future<Map<String, dynamic>> _call(String route, Map<String, dynamic> params) async {
+    try {
+      return await _library.call(route, params);
+    } on mt.RouteError catch (e) {
+      throw RouteError(e.code, e.message);
+    } on mt.ServiceError catch (e) {
+      throw RouteError(e.code, e.reason);
+    }
+  }
+
+  /// Explicit allowlist. Settings must never expose arbitrary Theme commands.
+  static const libraryRoutes = {
+    'wallpapers.list', 'wallpapers.add_files', 'wallpapers.add_clipboard',
+    'wallpapers.hide', 'wallpapers.delete', 'wallpapers.undo_delete',
+    'auto.workspace_wallpapers', 'auto.set_workspace_wallpaper',
+    'wallhaven.search', 'wallhaven.thumb', 'wallhaven.add', 'wallhaven.preview',
+    'themes.favorite', 'custom.from_wallpaper', 'custom.save',
+  };
+
+  Future<Map<String, dynamic>> library(String route, Map<String, dynamic> params) {
+    if (!Platform.isLinux || !libraryRoutes.contains(route)) throw RouteError('unknown_route', route);
+    if (route == 'custom.save') {
+      return _call(route, {for (final k in ['name', 'colors', 'wallpaper']) k: params[k]});
+    }
+    return _call(route, params);
+  }
 
   static final slugRe = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9._+-]*$');
   static final _hex = RegExp(r'^#[0-9a-fA-F]{6}$');
@@ -89,7 +154,7 @@ final class ThemeViewService {
   Future<Map<String, dynamic>> wallpapers(Map<String, dynamic> params) async {
     final slug = params['slug'];
     if (slug is! String || !slugRe.hasMatch(slug)) throw RouteError('bad_params', 'slug');
-    final v = await _run(['call', 'wallpapers.list', jsonEncode({'slug': slug})], const Duration(seconds: 20));
+    final v = _standalone ? await _call('wallpapers.list', {'slug':slug}) : await _run(['call', 'wallpapers.list', jsonEncode({'slug': slug})], const Duration(seconds: 20));
     final entries = v['wallpapers'];
     if (v['slug'] != slug || entries is! List) return {'wallpapers': <String>[]};
     final visible = entries.whereType<Map>().where((w) => w['hidden'] != true && w['problem'] == null);
@@ -140,7 +205,7 @@ final class ThemeViewService {
   /// colors}], settings: {preview_flip_3d, preview_flip_delay, preview_big_auto_rotate}} in
   /// Theme's order, without the themes hidden there.
   Future<Map<String, dynamic>> list() async {
-    final v = await _run(['list'], const Duration(seconds: 20));
+    final v = _standalone ? await _call('themes.brief', {}) : await _run(['list'], const Duration(seconds: 20));
     final themes = [
       for (final t in v['themes'] is List ? v['themes'] as List : const [])
         if (t is Map && t['hidden'] != true) ?clean(t),
@@ -165,6 +230,7 @@ final class ThemeViewService {
     final slug = params['slug'];
     if (slug is! String || !slugRe.hasMatch(slug)) throw RouteError('bad_params', 'slug');
     final wallpaper = _validWallpaper(params['wallpaper']);
+    if (_standalone) return _call('themes.apply', {'slug':slug,'wallpaper':?wallpaper});
     return _run(['apply', slug, ?wallpaper], const Duration(seconds: 120));
   }
 
@@ -174,6 +240,7 @@ final class ThemeViewService {
     if (slug is! String || !slugRe.hasMatch(slug)) throw RouteError('bad_params', 'slug');
     final path = _validWallpaper(params['path']);
     if (path == null) throw RouteError('bad_params', 'path');
+    if (_standalone) return _call('wallpapers.set', {'slug':slug,'path':path});
     return _run(['bg', 'set', slug, path], const Duration(seconds: 30));
   }
 }

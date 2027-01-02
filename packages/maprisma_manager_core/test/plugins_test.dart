@@ -115,6 +115,40 @@ void main() {
     expect(one(all, 'omarchy_plugin:ubruckhaus.hue')['state'], 'off');
   });
 
+  test('plugin checks offer only a clean ancestor and never fetch in the installed checkout', () async {
+    final folder = home('.config/omarchy/plugins/demo');
+    final repo = w.repo('plugin');
+    final parent = w.head('plugin');
+    w.writeFile(p.join(repo, 'manifest.json'), '{"id":"demo"}');
+    w.git(repo, ['add', '.']);
+    w.git(repo, ['commit', '-qm', 'manifest']);
+    Directory(folder).parent.createSync(recursive: true);
+    w.git(w.home, ['clone', '-q', repo, folder]);
+    w.git(folder, ['remote', 'set-url', 'origin', 'https://github.com/test/demo.git']);
+    w.writeFile(p.join(repo, 'new'), 'update');
+    w.git(repo, ['add', '.']);
+    w.git(repo, ['commit', '-qm', 'update']);
+    final git = Link(p.join(w.fakeBin, 'git'));
+    final realGit = git.targetSync();
+    final latest = w.head('plugin');
+    git.deleteSync();
+    w.fake('git', '''
+case " \$* " in
+  *" ls-remote "*) echo "$latest\tHEAD";;
+  *" fetch "*)
+    [ "\$PWD" != "$folder" ] || exit 1
+    GIT_ALLOW_PROTOCOL=file exec "$realGit" fetch -q "$repo" HEAD;;
+  *) exec "$realGit" "\$@";;
+esac''');
+    final core = w.core();
+    const key = 'omarchy_plugin:demo';
+    expect((await core.call('plugins.check_updates'))['updates'], [key]);
+    expect(File(p.join(folder, '.git/FETCH_HEAD')).existsSync(), false);
+    w.writeFile(p.join(folder, 'local'), 'keep');
+    expect((await core.call('plugins.check_updates'))['unavailable'], [key]);
+    expect(w.git(folder, ['rev-parse', 'HEAD~1']).stdout.toString().trim(), parent);
+  });
+
   group('actions', () {
     // A fake tool: its arguments go to $HOME/calls, one line per call; FAIL=1 makes it fail.
     void tool(String name) => w.fake(name, r'''

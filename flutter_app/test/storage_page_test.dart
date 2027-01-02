@@ -167,6 +167,16 @@ void main() {
     expect(find.text('PipeWire'), findsOneWidget);
     expect(find.textContaining('Samsung 990 PRO (/dev/nvme0n1)'), findsOneWidget);
 
+    final meter = find.byKey(const ValueKey('drive-usage-nvme0n1'));
+    expect(tester.widget<LinearProgressIndicator>(meter).value, closeTo(330/900, .001));
+    final title = find.textContaining('Samsung 990 PRO (/dev/nvme0n1)');
+    await tester.ensureVisible(title);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    expect(meter, findsOneWidget);
+    expect(find.byKey(const ValueKey('partition-bar-nvme0n1')), findsNothing);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
     // Default selection prefers the partition mounted at '/'.
     final overview = find.byKey(const ValueKey('partition-overview-nvme0n1'));
     expect(overview, findsOneWidget);

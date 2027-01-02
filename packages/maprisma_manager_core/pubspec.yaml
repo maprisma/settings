@@ -13,6 +13,11 @@ dependencies:
       path: packages/maprisma_core_kit
       tag_pattern: v{{version}}
     version: ^0.8.17
+  maprisma_theme_core:
+    git:
+      url: https://github.com/maprisma/theme.git
+      path: packages/maprisma_theme_core
+      ref: 54432f609b7cb42b07c67381f9043e4f9dcb93c4
   path: ^1.9.1
   xml: '>=7.0.1 <8.0.0'
 dev_dependencies:

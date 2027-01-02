@@ -82,7 +82,8 @@ Future<List<Map<String, dynamic>>> helperStates(
   bool? Function(int port)? trustPort,
   Duration probeTimeout = kit.localProbeTimeout,
   List<Map<String, dynamic>>? notReadyServers,
-}) => kit.discoverAskHelpers(
+}) async {
+  final states = await kit.discoverAskHelpers(
   home: home,
   environment: environment,
   appName: 'Maprisma Settings',
@@ -92,4 +93,13 @@ Future<List<Map<String, dynamic>>> helperStates(
   trustPort: trustPort,
   probeTimeout: probeTimeout,
   notReadyServers: notReadyServers,
-);
+  );
+  for (final state in states) {
+    final id = state['id'] as String;
+    if (id.startsWith('pi:') && state['note'] == '') {
+      final model = kit.localModelOf(id, home);
+      if (model != null) state['note'] = trf('pi with its provider {0} (an AI agent).', [model.provider]);
+    }
+  }
+  return states;
+}

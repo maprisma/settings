@@ -46,6 +46,7 @@ class SystemAppsPage extends StatefulWidget {
 class SystemAppsPageState extends State<SystemAppsPage> {
   List<SysApp> apps = [];
   bool _checkedOnce = false;
+  String? _checkProblem;
   bool loading = true;
   bool checking = false;
   String? error;
@@ -128,13 +129,25 @@ class SystemAppsPageState extends State<SystemAppsPage> {
     if (checking) return;
     setState(() => checking = true);
     try {
-      await widget.core('system_apps.check_updates', {'force': force}).catchError((_) => <String, dynamic>{});
+      final result = await widget.core('system_apps.check_updates', {'force': force});
+      final failed = result['unavailable'] as List? ?? const [];
+      _checkProblem = failed.isNotEmpty ? trf('Could not check {0}', [failed.join(', ')])
+          : result['checked'] == false && result['skipped'] != 'recent' ? tr('No supported update tools found') : null;
       await _load();
-      _checkedOnce = true;
+      if (error != null) _checkProblem = error;
+      _checkedOnce = _checkProblem == null;
       if (force && mounted) {
         final n = apps.where((a) => a['update'] != null).length;
-        tell(n == 0 ? tr('Everything is up to date') : (n == 1 ? tr('1 app has an update') : trf('{0} apps have updates', [n])));
+        tell([
+          if (n > 0) n == 1 ? tr('1 app has an update') : trf('{0} apps have updates', [n]),
+          if (n == 0 && _checkProblem == null) tr('Everything is up to date'),
+          ?_checkProblem,
+        ].join(' · '));
       }
+    } on Object {
+      _checkedOnce = false;
+      _checkProblem = tr('Updates could not be checked');
+      if (force && mounted) tell(_checkProblem!);
     } finally {
       if (mounted) setState(() => checking = false);
     }
@@ -657,7 +670,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
       case _SysAppsTab.updates:
         final updatesEmpty = checking
             ? tr('Checking for updates…')
-            : (_checkedOnce ? tr('Everything is up to date') : tr('Updates have not been checked yet'));
+            : _checkProblem ?? (_checkedOnce ? tr('Everything is up to date') : tr('Updates have not been checked yet'));
         return groupedView([for (final a in shown) if (a['update'] != null) a], updatesEmpty);
       case _SysAppsTab.running:
         return groupedView([for (final a in shown) if (a['running'] == true) a], tr('No apps running'));
@@ -794,7 +807,11 @@ class SystemAppsPageState extends State<SystemAppsPage> {
                 }(),
               ],
             ),
-            trailing: Builder(
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (update != null)
+                IconButton.filledTonal(key: ValueKey('update-row-${a['id']}'), tooltip: tr('Update'),
+                  icon: const Icon(Icons.system_update_alt, size: 18), onPressed: job != null ? null : () => act(a, 'update')),
+              Builder(
               builder: (context) => IconButton(
                 tooltip: tr('App actions'),
                 icon: const Icon(Icons.more_vert, size: 18),
@@ -803,7 +820,7 @@ class SystemAppsPageState extends State<SystemAppsPage> {
                   menu(a, box.localToGlobal(box.size.bottomLeft(Offset.zero)));
                 },
               ),
-            ),
+            )]),
             onTap: () => a['canOpen'] == true ? act(a, 'open') : openDetails(a),
           ),
         ),

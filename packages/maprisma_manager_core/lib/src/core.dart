@@ -396,6 +396,8 @@ final class CoreService {
       'appearance.reset': (params) => appearance.reset(params),
       'appearance.install_font': (params) => appearance.installFont(params),
       // The Theme page: Maprisma Theme's themes, applied through its core (theme_view.dart).
+      for (final route in ThemeViewService.libraryRoutes)
+        'theme.$route': (params) => themeView.library(route, params),
       'theme.list': (_) => themeView.list(),
       'theme.wallpapers': themeView.wallpapers,
       'theme.apply': (params) => themeView.apply(params),
@@ -449,6 +451,7 @@ final class CoreService {
       'about.get': (_) => about.get(),
       'storage.get': (_) => about.storageOverview(),
       // The Plugins page: desktop plugins, Maprisma add-ons, AI agent plugins, Omarchy plugins.
+      'plugins.check_updates': (_) => plugins.checkUpdates(),
       'plugins.list': (_) => plugins.list(),
       // Switches, updates or removes a plugin: one of the actions plugins.list gave it.
       'plugins.act': (params) {

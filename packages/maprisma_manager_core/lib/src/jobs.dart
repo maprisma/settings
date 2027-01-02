@@ -271,12 +271,12 @@ final class JobEngine {
     final rawOptions = params['options'] ?? const {};
     if (rawOptions is! Map) throw RouteError('bad_params', 'options');
     final options = Map<String, dynamic>.from(rawOptions);
-    for (final k in ['delete_settings', 'dependents_ok']) {
+    for (final k in ['delete_settings', 'dependents_ok', 'confirm_running']) {
       if (options[k] != null && options[k] is! bool) throw RouteError('bad_params', 'options.$k');
     }
     if (options['revision'] != null && options['revision'] is! String) throw RouteError('bad_params', 'options.revision');
     // Flags an installer takes (Launcher: force): a bool, and only where a component knows it.
-    const known = {'delete_settings', 'dependents_ok', 'revision', 'tag', 'source'};
+    const known = {'delete_settings', 'dependents_ok', 'revision', 'tag', 'source', 'confirm_running'};
     for (final k in options.keys) {
       if (known.contains(k)) continue;
       if (!app.components.any((c) => c.flags.containsKey(k))) throw RouteError('bad_params', trf('options.{0}: {1} has no such option', [k, app.name]));
@@ -630,13 +630,34 @@ final class JobEngine {
       if (r.app.id == selfApp && (ctx.environment['APPIMAGE'] ?? '').isNotEmpty) {
         throw JobFailure('appimage', tr('This Maprisma Settings runs as an AppImage: to update it, download the new AppImage from github.com/maprisma/settings/releases'));
       }
+      // GUI updates opt in to restoring only a window that was open. Recheck
+      // at execution time because a queued app may have started or closed.
+      final consent = (r.job['options'] as Map)['confirm_running'];
+      final managed = consent is bool && r.app.id != selfApp &&
+          (r.kind == JobKind.update || r.kind == JobKind.release);
+      final running = managed ? ctx.processes() : const <ProcInfo>[];
+      if (managed && consent != true && matchingProcesses(r.app, paths, running).isNotEmpty) {
+        throw JobFailure('running', tr('The app started after the update check. Please confirm the update again.'));
+      }
+      final reopen = managed && consent == true && windowRunning(r.app, paths, running);
       final pacman = r.app.components.any((c) => c.kind == InstallKind.pacman);
       final result = r.kind == JobKind.remove
           ? await (pacman ? _removePacman(r) : _remove(r))
           : r.app.id == selfApp
           ? await _installSelf(r)
           : await (pacman ? _installPacman(r) : _install(r));
-      _end(r, 'succeeded', {'ok': true, ...result});
+      bool? reopened;
+      if (reopen && result['up_to_date'] != true && !windowRunning(r.app, paths, ctx.processes())) {
+        final command = r.app.open!;
+        final exe = paths.expand(command.first);
+        try {
+          reopened = isExecutableFile(exe) && await startDetached(exe, command.skip(1).toList());
+        } on Object {
+          reopened = false;
+        }
+        r.log.note(reopened ? tr('Window reopened') : tr('Updated, but the window could not be reopened'));
+      }
+      _end(r, 'succeeded', {'ok': true, ...result, 'reopened': ?reopened});
     } on _Cancelled {
       _dropNewBackups(r);
       _end(r, 'cancelled', {'ok': false, 'code': 'cancelled', 'message': tr('nothing was changed')});

@@ -240,6 +240,26 @@ esac
     expect((byId['org.gimp.GIMP.desktop']!['update'] as Map)['available'], '3.0.0');
   });
 
+  test('AUR accepts missing foreign package warnings and reports network errors', () async {
+    addExe('paru', '#!/bin/sh\necho "warning: package not in AUR" >&2\nexit 1\n');
+    final core = w.core();
+    expect((await core.call('system_apps.check_updates'))['unavailable'], isNull);
+    addExe('paru', '#!/bin/sh\necho "error: connection failed" >&2\nexit 1\n');
+    expect((await core.call('system_apps.check_updates', {'force': true}))['unavailable'], contains('AUR'));
+  });
+
+  test('an unavailable update source keeps its last known updates and permits immediate retry', () async {
+    addExe('checkupdates', '#!/bin/sh\necho "firefox 132.0-1 -> 133.0-1"\n');
+    final core = w.core();
+    expect((await core.call('system_apps.check_updates'))['updates'], 1);
+    addExe('checkupdates', '#!/bin/sh\nexit 1\n');
+    final failed = await core.call('system_apps.check_updates', {'force': true});
+    expect(failed['unavailable'], contains('checkupdates'));
+    expect(failed['updates'], 1);
+    addExe('checkupdates', '#!/bin/sh\nexit 2\n');
+    expect((await core.call('system_apps.check_updates'))['updates'], 0);
+  });
+
   test('autostart toggles, remove_plan checks pacman dependencies, and trash job removes local app', () async {
     addExe('firefox');
     addExe('mytool');

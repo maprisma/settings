@@ -84,7 +84,7 @@ final class Backend {
     // Fetching every repo and asking GitHub can take a while; icon changes restart applets.
     return pending.future.timeout(
       switch (method) {
-        'git.fetch' || 'github.refresh' => const Duration(minutes: 3),
+        'git.fetch' || 'github.refresh' || 'plugins.check_updates' || 'plugins.act' || 'theme.apply' || 'system_apps.check_updates' => const Duration(minutes: 3),
         'icons.set' || 'icons.reset' || 'bar.place' || 'bar.move' || 'bar.remove' => const Duration(minutes: 2),
         // Pairing, Wi-Fi connects and polkit password dialogs take their time.
         'bluetooth.pair' || 'bluetooth.scan' || 'network.connect' || 'network.up' => const Duration(minutes: 3),

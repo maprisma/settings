@@ -633,7 +633,7 @@ final class GitHub {
         results.add({'repo': slug, 'checked': true, 'via': api.via, 'release': (f['release'] as Map?)?['tag']});
       } on GitHubError catch (err) {
         updates[slug] = {'lastTry': now.toUtc().toIso8601String(), 'error': err.message, 'via': api.via};
-        results.add({'repo': slug, 'checked': false, 'error': err.message});
+        results.add({'repo': slug, 'checked': false, 'error': err.message, 'status': ?err.status});
         if (err.rateLimited) stop = err.message;
       } on Object catch (err) {
         // offline, DNS, timeout: the last known facts stay

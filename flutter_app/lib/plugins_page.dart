@@ -42,6 +42,25 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
 
   /// The plugin an action runs on (its row shows a spinner).
   String? busy;
+  bool checking = false;
+  final updates = <String>{};
+
+  Future<void> checkUpdates() async {
+    if (checking || busy != null) return;
+    setState(() => checking = true);
+    try {
+      final r = await core('plugins.check_updates');
+      if (!mounted) return;
+      updates..clear()..addAll((r['updates'] as List).cast<String>());
+      final skipped = (r['unavailable'] as List).length;
+      tellOn(this, skipped == 0 ? trf('Plugin updates available: {0}', [updates.length]) :
+        trf('{0} plugin updates available · {1} could not be checked', [updates.length, skipped]));
+    } on ServiceError catch (e) {
+      tellOn(this, failure(e));
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -211,6 +230,16 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
   };
 
   Future<void> run(PluginItem i, String action) async {
+    if (busy != null || checking) return;
+    if (action == 'update' && i['kind'] == 'omarchy_plugin') {
+      final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: Text(trf('Update {0}?', [i['name']])),
+        content: Text(tr('Omarchy will install the latest code from the plugin repository and reload the shell if needed.')),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Update')))],
+      ));
+      if (!mounted || ok != true) return;
+    }
     if (action == 'bar') {
       widget.onOpenBar?.call();
       return;
@@ -239,6 +268,7 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
     try {
       await core('plugins.act', {'key': i['key'], 'action': action});
       if (!mounted) return;
+      if (action == 'update' || action == 'remove') updates.remove(i['key']);
       tellOn(this, switch (action) {
         'remove' => trf('"{0}" is uninstalled', [i['name']]),
         'update' => trf('"{0}" is up to date', [i['name']]),
@@ -384,7 +414,11 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
                 for (final a in agents) _chip(agentName(a)),
               ],
             ),
-            trailing: Builder(
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (updates.contains(i['key']) && actionsOf(i).contains('update'))
+                IconButton.filledTonal(tooltip: tr('Update available'), icon: const Icon(Icons.system_update_alt, size: 18),
+                  onPressed: busy != null || checking ? null : () => run(i, 'update')),
+              Builder(
               builder: (context) => IconButton(
                 tooltip: tr('Plugin actions'),
                 icon: const Icon(Icons.more_vert, size: 18),
@@ -393,7 +427,7 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
                   unawaited(menu(i, box.localToGlobal(box.size.bottomLeft(Offset.zero))));
                 },
               ),
-            ),
+            )]),
             onTap: () => showDetails(i),
           ),
         ),
@@ -440,6 +474,10 @@ class PluginsPageState extends State<PluginsPage> with RoutePage {
                     icon: const Icon(Icons.inventory_2_outlined),
                     selectedIcon: const Icon(Icons.inventory_2),
                   ),
+                  if (all.any((i) => i['kind'] == 'omarchy_plugin' && i['source'] == 'user'))
+                    IconButton(tooltip: tr('Check Omarchy plugins for updates'),
+                      onPressed: checking || busy != null ? null : checkUpdates,
+                      icon: checking ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.system_update_alt)),
                   ...reloadActions(),
                 ],
               ),

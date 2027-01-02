@@ -209,19 +209,43 @@ class AppsPageState extends State<AppsPage> {
   }
 
   /// "Check for updates": git fetch and the GitHub facts (forced from the button).
+  bool _incomplete = false;
   Future<void> checkUpdates({bool force = false}) async {
     if (checking) return;
     setState(() => checking = true);
     try {
+      _incomplete = false;
+      final installedRepos = {
+        for (final app in apps.where(installed))
+          for (final input in ((app['sources'] as Map?)?['inputs'] as List? ?? const []).whereType<Map>())
+            if (input['github'] is Map) input['github']['repo'],
+      };
+      Future<void> check(String route) async {
+        try {
+          final result = await widget.core(route, {'force': force});
+          for (final row in [result['org'], result['user'], ...?result['repos'] as List?].whereType<Map>()) {
+            if (row['status'] == 404 && row['repo'] != null && !installedRepos.contains(row['repo'])) continue;
+            if (row['error'] != null || (route == 'github.refresh' && row['skipped'] != null && row['skipped'] != 'recent')) {
+              _incomplete = true;
+            }
+          }
+        } on Object {
+          _incomplete = true;
+        }
+      }
       await Future.wait([
-        widget.core('git.fetch', {'force': force}).catchError((_) => <String, dynamic>{}),
-        widget.core('github.refresh', {'force': force}).catchError((_) => <String, dynamic>{}),
+        check('git.fetch'), check('github.refresh'),
         if (force) _loadCompat(force: true),
       ]);
       await _load(refreshCompat: !force);
       if (force && mounted) {
         final n = apps.where((a) => updateReasons(a).isNotEmpty).length;
-        tell(n == 0 ? tr('Everything is up to date') : (n == 1 ? tr('1 app has an update') : trf('{0} apps have updates', [n])));
+        if (error != null) _incomplete = true;
+        tell([
+          if (n > 0) n == 1 ? tr('1 app has an update') : trf('{0} apps have updates', [n]),
+          if (n == 0 && !_incomplete) tr('Everything is up to date'),
+          if (_incomplete) tr('Some update sources could not be checked'),
+        ].join(' · '));
       }
     } finally {
       if (mounted) setState(() => checking = false);
@@ -253,6 +277,10 @@ class AppsPageState extends State<AppsPage> {
       Timer(const Duration(milliseconds: 1500), () => widget.onRestart?.call());
       return;
     }
+    if (r['reopened'] == false) {
+      tell(trf('{0} updated but could not be reopened', [j.name]));
+      return;
+    }
     tell(switch (j.state) {
       'succeeded' => r['up_to_date'] == true ? trf('{0} is up to date', [j.name]) : trf('{0}: done', [j.name]),
       'cancelled' => trf('{0}: cancelled, nothing was changed', [j.name]),
@@ -270,7 +298,24 @@ class AppsPageState extends State<AppsPage> {
     await _load();
   }
 
-  Future<void> startJob(App a, String kind, {Map<String, dynamic> options = const {}}) async {
+  bool _running(App a) => a['id'] != selfApp && (a['running'] as num? ?? 0) > 0;
+
+  Future<void> startJob(App a, String kind, {Map<String, dynamic> options = const {}, bool batch = false}) async {
+    if (kind == 'update' || kind == 'release') {
+      final running = _running(a);
+      if (running && !batch) {
+        final go = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(trf('Stop and update {0}?', [a['name']])),
+          content: Text(tr('Save your work first. Running processes may be forced to stop. Open windows will be reopened after a successful update.')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Stop and update'))),
+          ],
+        ));
+        if (go != true || !mounted) return;
+      }
+      options = {...options, 'confirm_running': running};
+    }
     try {
       await widget.jobs.start(
         app: a['id'] as String,
@@ -279,7 +324,7 @@ class AppsPageState extends State<AppsPage> {
         options: options,
         password: needsPassword(a),
       );
-      setState(() => sheet = true);
+      if (mounted) setState(() => sheet = true);
     } on ServiceError catch (e) {
       tell('${a['name']}: ${e.reason ?? e.code}');
     }
@@ -291,7 +336,7 @@ class AppsPageState extends State<AppsPage> {
     final plan = updateAllPlan(scope ?? apps);
     if (plan.steps.isEmpty) {
       if (plan.skipped.isEmpty) {
-        tell(tr('Everything is up to date'));
+        tell(_incomplete ? tr('Some update sources could not be checked') : tr('Everything is up to date'));
         return;
       }
       final scheme = Theme.of(context).colorScheme;
@@ -341,6 +386,9 @@ class AppsPageState extends State<AppsPage> {
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Text('• ${st.app['name']}${st.kind == 'release' ? '  (${trf('release {0}', ['${st.options['tag']}'])})' : ''}'),
                   ),
+                if (plan.steps.any((s) => _running(s.app)))
+                  Text(trf('Save your work. These apps may be forced to stop and their windows will reopen after updating: {0}',
+                    [plan.steps.where((s) => _running(s.app)).map((s) => s.app['name']).join(', ')])),
                 if (password) ...[
                   const SizedBox(height: 10),
                   Text(tr('Maprisma asks for your password first.'), style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -366,7 +414,7 @@ class AppsPageState extends State<AppsPage> {
     );
     if (go != true || !mounted) return;
     for (final st in plan.steps) {
-      await startJob(st.app, st.kind, options: st.options);
+      await startJob(st.app, st.kind, options: st.options, batch: true);
       if (!mounted) return;
     }
   }
@@ -1012,7 +1060,18 @@ class AppsPageState extends State<AppsPage> {
                   }(),
               ],
             ),
-            trailing: Builder(
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (hasRealUpdate)
+                IconButton.filledTonal(key: ValueKey('update-row-${a['id']}'), tooltip: tr('Update'),
+                  icon: const Icon(Icons.system_update_alt, size: 18), onPressed: job != null ? null : () {
+                    final st = updateAllPlan([a]).steps.firstOrNull;
+                    if (st == null) {
+                      unawaited(updateAll([a]));
+                    } else {
+                      unawaited(startJob(a, st.kind, options: st.options));
+                    }
+                  }),
+              Builder(
               builder: (context) => IconButton(
                 tooltip: tr('App actions'),
                 icon: Icon(Icons.more_vert, size: 18),
@@ -1021,7 +1080,7 @@ class AppsPageState extends State<AppsPage> {
                   menu(a, box.localToGlobal(box.size.bottomLeft(Offset.zero)));
                 },
               ),
-            ),
+            )]),
             // As the Plugins page: a click opens it (its window); the details otherwise.
             onTap: () => inst && a['open'] == true ? act(a, 'open') : openDetails(a),
           ),
@@ -1206,7 +1265,7 @@ class AppsPageState extends State<AppsPage> {
                 child: Text(
                   query.trim().isNotEmpty
                       ? trf('No app matches "{0}"', [query])
-                      : (markFilter != null ? tr('No matching apps') : tr('Everything is up to date')),
+                      : (markFilter != null ? tr('No matching apps') : _incomplete ? tr('Some update sources could not be checked') : tr('Everything is up to date')),
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ),

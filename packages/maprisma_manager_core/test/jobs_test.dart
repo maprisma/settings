@@ -16,6 +16,7 @@ const _applet = 'io.test.FakeApplet';
 
 const fakeApp = AppEntry(
   id: 'fake',
+  open: ['{bin}/mm-fake-daemon', '2'],
   name: 'Fake App',
   kind: 'test',
   inputs: [Input('fake-app')],
@@ -422,6 +423,31 @@ exit 0''');
     expect((await c.jobs.done(j['id'] as String)!)['state'], 'succeeded');
     // the lock is free again
     expect((await run(core(), 'reinstall'))['state'], 'succeeded');
+  });
+
+  test('a tray alone does not reopen a window after an update', () {
+    final tray = ProcInfo(12, 1000, daemon(), [daemon(), '--tray'], 4);
+    final helperProcess = ProcInfo(13, 1000, helper(), [helper()], 5);
+    expect(windowRunning(fakeApp, w.paths, [tray, helperProcess]), false);
+  });
+
+  test('GUI update refuses an unconfirmed stop and reopens the running window after a real update', () async {
+    final c = core();
+    expect((await run(c, 'install'))['state'], 'succeeded');
+    final repo = p.join(w.projects, 'fake-app');
+    File(p.join(repo, 'CHANGE')).writeAsStringSync('new build');
+    w.git(repo, ['add', 'CHANGE']);
+    w.git(repo, ['commit', '-qm', 'change']);
+    final pr = await Process.start(daemon(), ['60']);
+    started.add(pr);
+    final refused = await run(c, 'update', {'confirm_running': false});
+    expect(refused['result']['code'], 'running');
+    expect(File('/proc/${pr.pid}/stat').existsSync(), isTrue);
+    final updated = await run(c, 'update', {'confirm_running': true});
+    expect(updated['state'], 'succeeded', reason: log(updated));
+    expect(updated['result']['reopened'], true, reason: log(updated));
+    await pr.exitCode.timeout(const Duration(seconds: 4));
+    await until(() => c.ctx.processes().any((p) => p.exe == daemon() && p.pid != pr.pid));
   });
 
   test('update with nothing new builds nothing; a new local commit is built', () async {

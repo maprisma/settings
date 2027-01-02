@@ -97,6 +97,8 @@ const _settingsManagerPages = <(String, String)>[
   ('bluetooth', 'Bluetooth'),
   ('appearance', 'Appearance'),
   ('theme', 'Theme'),
+  ('wallpaper', 'Wallpaper'),
+  ('overview', 'Overview'),
   ('presets', 'Presets'),
   ('bar', 'Bar'),
   ('displays', 'Displays'),

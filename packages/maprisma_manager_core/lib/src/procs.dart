@@ -196,3 +196,14 @@ String? _resolved(String path) {
     return null;
   }
 }
+
+/// Only the catalog's own executable can trigger a relaunch. A running
+/// applet, helper or tray alone is not evidence that the window was open.
+bool windowRunning(AppEntry app, Paths paths, List<ProcInfo> procs) {
+  final command = app.open;
+  if (command == null || command.isEmpty) return false;
+  final path = paths.expand(command.first);
+  final exe = _resolved(path) ?? path;
+  return procs.any((p) => p.exe == exe && (!command.contains('--window') || p.argv.contains('--window')) &&
+      !p.argv.any(const {'--tray', '--background', '--daemon', '--minimized'}.contains));
+}

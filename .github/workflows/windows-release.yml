@@ -50,6 +50,10 @@ jobs:
           test "$("$bundle/bin/maprisma-settings-core" version)" = "maprisma-settings-core $expected"
 
   windows:
+    # Linux-only releases must not upload a Windows installer to the same tag.
+    if: >-
+      (github.event_name != 'release' || !contains(github.event.release.name, '(Linux)')) &&
+      (github.event_name != 'push' || !contains(github.event.head_commit.message, '[linux-only]'))
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -134,7 +138,7 @@ jobs:
 
   attach:
     needs: [linux, windows]
-    if: github.event_name == 'release' && !github.event.release.prerelease
+    if: github.event_name == 'release' && !github.event.release.prerelease && !contains(github.event.release.name, '(Linux)')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

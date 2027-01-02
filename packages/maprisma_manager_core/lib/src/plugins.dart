@@ -156,6 +156,60 @@ final class PluginsService {
     return {'desktop': ctx.desktop.name, 'items': items};
   }
 
+  /// Explicit check only. Never fetch into a plugin checkout or execute its
+  /// transport configuration. Compare public default-branch history in a
+  /// disposable bare repo. Unknown ancestry must not be offered as an update.
+  Future<Map<String, dynamic>> checkUpdates() async {
+    final updates = <String>[], unknown = <String>[];
+    final pending = (await omarchyPlugins()).where((i) => i['source'] == 'user').toList();
+    const env = {
+      'GIT_TERMINAL_PROMPT': '0', 'GIT_OPTIONAL_LOCKS': '0', 'GIT_NO_LAZY_FETCH': '1',
+      'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_COUNT': '0',
+      'GIT_ASKPASS': '/bin/false', 'GIT_ALLOW_PROTOCOL': 'https',
+    };
+    Future<bool?> behind(Map i) async {
+      final dir = i['path'] as String;
+      if (p.basename(dir) != i['id'] || FileSystemEntity.typeSync('$dir/.git', followLinks: false) != FileSystemEntityType.directory) return null;
+      Future<String?> read(List<String> args) async {
+        final res = await ctx.runner.run(['git', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-C', dir,...args], extraEnv:env);
+        return res.ok ? res.stdout.trim() : null;
+      }
+      final repo = await read(['config','--local','--get','remote.origin.url']);
+      if (repo == null || !RegExp(r'^https://github\.com/[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+/?$').hasMatch(repo) || repo.contains('..')) return null;
+      final head = await read(['rev-parse','--verify','HEAD']);
+      if (head == null || !RegExp(r'^[0-9a-f]{40}$').hasMatch(head)) return null;
+      final scratch = await Directory.systemTemp.createTemp('settings-check-');
+      try {
+        Future<String?> git(List<String> args) async {
+          final r = await ctx.runner.run(['git','-c','credential.helper=','-c','core.hooksPath=/dev/null',...args], cwd:scratch.path,extraEnv:env,timeout:const Duration(seconds:15));
+          return r.ok ? r.stdout.trim() : null;
+        }
+        final tip = (await git(['ls-remote','--exit-code','--',repo,'HEAD']))?.split('\t').first;
+        if(tip==null)return null;
+        if(tip==head)return false;
+        if(await git(['init','--bare','--quiet','.'])==null)return null;
+        if(await git(['fetch','--no-tags','--no-recurse-submodules','--depth=100','--filter=tree:0','--',repo,'HEAD'])==null)return null;
+        final history=await git(['rev-list','FETCH_HEAD']);
+        if(history==null || !history.split('\n').contains(head))return null;
+        if(history.split('\n').first==head)return false;
+        if(await read(['status','--porcelain','--untracked-files=normal'])!='')return null;
+        return true;
+      }finally{await scratch.delete(recursive:true);}
+    }
+    Future<void> worker() async {
+      while(pending.isNotEmpty){
+        final i=pending.removeLast(), key=i['key'] as String;
+        try{
+          final status=await behind(i);
+          if(status==true)updates.add(key);
+          if(status==null)unknown.add(key);
+        }on FileSystemException{unknown.add(key);}
+      }
+    }
+    await Future.wait([for(var n=0;n<4;n++)worker()]);
+    return {'updates':updates,'unavailable':unknown};
+  }
+
   // ---- Actions ----
 
   bool _has(String tool) => ctx.runner.which(tool) != null;
