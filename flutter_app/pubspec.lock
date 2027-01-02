@@ -300,7 +300,7 @@ packages:
       path: "../packages/maprisma_manager_core"
       relative: true
     source: path
-    version: "0.24.8"
+    version: "0.25.0"
   maprisma_theme_core:
     dependency: transitive
     description:

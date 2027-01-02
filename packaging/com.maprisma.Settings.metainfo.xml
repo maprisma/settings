@@ -22,6 +22,10 @@
   <developer id="com.maprisma"><name>Uwe Bruckhaus</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.25.0" date="2027-01-02">
+      <description><p>Linux adds an Omarchy theme catalog, wallpaper library, per-theme effects,
+      collapsible drive usage cards and confirmed updates for running Maprisma apps.</p></description>
+    </release>
     <release version="0.24.8" date="2027-01-02">
       <description><p>Windows checks for compatible releases and verifies downloads before updating.</p></description>
     </release>
