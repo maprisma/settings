@@ -35,9 +35,20 @@ void main() {
       'colors': {'background': '#2e3440', 'foreground': '#d8dee9', 'accent': '#88c0d0'},
     });
     expect(themes[1]['mode'], 'light');
-    expect(themes[1]['wallpapers'], isEmpty, reason: 'no preview to flip from');
+    expect(themes[1]['wallpapers'], [p.join(w.home, 'themes/nord/backgrounds/a.png')]);
+    expect(themes[2]['load_wallpapers'], isTrue);
     expect(themes[2]['preview'], isNull, reason: 'the file is not there');
     expect((themes[2]['colors'] as Map).containsKey('green'), isFalse, reason: 'not a colour');
+  });
+
+  test('theme.wallpapers loads only usable pictures and puts the current one first', () async {
+    fakeThemeCore(w);
+    final core = w.core();
+    final result = await core.call('theme.wallpapers', {'slug': 'autumn'});
+    final dir = p.join(w.home, 'themes/nord/backgrounds');
+    expect(result['wallpapers'], ['$dir/b.png', '$dir/a.png']);
+    expect(result['pinned_wallpaper'], '$dir/b.png');
+    await expectLater(core.call('theme.wallpapers', {'slug': '../bad'}), throwsA(isA<RouteError>()));
   });
 
   test('theme.apply runs Theme core\'s apply; its refusals and bad slugs come back as errors', () async {

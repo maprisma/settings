@@ -132,6 +132,21 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
   }
 
   int _loadGen = 0;
+  final _requestedWallpapers = <String>{};
+
+  Future<void> _loadWallpapers(Map theme) async {
+    final slug = theme['slug'] as String;
+    if (!_requestedWallpapers.add(slug)) return;
+    final source = data;
+    try {
+      final result = await widget.core('theme.wallpapers', {'slug': slug});
+      if (!mounted || !identical(data, source)) return;
+      setState(() => theme.addAll(result));
+    } on ServiceError catch (e) {
+      // Older Theme versions can still apply the theme from its swatches.
+      if (mounted && identical(data, source) && e.code != 'too_old') tellOn(this, failure(e));
+    }
+  }
 
   Future<void> load({bool refresh = false}) async {
     if (!mounted) return;
@@ -144,6 +159,7 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
       if (mounted && gen == _loadGen) {
         setState(() {
           data = r;
+          _requestedWallpapers.clear();
           problem = null;
         });
       }
@@ -255,6 +271,21 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
   void _hover(String slug, bool inside) {
     _hoverTimer?.cancel();
     if (inside) _hoverTimer = Timer(hoverSelectDelay, () => mounted ? select(slug) : null);
+  }
+
+  void _cardWallpaper(String slug, String? path) {
+    _hoverTimer?.cancel();
+    _lastTap = null;
+    select(slug);
+    void syncPreview() {
+      final flip = bigFlip.currentState;
+      if (flip != null && flip.widget.slug == slug) flip.showWallpaper(path);
+    }
+    if (bigFlip.currentState?.widget.slug == slug) {
+      syncPreview();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => syncPreview());
+    }
   }
 
   KeyEventResult onKey(FocusNode node, KeyEvent e) {
@@ -449,6 +480,7 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
                   flip: flip && !reduced,
                   flipDelay: delay,
                   onTap: applying == null ? () => _tap(t) : null,
+                  onNavigate: (path) => _cardWallpaper(t['slug'] as String, path),
                   onHover: (inside) => _hover(t['slug'] as String, inside),
                 ),
               ),
@@ -473,6 +505,11 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
     final list = shown;
     final current = all.where((t) => t['current'] == true).firstOrNull;
     final big = previewed(list);
+    if (big != null && big['load_wallpapers'] == true && !_requestedWallpapers.contains(big['slug'])) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(previewed(shown), big)) unawaited(_loadWallpapers(big));
+      });
+    }
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final s = settings;
     final delay = (s['preview_flip_delay'] as num?)?.toDouble() ?? 2.0;
@@ -631,13 +668,14 @@ Widget themePicture({
   Widget? badges,
   bool alwaysShowNavigation = false,
   VoidCallback? onShownChanged,
+  ValueChanged<String?>? onNavigate,
 }) {
   final colors = (theme['colors'] as Map?) ?? const {};
   final preview = theme['preview'] as String?;
   final revision = theme['revision'] as String? ?? '';
   final walls = _wallpapers(theme);
   final swatch = _Swatches(colors: colors);
-  if (flip && preview != null && walls.isNotEmpty) {
+  if (flip && walls.isNotEmpty) {
     return FlipPicture(
       key: flipKey ?? ValueKey('flip-${theme['slug']}-$revision'),
       slug: theme['slug'] as String,
@@ -651,6 +689,7 @@ Widget themePicture({
       badges: badges,
       alwaysShowNavigation: alwaysShowNavigation,
       onShownChanged: onShownChanged,
+      onNavigate: onNavigate,
       revision: revision,
     );
   }
@@ -863,6 +902,7 @@ class ThemeTile extends StatefulWidget {
     this.flip = false,
     this.flipDelay = 2,
     this.onHover,
+    this.onNavigate,
   });
   final Map theme;
   final bool busy;
@@ -871,6 +911,7 @@ class ThemeTile extends StatefulWidget {
   final bool flip;
   final double flipDelay;
   final ValueChanged<bool>? onHover;
+  final ValueChanged<String?>? onNavigate;
   @override
   State<ThemeTile> createState() => _ThemeTileState();
 }
@@ -919,6 +960,7 @@ class _ThemeTileState extends State<ThemeTile> {
                       radius: inner,
                       flip: widget.flip,
                       active: hover,
+                      onNavigate: widget.onNavigate,
                       delaySeconds: widget.flipDelay,
                       instant: false,
                       cacheWidth: 480,

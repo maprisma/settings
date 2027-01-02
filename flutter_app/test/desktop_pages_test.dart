@@ -666,6 +666,49 @@ void _desktopTests() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Theme: choosing a wallpaper on a card updates the big preview and Apply', (tester) async {
+    fakeThemeCore(w);
+    await open(tester, 'COSMIC');
+    await nav(tester, 'theme');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(tile('nord')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await frames(tester);
+    final next = find.descendant(of: tile('nord'), matching: find.byKey(const ValueKey('flip-next-nord')));
+    await tester.tap(next);
+    await frames(tester);
+    final apply = find.byKey(const ValueKey('theme-apply'));
+    await mouse.moveTo(tester.getCenter(apply));
+    await frames(tester);
+    final wallpaper = p.join(w.home, 'themes/nord/backgrounds/a.png');
+    expect(bigFlip()!.currentWallpaperPath, wallpaper);
+    expect(tester.widget<FilledButton>(apply).onPressed, isNotNull);
+    await tester.tap(apply);
+    await settle(tester, 8);
+    expect(log('theme.log'), ['bg set nord $wallpaper']);
+  });
+
+  testWidgets('Theme: a theme without a cover can be applied with its selected wallpaper', (tester) async {
+    fakeThemeCore(w);
+    await open(tester, 'COSMIC');
+    await nav(tester, 'theme');
+    await tester.tap(tile('autumn'));
+    await settle(tester, 8);
+    final next = find.descendant(of: find.byKey(const ValueKey('theme-big')), matching: find.byKey(const ValueKey('flip-next-autumn')));
+    await tester.tap(next);
+    await frames(tester);
+    await tester.tap(next);
+    await frames(tester);
+    final path = p.join(w.home, 'themes/nord/backgrounds/a.png');
+    expect(bigFlip()!.currentWallpaperPath, path);
+    await tester.tap(find.byKey(const ValueKey('theme-apply')));
+    await settle(tester, 8);
+    expect(log('theme.log'), ['apply autumn $path']);
+  });
+
   testWidgets('Theme: scrolling wallpapers in the big preview applies that exact wallpaper (both current and other themes)', (tester) async {
     fakeThemeCore(w);
     final wallA = p.join(w.home, 'themes/nord/backgrounds/a.png');

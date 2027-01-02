@@ -58,7 +58,7 @@ final class ThemeViewService {
     final preview = t['preview'];
     final hasPreview = preview is String && preview.startsWith('/') && File(preview).existsSync();
     final walls = [
-      if (hasPreview && t['wallpapers'] is List)
+      if (t['wallpapers'] is List)
         for (final w in (t['wallpapers'] as List).take(maxWallpapers))
           if (w is String && w.startsWith('/') && !w.contains('\n') && File(w).existsSync()) w,
     ];
@@ -70,8 +70,9 @@ final class ThemeViewService {
       'current': t['current'] == true,
       'favorite': t['favorite'] == true,
       'preview': hasPreview ? preview : null,
-      // The pictures its card flips to (Theme's order; none without a preview to flip from).
+      // A theme without a preview can flip from its colour swatches.
       'wallpapers': walls,
+      if (!hasPreview && walls.isEmpty) 'load_wallpapers': true,
       'pinned_wallpaper': ?pinnedWallpaper,
       'mode': colors['mode'] == 'light' ? 'light' : 'dark',
       'colors': {
@@ -82,6 +83,31 @@ final class ThemeViewService {
   }
 
   static const maxWallpapers = 64;
+
+  /// Theme's brief list omits the pictures when the theme has no cover.
+  /// Ask only for a selected theme, so loading the grid stays a single call.
+  Future<Map<String, dynamic>> wallpapers(Map<String, dynamic> params) async {
+    final slug = params['slug'];
+    if (slug is! String || !slugRe.hasMatch(slug)) throw RouteError('bad_params', 'slug');
+    final v = await _run(['call', 'wallpapers.list', jsonEncode({'slug': slug})], const Duration(seconds: 20));
+    final entries = v['wallpapers'];
+    if (v['slug'] != slug || entries is! List) return {'wallpapers': <String>[]};
+    final visible = entries.whereType<Map>().where((w) => w['hidden'] != true && w['problem'] == null);
+    final paths = <String>[];
+    String? pinned;
+    for (final w in visible) {
+      final path = w['path'];
+      if (path is! String || !path.startsWith('/') || path.contains('\n') || !File(path).existsSync()) continue;
+      if (v['current'] == true && w['shown'] == true) pinned = path;
+      paths.add(path);
+      if (paths.length == maxWallpapers) break;
+    }
+    if (pinned != null) {
+      paths.remove(pinned);
+      paths.insert(0, pinned);
+    }
+    return {'wallpapers': paths, 'pinned_wallpaper': ?pinned};
+  }
   static const flipDelays = <num>[0, 0.5, 1, 1.5, 2, 3, 5, 10];
 
   /// Maprisma Theme's preview settings ("3D flip to wallpaper on hover", its delay, "Auto-rotate

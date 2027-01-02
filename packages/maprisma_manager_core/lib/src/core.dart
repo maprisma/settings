@@ -397,6 +397,7 @@ final class CoreService {
       'appearance.install_font': (params) => appearance.installFont(params),
       // The Theme page: Maprisma Theme's themes, applied through its core (theme_view.dart).
       'theme.list': (_) => themeView.list(),
+      'theme.wallpapers': themeView.wallpapers,
       'theme.apply': (params) => themeView.apply(params),
       'theme.set_wallpaper': (params) => themeView.setWallpaper(params),
       // The Presets page: workspace presets, app presets and saved presets through Maprisma Theme's core.

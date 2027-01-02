@@ -35,12 +35,13 @@ class FlipPicture extends StatefulWidget {
     this.badges,
     this.instant = false,
     this.onShownChanged,
+    this.onNavigate,
     this.alwaysShowNavigation = false,
     this.revision = '',
   });
 
   final String slug;
-  final String preview;
+  final String? preview;
   final List<String> wallpapers;
   final double borderRadius;
   final bool active;
@@ -60,6 +61,10 @@ class FlipPicture extends StatefulWidget {
 
   /// Called after a frame in which the shown face changed.
   final VoidCallback? onShownChanged;
+
+  /// Only explicit arrow presses change the selection in another preview.
+  /// Leaving a hovered card returns its picture to the front without undoing that choice.
+  final ValueChanged<String?>? onNavigate;
 
   @override
   State<FlipPicture> createState() => FlipPictureState();
@@ -234,7 +239,7 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
   void _prefetchAround(int index) {
     final n = _wallpapers.length;
     if (n == 0) return;
-    _prefetchPath(widget.preview);
+    if (widget.preview case final preview?) _prefetchPath(preview);
     if (index < 0) {
       _prefetchPath(_wallpapers[0]);
       if (n > 1) _prefetchPath(_wallpapers[n - 1]);
@@ -384,7 +389,28 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
     return ((face + 1 + delta) % (n + 1)) - 1;
   }
 
+  /// Show a card selection in the large preview, which may have a different
+  /// wallpaper order after the last apply.
+  void showWallpaper(String? path) {
+    final face = path == null ? -1 : _wallpapers.indexOf(path);
+    if (path != null && face < 0) return;
+    _cancelTimers();
+    _stopTicker();
+    _queued = null;
+    _interactive = _navSteady = true;
+    _fromFace = -1;
+    _toFace = face < 0 ? 0 : face;
+    _progress = _target = face < 0 ? 0.0 : 1.0;
+    setState(() {});
+  }
+
   void rotateStep(int stepDir) {
+    _rotateStep(stepDir);
+    final target = _queued?.$1 ?? (_target == 1.0 ? _toFace : _fromFace);
+    widget.onNavigate?.call(target < 0 ? null : _wallpapers[target]);
+  }
+
+  void _rotateStep(int stepDir) {
     if (_wallpapers.isEmpty) return;
     if (widget.alwaysShowNavigation) {
       _cancelTimers();
@@ -541,6 +567,7 @@ class FlipPictureState extends State<FlipPicture> with SingleTickerProviderState
 
   Widget _faceImage(int face) {
     final path = face >= 0 && face < _wallpapers.length ? _wallpapers[face] : widget.preview;
+    if (path == null) return widget.fallback;
     return Image(
       key: ValueKey('face-${widget.revision}|$path'),
       image: ResizeImage(FileImage(File(path)), width: 640),

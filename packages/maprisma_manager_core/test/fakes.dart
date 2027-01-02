@@ -358,6 +358,9 @@ case "\$1" in
     printf '{"slug":"secret","name":"Secret","current":%s,"favorite":false,"hidden":true,"preview":null,"colors":{"mode":"dark","background":"#000000"}},' "\$(t secret)"
     printf '{"slug":"autumn","name":"Autumn","current":%s,"favorite":false,"hidden":false,"preview":"/nowhere/x.png","colors":{"mode":"dark","background":"#2a1d17","foreground":"#e8d5c0","accent":"#e07a3f","green":"bad"}}' "\$(t autumn)"
     echo ']}' ;;
+  call)
+    if [ "\$2" != wallpapers.list ]; then echo '{"error":"bad_args"}'; exit 2; fi
+    printf '{"slug":"autumn","current":true,"wallpapers":[{"path":"$walls/a.png"},{"path":"$walls/b.png","shown":true},{"path":"$walls/a.png","hidden":true},{"path":"$walls/b.png","problem":"invalid"}]}\n' ;;
   apply)
     if [ -n "\$3" ]; then
       echo "apply \$2 \$3" >> "\$HOME/theme.log"
