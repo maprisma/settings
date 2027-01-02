@@ -126,10 +126,10 @@ void main() {
       'state': 'uploaded',
       'name': name,
       'browser_download_url':
-          'https://github.com/maprisma/mail/releases/download/v1/$name',
+          'https://github.com/maprisma/mail/releases/download/v1.0.0/$name',
     };
     final release = {
-      'tag_name': 'v1',
+      'tag_name': 'v1.0.0',
       'assets': [asset],
     };
     expect(windowsAsset('mail', release)?.name, 'Mail');

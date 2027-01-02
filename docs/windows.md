@@ -5,6 +5,18 @@ Extract the entire Windows x64 ZIP into a permanent folder and open
 The shortcut button in the header adds Settings to the Start menu or desktop.
 Moving the extracted folder later can break those shortcuts.
 
+## Checking for updates
+
+Open **Maprisma Settings updates** in the window header to check Settings
+itself and choose how often it should check automatically. When a new build
+is available, use the update button and follow the prompts.
+
+In **Maprisma**, use **Check for updates now** to refresh the app list
+immediately. Settings looks for the newest stable Windows x64 ZIP, so a newer
+Linux-only release does not hide a Windows update. If GitHub is unavailable,
+Settings labels the catalog as potentially out of date and checks the package
+online again before installation.
+
 ## Managing apps
 
 - Use **Maprisma** to install public Windows x64 releases. Settings checks the

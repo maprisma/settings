@@ -4,10 +4,12 @@ import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
+import 'package:maprisma_core_kit/update.dart' show readInstalledAppVersion;
 import 'package:path/path.dart' as p;
-import 'package:pub_semver/pub_semver.dart';
 
 import 'windows_catalog.dart';
+
+export 'windows_catalog.dart' show parseTag, newer;
 
 const executables = {
   'maprisma': 'maprisma.exe',
@@ -21,19 +23,6 @@ const executables = {
   'presets': 'Maprisma-Presets.exe',
   'wlan-monitor': 'Maprisma-WLAN-Monitor.exe',
 };
-
-Version? parseTag(String value) {
-  try {
-    return Version.parse(value.replaceFirst(RegExp('^v'), '').split('+').first);
-  } on FormatException {
-    return null;
-  }
-}
-
-bool newer(String candidate, String current) {
-  final next = parseTag(candidate), old = parseTag(current);
-  return next != null && old != null && next > old;
-}
 
 typedef Download = Future<String> Function(
   String repo,
@@ -65,16 +54,11 @@ Future<String> downloadRelease(
 
   try {
     // Always recheck the selected release online before installing, even for cached rows.
-    final metadata = await get(
-      Uri.https('api.github.com', '/repos/maprisma/$repo/releases/latest'),
-    );
-    final data = jsonDecode(
-      await metadata
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 15)),
-    ) as Map;
-    if (windowsAsset(repo, data) != release || parseTag(release.tag) == null) {
+    final data = await latestWindowsRelease(
+      client,
+      repo,
+    ).timeout(const Duration(seconds: 30));
+    if (windowsAsset(repo, data) != release) {
       throw const FormatException('Release changed');
     }
     final asset = (data['assets'] as List).whereType<Map>().singleWhere(
@@ -231,7 +215,15 @@ class ManagedApps {
           info['repo'] == repo &&
           info['tag'] is String &&
           parseTag(info['tag']) != null) {
-        return info['tag'];
+        final receiptTag = info['tag'] as String;
+        final version = readInstalledAppVersion(
+          fallback: receiptTag,
+          executable: p.join(dir.path, executables[repo]!),
+        );
+        final actual = parseTag(version);
+        return actual == null || actual == parseTag(receiptTag)
+            ? receiptTag
+            : 'v$actual';
       }
     } on FileSystemException {
       return null;
@@ -293,6 +285,9 @@ class ManagedApps {
       }
       File(p.join(stage.path, marker))
           .writeAsStringSync(jsonEncode({'repo': repo, 'tag': release.tag}));
+      if (_receipt(stage, repo) != release.tag) {
+        throw const FormatException('Package version does not match release');
+      }
       _activate(repo, previous, stage);
     } finally {
       if (work.existsSync()) work.deleteSync(recursive: true);

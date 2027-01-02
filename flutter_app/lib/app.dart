@@ -21,6 +21,16 @@ import 'skin.dart';
 import 'theme.dart';
 import 'window.dart';
 
+Updater settingsUpdater() => Updater(
+  UpdateApp(
+    id: 'settings',
+    repo: 'maprisma/settings',
+    assetPrefix: 'Maprisma-Settings',
+    version: Platform.isWindows ? readInstalledAppVersion(fallback: coreVersion) : coreVersion,
+  ),
+  language: currentLanguage,
+);
+
 /// Maprisma Settings' (formerly Maprisma Manager) window: the list page in the desktop's colours (`desktop.look`, read as
 /// Maprisma Launcher reads them).
 class ManagerApp extends StatefulWidget {
@@ -110,16 +120,7 @@ class _ManagerAppState extends State<ManagerApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _esc.attach();
     _ownsUpdater = widget.updater == null;
-    _updater = widget.updater ??
-        Updater(
-          UpdateApp(
-            id: 'settings',
-            repo: 'maprisma/settings',
-            assetPrefix: 'Maprisma-Settings',
-            version: coreVersion,
-          ),
-          language: currentLanguage,
-        );
+    _updater = widget.updater ?? settingsUpdater();
     if (widget.startUpdater && !Platform.environment.containsKey('FLUTTER_TEST')) {
       unawaited(_updater.start());
     }

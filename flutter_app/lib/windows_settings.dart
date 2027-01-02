@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:maprisma_ui/settings.dart' show WindowsTrayClient, WindowsTraySettingsItems;
+import 'package:maprisma_ui/update.dart' show Updater, UpdateHeaderButton, UpdateSettingsSection;
+import 'app.dart' show settingsUpdater;
 import 'window.dart' show AppWindow;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -223,7 +225,9 @@ class WindowsSettings extends StatefulWidget {
   const WindowsSettings({
     super.key,
     this.page,
-    this.fetch = loadCatalog,
+    this.fetch,
+    this.updater,
+    this.startUpdater = false,
     this.createManager = ManagedApps.local,
     this.open = launchUrl,
     this.readPower = powerInfo,
@@ -238,7 +242,9 @@ class WindowsSettings extends StatefulWidget {
   final Future<Map> Function([String?]) readPower;
   final String? page;
   final ManagedApps? Function() createManager;
-  final Future<Catalog> Function() fetch;
+  final Future<Catalog> Function()? fetch;
+  final Updater? updater;
+  final bool startUpdater;
   final Future<bool> Function(Uri) open;
   final WindowsThemeLibrary? themeLibrary;
   final WindowsThemePlatform themePlatform;
@@ -249,6 +255,10 @@ class WindowsSettings extends StatefulWidget {
 
 class _WindowsSettingsState extends State<WindowsSettings>
     with WidgetsBindingObserver {
+  late final Updater _updater;
+  Future<Catalog> _fetch({bool force = false}) =>
+      widget.fetch?.call() ?? loadCatalog(force: force);
+
   DesktopLayouts? desktopLayouts;
   int section = 0;
   bool get apps => section == 1;
@@ -1275,6 +1285,36 @@ class _WindowsSettingsState extends State<WindowsSettings>
     );
   }
 
+  Future<void> _showSettingsUpdates(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => Dialog(
+      child: SizedBox(
+        width: 580,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              UpdateSettingsSection(
+                updater: _updater,
+                language: t('en', 'de'),
+                title: t('Maprisma Settings updates', 'Updates für Maprisma Settings'),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(t('Close', 'Schließen')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget header(BuildContext context, bool wide) => Row(
     children: [
       Expanded(
@@ -1304,6 +1344,20 @@ class _WindowsSettingsState extends State<WindowsSettings>
                   ],
                 ),
               ),
+      ),
+      AbsorbPointer(
+        absorbing: busy != null,
+        child: UpdateHeaderButton(
+          updater: _updater,
+          language: t('en', 'de'),
+          compact: true,
+          onOpenSettings: () => _showSettingsUpdates(context),
+        ),
+      ),
+      IconButton(
+        icon: const Icon(Icons.system_update_alt_outlined),
+        tooltip: t('Maprisma Settings updates', 'Updates für Maprisma Settings'),
+        onPressed: busy == null ? () => _showSettingsUpdates(context) : null,
       ),
       if (Platform.isWindows)
         IconButton(
@@ -1356,7 +1410,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
   void setupNotices(ManagedApps store) {
     final service = UpdateNotices(
       store,
-      widget.fetch,
+      _fetch,
       (names) async {
         if (!mounted) return false;
         final text = t(
@@ -1587,6 +1641,8 @@ class _WindowsSettingsState extends State<WindowsSettings>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     configureLanguage(t('en', 'de'));
+    _updater = widget.updater ?? settingsUpdater();
+    if (widget.startUpdater) unawaited(_updater.start());
     _jumpToPage(widget.page);
     if (widget.watchDesktopLayouts && Platform.isWindows) {
       desktopLayouts = DesktopLayouts(WindowsPresetStore.local());
@@ -1636,7 +1692,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
     final store = manager;
     if (store != null &&
         windowsApps.keys.any((repo) => store.installed(repo) != null)) {
-      overview = widget.fetch();
+      overview = _fetch();
     }
     if (store != null) {
       setupNotices(store);
@@ -1689,6 +1745,7 @@ class _WindowsSettingsState extends State<WindowsSettings>
   @override
   void dispose() {
     _themeSaveTimer?.cancel();
+    if (widget.updater == null) _updater.dispose();
     WidgetsBinding.instance.removeObserver(this);
     WindowsTrayClient.defaultClient.channel.setMethodCallHandler(null);
     if (notices != null) shellChannel.setMethodCallHandler(null);
@@ -1926,16 +1983,16 @@ class _WindowsSettingsState extends State<WindowsSettings>
                                     future: catalog,
                                     builder: (context, s) => IconButton(
                                       tooltip: t(
-                                        'Refresh (15 min cache)',
-                                        'Aktualisieren (15 Min. Cache)',
+                                        'Check for updates now',
+                                        'Jetzt nach Updates suchen',
                                       ),
                                       onPressed:
                                           s.connectionState ==
                                               ConnectionState.waiting
                                           ? null
-                                          : () => setState(
-                                              () => catalog = checkCatalog(),
-                                            ),
+                                          : () => setState(() {
+                                              catalog = checkCatalog(force: true);
+                                            }),
                                       icon: const Icon(Icons.refresh),
                                     ),
                                   ),
@@ -2140,10 +2197,10 @@ class _WindowsSettingsState extends State<WindowsSettings>
   String? busy;
   double progress = 0;
 
-  Future<Catalog> checkCatalog() async {
-    final first = overview;
+  Future<Catalog> checkCatalog({bool force = false}) async {
+    final first = force ? null : overview;
     overview = null;
-    final data = await (first ?? widget.fetch());
+    final data = await (first ?? _fetch(force: force));
     final store = manager;
     if (mounted && store != null && store.automatic) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
