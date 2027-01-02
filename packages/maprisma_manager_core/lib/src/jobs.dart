@@ -762,6 +762,7 @@ final class JobEngine {
     }
     final repos = release ? [comps.single.repo] : _repos(app, comps);
     final notes = <Map<String, dynamic>>[];
+    final target = r.kind == JobKind.update ? (r.job['options'] as Map)['tag'] as String? : null;
     for (final repo in repos) {
       final folder = ctx.repoFolder(repo);
       final input = app.inputs.firstWhere((i) => i.repo == repo, orElse: () => Input(repo));
@@ -773,6 +774,9 @@ final class JobEngine {
       if (!g.present) throw JobFailure('no_source', trf('{0} is missing', [folder]));
       if (!g.isRepo || g.head == null) throw JobFailure('no_source', '$folder: ${g.error ?? 'not a git repository with a commit'}');
       if (r.kind != JobKind.update) continue;
+      if (target != null && g.hasTrackedChanges != false) {
+        throw JobFailure('dirty', trf('uncommitted changes in {0}', [repo]));
+      }
       // The GitHub remote fetched first (the comparisons below then see what GitHub has now).
       final ghSlug = ctx.github.slugOf(input);
       final gh = ghSlug == null ? null : await githubRemote(ctx, folder, ghSlug, upstreamRemote: g.upstreamRemote);
@@ -803,6 +807,10 @@ final class JobEngine {
       _checkCancel(r);
     }
     if (notes.isNotEmpty) r.job['sources'] = notes;
+    // A detached update must never build an older checkout after a failed fetch.
+    if (target != null && (compareVersions(status.folderVersion(app), target) ?? -1) < 0) {
+      throw JobFailure('no_release', trf('{0} has no release {1}', [app.name, target]));
+    }
     // The inputs as they are built (after the pull).
     final inputs = <Map<String, dynamic>>[];
     for (final repo in repos) {
@@ -1176,12 +1184,19 @@ final class JobEngine {
     if (rel == null) throw JobFailure('no_release', tag == null ? trf('{0} has no release', [slug]) : trf('{0} has no release {1}', [slug, tag]));
     final relTag = rel['tag'];
     if (relTag is! String || !validTag(relTag)) throw JobFailure('no_release', tr('the release has no usable tag'));
+    if (tag != null && relTag != tag) {
+      throw JobFailure('no_release', trf('{0} has no release {1}', [slug, tag]));
+    }
     final asset = spec.asset(tagVersion(relTag));
     final assets = [for (final a in (rel['assets'] as List? ?? const [])) if (a is Map) a];
     final tar = assets.where((a) => a['name'] == asset).firstOrNull;
     final sum = assets.where((a) => a['name'] == '$asset.sha256').firstOrNull;
     if (tar == null || tar['url'] is! String) throw JobFailure('no_asset', trf('release {0} has no {1}', [relTag, asset]));
     if (sum == null || sum['url'] is! String) throw JobFailure('no_checksum', trf('release {0} has no {1}.sha256: not installed', [relTag, asset]));
+    final prefix = 'https://github.com/$slug/releases/download/$relTag/';
+    if (tar['url'] != '$prefix$asset' || sum['url'] != '$prefix$asset.sha256') {
+      throw JobFailure('no_asset', trf('release {0} has no {1}', [relTag, asset]));
+    }
     r.log.note(trf('release {0} of {1}: {2} ({3} bytes)', [relTag, slug, asset, tar['size'] ?? '?']));
     final dir = p.join(ctx.github.downloads, slug.replaceAll('/', '_'), relTag);
     Directory(dir).createSync(recursive: true);

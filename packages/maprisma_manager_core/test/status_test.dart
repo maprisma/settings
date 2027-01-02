@@ -132,6 +132,23 @@ void main() {
       expect(a['updates']['sourceReasons'], contains('maprisma-launcher-applet: not in the receipt'));
     });
 
+    test('old Rust receipts use the manifest at build time, even after a source update', () async {
+      w.install('wlan');
+      final dir = w.repo('maprisma-wlan-monitor');
+      final manifest = File(p.join(dir, 'Cargo.toml'))..writeAsStringSync('version = "1.2.3"');
+      w.git(dir, ['add', 'Cargo.toml']);
+      w.git(dir, ['commit', '-qm', 'version']);
+      receipt({
+        'id': 'wlan',
+        'at': '2026-11-09T10:00:00Z',
+        'inputs': [{'repo': 'maprisma-wlan-monitor', 'commit': w.head('maprisma-wlan-monitor'), 'dirty': false}],
+      });
+      manifest.writeAsStringSync('version = "1.2.4"');
+      final a = appOf(await list(), 'wlan');
+      expect(a['versions']['installed'], '1.2.3');
+      expect(a['versions']['folder'], '1.2.4');
+    });
+
     test('a matching receipt: build known, folder same', () async {
       w.install('wlan');
       w.repo('maprisma-wlan-monitor');

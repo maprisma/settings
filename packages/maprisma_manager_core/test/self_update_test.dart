@@ -95,7 +95,7 @@ void main() {
     File(p.join(_repoRoot, 'tools/install-local')).copySync(p.join(repo, 'tools/real-install-local'));
     File(p.join(_repoRoot, 'tools/self-update')).copySync(p.join(repo, 'tools/self-update'));
     File(p.join(_repoRoot, 'tools/procs.sh')).copySync(p.join(repo, 'tools/procs.sh'));
-    for (final f in Directory(p.join(_repoRoot, 'packaging')).listSync().map((e) => p.basename(e.path))) {
+    for (final f in Directory(p.join(_repoRoot, 'packaging')).listSync().whereType<File>().map((e) => p.basename(e.path))) {
       w.writeFile(p.join(repo, 'packaging', f), File(p.join(_repoRoot, 'packaging', f)).readAsStringSync());
     }
   });
@@ -191,6 +191,30 @@ void main() {
     }
     expect(fds.existsSync(), isTrue, reason: 'the tray was not started');
     expect(fds.readAsStringSync(), isNot(contains('self-update/lock')));
+  });
+
+  test('managed Settings update prompts for close and only the helper relaunches the new build', () async {
+    w.fake('notify-send', r'echo "$*" >> "$HOME/.mm-test/notifications"');
+    final spec = p.join(repo, 'flutter_app/pubspec.yaml');
+    w.writeFile(spec, 'version: 0.1.1+1\n');
+    w.git(repo, ['add', '.']);
+    w.git(repo, ['commit', '-qm', 'build 1']);
+    final c = core(extra: {'MAPRISMA_UPDATE_FROM_APP': 'settings', 'MAPRISMA_UPDATE_TARGET': '0.1.2'});
+    expect((await run(c, 'install'))['state'], 'succeeded');
+    w.writeFile(spec, 'version: 0.1.2+2\n');
+    w.git(repo, ['commit', '-qam', 'build 2']);
+    File(p.join(ctl, 'build')).writeAsStringSync('2');
+    w.process(424242, exe: p.join(lib(), 'maprisma-settings'), start: 777);
+    final output = File(p.join(ctl, 'output')).openWrite();
+    final code = await runCli(['update', 'settings'], service: c, out: output);
+    await output.close();
+    final job = (await c.call('jobs.list', {'app': 'settings'}))['jobs'].first as Map;
+    expect(code, 0, reason: File(p.join(ctl, 'output')).readAsStringSync());
+    expect(File(p.join(ctl, 'notifications')).readAsStringSync(), contains('close Maprisma Settings'));
+    expect(File(p.join(ctl, 'started')).existsSync(), isFalse);
+    Directory(p.join(w.proc, '424242')).deleteSync(recursive: true);
+    expect(await waitStatus(job['id'] as String, (s) => s == 'done' || s.startsWith('failed')), 'done');
+    expect(File(p.join(ctl, 'started')).readAsLinesSync(), ['started build 2']);
   });
 
   test('with a Manager window: the job ends, the helper waits for it to quit, swaps, starts the new one, which is ready', () async {

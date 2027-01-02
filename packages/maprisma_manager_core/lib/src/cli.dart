@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'ai/ask_ai.dart' show helperDestination, helperForwardingWarning;
+import 'catalog.dart';
 import 'compat.dart' show sanitizeCompatText;
 import 'context.dart';
 import 'core.dart';
-import 'jobs.dart' show SelfUpdateBar, finishSelfUpdate;
+import 'github.dart' show compareVersions;
+import 'translations.dart' show tr, trf;
+import 'jobs.dart' show SelfUpdateBar, finishSelfUpdate, pendingSelfUpdate;
 
 const usage = '''usage: maprisma-settings-core status [--json] [--desktop cosmic|kde|other] [<id>]
        maprisma-settings-core sources [--json]
@@ -88,7 +91,9 @@ Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String
   }
   final CoreService core;
   try {
-    core = service ?? CoreService(environment: Platform.environment);
+    core = service ?? CoreService(environment: {...Platform.environment}
+      ..remove('MAPRISMA_UPDATE_FROM_APP')
+      ..remove('MAPRISMA_UPDATE_TARGET'));
   } on StateError catch (e) {
     stderr.writeln(e.message);
     return 1;
@@ -232,6 +237,13 @@ Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String
           }
         }
       case [final kind, final id] when ['install', 'update', 'reinstall'].contains(kind):
+        final env = service?.ctx.environment ?? Platform.environment;
+        if (kind == 'update' && env.containsKey('MAPRISMA_UPDATE_FROM_APP')) {
+          if (env['MAPRISMA_UPDATE_FROM_APP'] != id || source != null || force) {
+            throw RouteError('bad_params', 'MAPRISMA_UPDATE_FROM_APP');
+          }
+          return await _updateFromApp(core, sink, id, env['MAPRISMA_UPDATE_TARGET']);
+        }
         return await _runJob(core, sink, {'app': id, 'kind': kind, 'options': {if (force) 'force': true, 'source': ?source}});
       case ['icon', final id]:
         final r = reset ? await core.call('icons.reset', {'app': id}) : await core.call('icons.get', {'app': id, 'query': search ?? '', 'limit': 40});
@@ -324,9 +336,95 @@ Future<int> runCli(List<String> args, {CoreService? service, IOSink? out, String
   }
 }
 
+/// The calling window may be stopped by its own installer. The detached CLI
+/// owns the job, its notifications and the restart, even after the caller exits.
+Future<int> _updateFromApp(CoreService core, IOSink sink, String id, String? target) async {
+  final app = findApp(id);
+  if (app == null) throw RouteError('not_found', trf('no app {0}', [id]));
+  Future<void> notify(String message) async {
+    if (core.ctx.runner.which('notify-send') == null) return;
+    try {
+      await core.ctx.runner.run([
+        'notify-send', '--app-name=Maprisma Settings', '--icon=com.maprisma.Settings',
+        '--', app.name, const HtmlEscape().convert(message),
+      ], timeout: const Duration(seconds: 5));
+    } on Object {
+      // Notifications are optional on headless desktops.
+    }
+  }
+
+  try {
+    if (target == null || !RegExp(r'^\d{1,9}\.\d{1,9}\.\d{1,9}$').hasMatch(target)) {
+      throw RouteError('bad_params', 'MAPRISMA_UPDATE_TARGET');
+    }
+    final status = (await core.call('apps.get', {'id': id}))['app'] as Map;
+    final receipt = status['build']?['receipt'] as Map?;
+    if (receipt == null || status['state'] == 'absent') throw RouteError('not_installed', tr('not installed'));
+    if (status['repair'] == true) throw RouteError('repair', tr('needs Repair first'));
+    final installed = (status['versions']['installed'] ?? receipt['version']) as String?;
+    final comparison = compareVersions(installed, target);
+    if (comparison == null) throw RouteError('unknown_version', trf('version "{0}" is not a plain version', [installed ?? tr('unknown')]));
+    if (comparison >= 0) {
+      await notify(tr('already up to date'));
+      return 0;
+    }
+    final release = id != selfApp && (receipt['source']?['kind'] == 'release' || app.version.pacman != null);
+    // 'open' means there is an executable. A running tray or background
+    // service alone is not a window to restore.
+    var reopen = false;
+    if (id != selfApp && status['open'] == true && app.open != null) {
+      final command = app.open!;
+      final executable = File(core.ctx.paths.expand(command.first)).resolveSymbolicLinksSync();
+      reopen = (status['processes'] as List).any((process) =>
+          process['exe'] == executable && (!command.contains('--window') || (process['argv'] as List).contains('--window')));
+    }
+    await notify('${tr('Updating')} · $target');
+    final (:job, :code) = await _runJobResult(core, sink, {
+      'app': id,
+      'kind': release ? 'release' : 'update',
+      'options': {'tag': 'v$target'},
+    });
+    final result = job['result'] as Map;
+    if (code != 0) {
+      await notify(trf('self-update failed: {0}', [result['message'] ?? result['code'] ?? tr('failed')]));
+      return code;
+    }
+    if (result['restart'] == true) {
+      // The helper is detached and may not have written its pid yet.
+      // It waits for the current Settings window and does its own restart.
+      var pending = pendingSelfUpdate(core.ctx.paths);
+      for (var i = 0; i < 10 && pending == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        pending = pendingSelfUpdate(core.ctx.paths);
+      }
+      await notify(trf('the update {0} of Maprisma Settings waits to be put in place (helper pid {1}): close Maprisma Settings to finish it',
+          [job['id'], pending?.pid ?? '…']));
+    } else {
+      final after = (await core.call('apps.get', {'id': id}))['app'] as Map;
+      final version = (after['versions']['installed'] ?? after['build']?['receipt']?['version']) as String?;
+      if ((compareVersions(version, target) ?? -1) < 0) {
+        throw RouteError('verify_failed', trf('Release {0} is newer (installed {1})', [target, version ?? tr('unknown')]));
+      }
+      if (result['up_to_date'] == true) {
+        await notify(tr('already up to date'));
+      } else {
+        if (reopen) await core.call('apps.open', {'id': id});
+        await notify('${tr('Update')} · ${tr('done')}');
+      }
+    }
+    return 0;
+  } on RouteError catch (e) {
+    await notify(trf('self-update failed: {0}', [e.message ?? e.code]));
+    rethrow;
+  }
+}
+
 /// Starts a job, prints its output as it comes, Ctrl-C cancels (refused in the commit phase).
 /// Exit code: 0 done, 1 failed, 130 cancelled.
-Future<int> _runJob(CoreService core, IOSink sink, Map<String, dynamic> params) async {
+Future<int> _runJob(CoreService core, IOSink sink, Map<String, dynamic> params) async =>
+    (await _runJobResult(core, sink, params)).code;
+
+Future<({int code, Map<String, dynamic> job})> _runJobResult(CoreService core, IOSink sink, Map<String, dynamic> params) async {
   final started = await core.call('jobs.start', params);
   final id = started['id'] as String;
   final lines = core.jobs.lines(id)!.listen(sink.writeln);
@@ -354,12 +452,12 @@ Future<int> _runJob(CoreService core, IOSink sink, Map<String, dynamic> params) 
       sink.writeln('The new build is staged and checked: close Maprisma Settings (pid ${(su['waitFor'] as List?)?.join(', ')}) to finish; '
           'the helper swaps it in and starts it again (log: ${su['log']})');
     }
-    return 0;
+    return (code: 0, job: job);
   }
   sink.writeln('${job['kind']} ${job['app']}: ${job['state']} (${result['code']}${result['message'] == null ? '' : ': ${result['message']}'})'
       '${result['repair'] == true ? '. Repair: maprisma-settings-core reinstall ${job['app']}' : ''}');
   sink.writeln('log: ${job['log']}');
-  return job['state'] == 'cancelled' ? 130 : 1;
+  return (code: job['state'] == 'cancelled' ? 130 : 1, job: job);
 }
 
 /// The human view of icons.get.

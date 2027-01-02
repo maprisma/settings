@@ -31,7 +31,9 @@ const ghApp = AppEntry(
       ],
     ),
   ],
-  version: VersionSource(installedJson: '{data}/mm-gh/version.json'),
+  version: VersionSource(installedJson: '{data}/mm-gh/version.json', folderFile: 'version', folderPattern: r'^([0-9.]+)'),
+  open: ['{bin}/mm-gh-daemon'],
+  processes: [ProcessMatch(MatchKind.exe, '{bin}/mm-gh-daemon')],
   release: ReleaseSpec(
     tarball: 'mm-gh-{version}-x86_64.tar.gz',
     component: 'main',
@@ -82,6 +84,8 @@ void main() {
     // "GitHub": a bare repo with install.sh and tools/install-local
     final seed = w.repo('seed-mm-gh');
     w.writeFile(p.join(seed, 'install.sh'), installSh, mode: '755');
+    w.writeFile(p.join(seed, 'version'), '0.0.1');
+    w.fake('notify-send', r'echo "$*" >> "$HOME/notifications"');
     w.writeFile(p.join(seed, 'tools/install-local'), installLocal, mode: '755');
     w.git(seed, ['add', '.']);
     w.git(seed, ['commit', '-q', '-m', 'installers']);
@@ -102,8 +106,15 @@ void main() {
 
   Map<String, String> env() => w.env(extra: {'PATH': '${w.fakeBin}:/usr/bin:/bin', 'MAPRISMA_MANAGER_PROC': '/proc'});
 
-  CoreService core() {
-    final c = CoreService(environment: env(), uid: currentUid())..followPanel = (_) async => {'panel': null, 'note': 'test'};
+  CoreService core({String? target}) {
+    final c = CoreService(environment: {
+      ...env(),
+      if (target != null) ...{
+        'MAPRISMA_UPDATE_FROM_APP': 'ghfake',
+        'MAPRISMA_UPDATE_TARGET': target,
+        'MAPRISMA_MANAGER_PROC': w.proc,
+      },
+    }, uid: currentUid())..followPanel = (_) async => {'panel': null, 'note': 'test'};
     c.ctx.cloneUrlFor = (slug) => slug == _slug ? github : '/nowhere/$slug.git';
     c.ctx.github.http = (uri) async {
       final path = uri.path.substring(1);
@@ -140,7 +151,7 @@ void main() {
   /// A release tarball (and, unless [sum] is false, its .sha256; [wrong] makes it lie).
   String makeRelease(String version, {bool sum = true, bool wrong = false}) {
     final stage = Directory(p.join(w.dir, 'stage-$version', 'mm-gh'))..createSync(recursive: true);
-    w.writeFile(p.join(stage.path, 'mm-gh-daemon'), '#!/bin/sh\necho release $version\n', mode: '755');
+    w.writeFile(p.join(stage.path, 'mm-gh-daemon'), '#!/bin/sh\necho release $version >> "\$HOME/reopened"\n', mode: '755');
     w.writeFile(p.join(stage.path, 'version.json'), '{"version":"$version"}');
     final name = 'mm-gh-$version-x86_64.tar.gz';
     final r = Process.runSync('/usr/bin/tar', ['-czf', p.join(assets, name), '-C', p.dirname(stage.path), 'mm-gh']);
@@ -158,6 +169,74 @@ void main() {
     };
     return hash;
   }
+
+  Future<int> updateFromApp(String target) async {
+    final sink = File(p.join(w.home, 'output')).openWrite();
+    try {
+      return await runCli(['update', 'ghfake'], service: core(target: target), out: sink);
+    } finally {
+      await sink.close();
+    }
+  }
+
+  test('managed update preserves release source, pins the tag and restarts the running app', () async {
+    makeRelease('0.2.0');
+    expect((await run(core(), 'release'))['state'], 'succeeded');
+    w.process(400001, exe: p.join(w.paths.bin, 'mm-gh-daemon'), uid: currentUid()!);
+    makeRelease('0.3.0');
+    expect(await updateFromApp('0.3.0'), 0, reason: File(p.join(w.home, 'output')).readAsStringSync());
+    expect(calls, contains('repos/$_slug/releases/tags/v0.3.0'));
+    expect(readReceipt(w.paths, 'ghfake').receipt!.source?['tag'], 'v0.3.0');
+    final opened = File(p.join(w.home, 'reopened'));
+    for (var i = 0; i < 50 && !opened.existsSync(); ++i) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(opened.readAsLinesSync(), ['release 0.3.0']);
+    expect(File(p.join(w.home, 'notifications')).readAsStringSync(), contains('done'));
+    // A second click from an out-of-date window must not downgrade the installed app.
+    calls.clear();
+    expect(await updateFromApp('0.2.0'), 0);
+    expect(calls, isEmpty);
+    expect(opened.readAsLinesSync(), hasLength(1));
+  });
+
+  test('managed update rejects a substituted release URL and never relaunches on failure', () async {
+    makeRelease('0.2.0');
+    expect((await run(core(), 'release'))['state'], 'succeeded');
+    w.process(400001, exe: p.join(w.paths.bin, 'mm-gh-daemon'), uid: currentUid()!);
+    makeRelease('0.3.0');
+    release['assets'][1]['browser_download_url'] = 'https://other.invalid/file.sha256';
+    expect(await updateFromApp('0.3.0'), 1);
+    expect(File(p.join(w.home, 'notifications')).readAsStringSync(), contains('self-update failed'));
+    expect(readReceipt(w.paths, 'ghfake').receipt!.source?['tag'], 'v0.2.0');
+    expect(File(p.join(w.home, 'reopened')).existsSync(), isFalse);
+  });
+
+  test('managed folder update fast-forwards and verifies the installed version without opening a closed window', () async {
+    expect((await run(core(), 'install'))['state'], 'succeeded');
+    final other = p.join(w.dir, 'other');
+    w.git(w.dir, ['clone', '-q', github, other]);
+    w.writeFile(p.join(other, 'version'), '0.0.2');
+    w.writeFile(p.join(other, 'install.sh'), installSh.replaceAll('0.0.1', '0.0.2'), mode: '755');
+    w.git(other, ['commit', '-qam', 'build 2']);
+    w.git(other, ['push', '-q', 'origin', 'main']);
+    expect(await updateFromApp('0.0.2'), 0, reason: File(p.join(w.home, 'output')).readAsStringSync());
+    expect(readReceipt(w.paths, 'ghfake').receipt!.version, '0.0.2');
+    expect(readReceipt(w.paths, 'ghfake').receipt!.fromRelease, isFalse);
+    expect(File(p.join(w.home, 'reopened')).existsSync(), isFalse);
+  });
+
+  test('managed folder update rejects older sources, dirty worktrees and malformed requests', () async {
+    expect((await run(core(), 'install'))['state'], 'succeeded');
+    final output = File(p.join(w.home, 'output'));
+    expect(await updateFromApp('0.0.2'), 1);
+    expect(output.readAsStringSync(), contains('no_release'));
+    File(p.join(folder(), 'version')).writeAsStringSync('0.0.2');
+    expect(await updateFromApp('0.0.2'), 1);
+    expect(output.readAsStringSync(), contains('dirty'));
+    expect(await updateFromApp('../abc'), 1);
+    expect(readReceipt(w.paths, 'ghfake').receipt!.version, '0.0.1');
+  });
 
   test('install with the folder missing: cloned from GitHub (logged), then built; receipt says folder', () async {
     final c = core();

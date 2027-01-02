@@ -169,6 +169,16 @@ final class StatusReader {
     }
   }
 
+  Future<String?> _builtVersion(AppEntry app, Receipt? receipt) async {
+    if (receipt == null || app.version.folderFile != 'Cargo.toml') return null;
+    if (receipt.version != null) return receipt.version;
+    final input = receipt.input(app.mainInput.repo);
+    if (input == null || input.dirty || input.commit == null) return null;
+    final manifest = await ctx.git.cargoManifestAt(ctx.repoFolder(input.repo), input.commit!);
+    if (manifest == null) return null;
+    return RegExp(app.version.folderPattern!, multiLine: true).firstMatch(manifest)?.group(1);
+  }
+
   String? bundleVersion(AppEntry app) {
     final f = app.version.installedJson;
     if (f == null) return null;
@@ -339,7 +349,7 @@ final class StatusReader {
       }
     }
     final pkgVersion = components.map((c) => c.packageVersion).whereType<String>().firstOrNull;
-    final installedVersion = pkgVersion ?? bundleVersion(app);
+    final installedVersion = pkgVersion ?? bundleVersion(app) ?? (installedAtAll ? await _builtVersion(app, receipt) : null);
     final fVersion = folderVersion(app);
     if (receipt == null && installedAtAll && installedVersion != null && fVersion != null) {
       final cmp = compareVersions(fVersion, installedVersion);

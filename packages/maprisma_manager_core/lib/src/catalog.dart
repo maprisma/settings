@@ -17,6 +17,7 @@ const _kde = {DesktopId.kde};
 const _hyprland = {DesktopId.hyprland};
 const _c = 'io.github.ubruckhaus.CosmicMaprisma';
 
+const _cargoVersion = VersionSource(folderFile: 'Cargo.toml', folderPattern: r'^version\s*=\s*"([0-9.]+)"');
 const _gtkIconCache = Prerequisite('gtk-update-icon-cache', optional: true);
 const _desktopDb = Prerequisite('update-desktop-database', optional: true);
 
@@ -57,6 +58,7 @@ AppEntry buildRustAppletEntry({
     id: id,
     name: name,
     kind: 'rust',
+    version: _cargoVersion,
     appIcon: appIcon,
     desktops: desktops,
     open: ['{bin}/$binary', '--window'],
@@ -209,6 +211,8 @@ final List<AppEntry> builtinCatalog = [
   // --- control: maprisma-applet ------------------------------------------------------------
   const AppEntry(
     id: 'control',
+    version: _cargoVersion,
+    open: ['{bin}/maprisma-applet', '--window'],
     appIcon: 'com.maprisma.Maprisma',
     name: 'Maprisma Control',
     kind: 'rust',
@@ -784,6 +788,17 @@ final List<AppEntry> builtinCatalog = [
 
   // --- the rust monitors -------------------------------------------------------------------
   _rustApp(
+    id: 'quick-starter',
+    name: 'Maprisma Quick Starter',
+    repo: 'maprisma-quick-starter',
+    github: 'maprisma/quick-starter',
+    suffix: 'QuickStarter',
+    binary: 'maprisma-quick-starter',
+    appIcon: 'maprisma-quick-starter',
+    scripts: const [],
+    morePaths: const [InstalledPath('{icons}/maprisma-quick-starter.svg', PathKind.file)],
+  ),
+  _rustApp(
     id: 'bluetooth',
     name: 'Maprisma Bluetooth Monitor',
     repo: 'maprisma-bluetooth-monitor',
@@ -915,6 +930,7 @@ final List<AppEntry> builtinCatalog = [
   // an SNI tray on KDE and Hyprland.
   const AppEntry(
     id: 'dictation',
+    version: _cargoVersion,
     name: 'Maprisma Dictation',
     kind: 'rust',
     appIcon: 'com.maprisma.Dictation',
@@ -977,6 +993,11 @@ final List<AppEntry> builtinCatalog = [
   // --- narrator ----------------------------------------------------------------------------
   const AppEntry(
     id: 'narrator',
+    version: VersionSource(
+      installedJson: '{data}/maprisma-narrator/settings/data/flutter_assets/version.json',
+      folderFile: 'settings/pubspec.yaml',
+      folderPattern: r'^version: *([0-9.]+)',
+    ),
     open: ['{bin}/maprisma-narrator'],
     name: 'Maprisma Narrator',
     kind: 'rust + flutter',
@@ -1055,6 +1076,11 @@ final List<AppEntry> builtinCatalog = [
   // --- video translator --------------------------------------------------------------------
   const AppEntry(
     id: 'video',
+    version: VersionSource(
+      installedJson: '{data}/maprisma-video-translator/app/data/flutter_assets/version.json',
+      folderFile: 'app/pubspec.yaml',
+      folderPattern: r'^version: *([0-9.]+)',
+    ),
     open: ['{bin}/maprisma-video-translator'],
     name: 'Maprisma Video Translator',
     kind: 'rust + flutter',

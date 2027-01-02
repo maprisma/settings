@@ -106,6 +106,13 @@ final class Git {
   Future<RunResult> _git(String folder, List<String> args, {Duration timeout = const Duration(seconds: 20)}) =>
       runner.run(['git', ..._readOnlyConfig, '-C', folder, ...args], extraEnv: _readOnlyEnv, timeout: timeout);
 
+  /// Recover versions for older Rust receipts that only recorded a clean commit.
+  Future<String?> cargoManifestAt(String folder, String commit) async {
+    if (!RegExp(r'^[0-9a-f]{40}([0-9a-f]{24})?$').hasMatch(commit)) return null;
+    final result = await _git(folder, ['cat-file', 'blob', '$commit:Cargo.toml']);
+    return result.ok ? result.stdout : null;
+  }
+
   /// Diverged histories compared by their files: [Relation.sameContent] when HEAD holds the very
   /// files of [ref]; [Relation.ahead] when an earlier commit of HEAD's (first-parent, up to
   /// [historyDepth] back) does, i.e. [ref] is a rewritten copy of older work (a public mirror)
