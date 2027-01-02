@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_manager/app.dart';
 import 'package:maprisma_manager/jobs_model.dart';
+import 'package:maprisma_manager/theme_effects.dart';
 import 'package:maprisma_manager_core/maprisma_manager_core.dart';
 
 void main() {
@@ -167,6 +168,52 @@ void main() {
         'slug': 'cloud',
         'path': '/nonexistent/coast.png',
       });
+    },
+  );
+
+  testWidgets(
+    'Theme effects validate color input and cancel without changing stored values',
+    (tester) async {
+      final data = {
+        'name': 'Summer',
+        'in_use': false,
+        'look': {'text_color': '#333333'},
+        'caps': ['mono_font', 'blur'],
+        'fonts': {
+          'mono_font': ['Example'],
+        },
+        'text_color': {'theme': '#ffffff', 'background': '#111111'},
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => TextButton(
+                onPressed: () => showDialog<Map<String, dynamic>>(
+                  context: ctx,
+                  builder: (_) => ThemeEffects(data: data),
+                ),
+                child: const Text('Edit'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'abc');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect((data['look'] as Map)['text_color'], '#333333');
     },
   );
 }

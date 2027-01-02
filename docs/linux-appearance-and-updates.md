@@ -6,6 +6,8 @@ Open **Overview** from System or press **Ctrl+K** and type the page name. You ca
 
 Go to **Theme → Discover Omarchy themes**. The gallery initially lists the full catalog. Scroll or search for a name, author or tag. **Download** adds a theme to your Maprisma library. Close the gallery, select its card and choose **Apply theme**. The catalog and previews are fetched from the Omarchy CDN. Downloads use the GitHub revision listed in the catalog.
 
+Use the text icon beside a theme to preview text contrast and change its fonts or blur where supported. Reset clears overrides when you save. Use the slideshow icon on Wallpaper to select a rotation interval from 5 to 120 minutes, or turn it off. Automatic rotation uses the Maprisma Theme applet.
+
 Choose **Wallpaper** from a theme or in the sidebar. Click a picture for a larger preview. Use the wallpaper icon to set the picture. For another theme, this saves your choice for its next application. To switch immediately, open the picture menu and select **Apply theme and wallpaper**.
 
 You can import files, paste pictures, search Wallhaven, create a theme from a picture, or hide and restore pictures. For deletable images, removal asks for confirmation and offers Undo. Workspace assignments are shared with Maprisma Theme. Run its applet for automatic switching. Desktop integration depends on the active desktop and its available helpers.

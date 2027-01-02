@@ -2383,7 +2383,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} plugin updates available · {1} could not be checked",
     "{0} updated but could not be reopened": "{0} updated but could not be reopened",
-    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% used · {1} used · {2} available on mounted volumes"
+    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% used · {1} used · {2} available on mounted volumes",
+    "Font & effects…": "Font & effects…",
+    "Font & effects · {0}": "Font & effects · {0}",
+    "Blur": "Blur",
+    "No blur": "No blur",
+    "Blur strength {0} of 15": "Blur strength {0} of 15",
+    "Wallpaper slideshow": "Wallpaper slideshow",
+    "Requires the Maprisma Theme applet": "Requires the Maprisma Theme applet"
   },
   "de": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} Byte Ausgabe ausgelassen]\n",
@@ -4768,7 +4775,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} Plugin-Updates verfügbar · {1} ungeprüft",
     "{0} updated but could not be reopened": "{0} aktualisiert, erneutes Öffnen fehlgeschlagen",
-    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% belegt · {1} belegt · {2} verfügbar auf eingehängten Volumes"
+    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% belegt · {1} belegt · {2} verfügbar auf eingehängten Volumes",
+    "Font & effects…": "Schrift und Effekte…",
+    "Font & effects · {0}": "Schrift und Effekte · {0}",
+    "Blur": "Unschärfe",
+    "No blur": "Keine Unschärfe",
+    "Blur strength {0} of 15": "Unschärfestärke {0} von 15",
+    "Wallpaper slideshow": "Hintergrund-Diashow",
+    "Requires the Maprisma Theme applet": "Benötigt das Maprisma Theme-Applet"
   },
   "fr": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} octets de sortie omis]\n",
@@ -7153,7 +7167,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} mises à jour d’extensions · {1} non vérifiées",
     "{0} updated but could not be reopened": "{0} mis à jour, réouverture impossible",
-    "{0}% used · {1} used · {2} available on mounted volumes": "{0} % utilisés · {1} utilisés · {2} disponibles sur les volumes montés"
+    "{0}% used · {1} used · {2} available on mounted volumes": "{0} % utilisés · {1} utilisés · {2} disponibles sur les volumes montés",
+    "Font & effects…": "Police et effets…",
+    "Font & effects · {0}": "Police et effets · {0}",
+    "Blur": "Flou",
+    "No blur": "Sans flou",
+    "Blur strength {0} of 15": "Intensité du flou {0} sur 15",
+    "Wallpaper slideshow": "Diaporama de fonds d’écran",
+    "Requires the Maprisma Theme applet": "Nécessite l’applet Maprisma Theme"
   },
   "es": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de salida omitidos]\n",
@@ -9538,7 +9559,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} actualizaciones de complementos · {1} sin verificar",
     "{0} updated but could not be reopened": "Se actualizó {0}, pero no se pudo reabrir",
-    "{0}% used · {1} used · {2} available on mounted volumes": "{0} % usado · {1} usados · {2} disponibles en volúmenes montados"
+    "{0}% used · {1} used · {2} available on mounted volumes": "{0} % usado · {1} usados · {2} disponibles en volúmenes montados",
+    "Font & effects…": "Fuente y efectos…",
+    "Font & effects · {0}": "Fuente y efectos · {0}",
+    "Blur": "Desenfoque",
+    "No blur": "Sin desenfoque",
+    "Blur strength {0} of 15": "Intensidad del desenfoque {0} de 15",
+    "Wallpaper slideshow": "Presentación de fondos",
+    "Requires the Maprisma Theme applet": "Requiere el applet Maprisma Theme"
   },
   "it": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} byte di output omessi]\n",
@@ -11923,7 +11951,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} aggiornamenti plugin · {1} non verificati",
     "{0} updated but could not be reopened": "{0} aggiornato, impossibile riaprirlo",
-    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% usato · {1} usati · {2} disponibili sui volumi montati"
+    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% usato · {1} usati · {2} disponibili sui volumi montati",
+    "Font & effects…": "Carattere ed effetti…",
+    "Font & effects · {0}": "Carattere ed effetti · {0}",
+    "Blur": "Sfocatura",
+    "No blur": "Nessuna sfocatura",
+    "Blur strength {0} of 15": "Intensità sfocatura {0} su 15",
+    "Wallpaper slideshow": "Presentazione sfondi",
+    "Requires the Maprisma Theme applet": "Richiede l’applet Maprisma Theme"
   },
   "pt": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes de saída omitidos]\n",
@@ -14308,7 +14343,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} atualizações de plugins · {1} não verificados",
     "{0} updated but could not be reopened": "{0} atualizado, mas não foi possível reabrir",
-    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% usado · {1} usados · {2} disponíveis nos volumes montados"
+    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% usado · {1} usados · {2} disponíveis nos volumes montados",
+    "Font & effects…": "Fonte e efeitos…",
+    "Font & effects · {0}": "Fonte e efeitos · {0}",
+    "Blur": "Desfoque",
+    "No blur": "Sem desfoque",
+    "Blur strength {0} of 15": "Intensidade do desfoque {0} de 15",
+    "Wallpaper slideshow": "Apresentação de fundos",
+    "Requires the Maprisma Theme applet": "Requer o applet Maprisma Theme"
   },
   "nl": {
     "\n» [{0} bytes of output left out]\n": "\n» [{0} bytes uitvoer weggelaten]\n",
@@ -16693,7 +16735,14 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} plug-inupdates · {1} niet gecontroleerd",
     "{0} updated but could not be reopened": "{0} bijgewerkt, maar niet heropend",
-    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% gebruikt · {1} gebruikt · {2} beschikbaar op aangekoppelde volumes"
+    "{0}% used · {1} used · {2} available on mounted volumes": "{0}% gebruikt · {1} gebruikt · {2} beschikbaar op aangekoppelde volumes",
+    "Font & effects…": "Lettertype en effecten…",
+    "Font & effects · {0}": "Lettertype en effecten · {0}",
+    "Blur": "Vervaging",
+    "No blur": "Geen vervaging",
+    "Blur strength {0} of 15": "Vervagingssterkte {0} van 15",
+    "Wallpaper slideshow": "Diavoorstelling van achtergronden",
+    "Requires the Maprisma Theme applet": "Vereist de Maprisma Theme-applet"
   },
   "pl": {
     "\n» [{0} bytes of output left out]\n": "\n» [Pominięto {0} bajtów danych]\n",
@@ -19078,6 +19127,13 @@ const catalogs = <String, Map<String, String>>{
     "{0} / {1}": "{0} / {1}",
     "{0} plugin updates available · {1} could not be checked": "{0} aktualizacji wtyczek · {1} niesprawdzonych",
     "{0} updated but could not be reopened": "Zaktualizowano {0}, ale ponowne otwarcie nie powiodło się",
-    "{0}% used · {1} used · {2} available on mounted volumes": "Zajęto {0}% · zajęte {1} · dostępne {2} na zamontowanych woluminach"
+    "{0}% used · {1} used · {2} available on mounted volumes": "Zajęto {0}% · zajęte {1} · dostępne {2} na zamontowanych woluminach",
+    "Font & effects…": "Czcionka i efekty…",
+    "Font & effects · {0}": "Czcionka i efekty · {0}",
+    "Blur": "Rozmycie",
+    "No blur": "Bez rozmycia",
+    "Blur strength {0} of 15": "Siła rozmycia {0} z 15",
+    "Wallpaper slideshow": "Pokaz slajdów tapet",
+    "Requires the Maprisma Theme applet": "Wymaga apletu Maprisma Theme"
   }
 };

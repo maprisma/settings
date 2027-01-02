@@ -806,5 +806,12 @@
   "{0} / {1}": "{0} / {1}",
   "{0} plugin updates available · {1} could not be checked": "{0} mises à jour d’extensions · {1} non vérifiées",
   "{0} updated but could not be reopened": "{0} mis à jour, réouverture impossible",
-  "{0}% used · {1} used · {2} available on mounted volumes": "{0} % utilisés · {1} utilisés · {2} disponibles sur les volumes montés"
+  "{0}% used · {1} used · {2} available on mounted volumes": "{0} % utilisés · {1} utilisés · {2} disponibles sur les volumes montés",
+  "Font & effects…": "Police et effets…",
+  "Font & effects · {0}": "Police et effets · {0}",
+  "Blur": "Flou",
+  "No blur": "Sans flou",
+  "Blur strength {0} of 15": "Intensité du flou {0} sur 15",
+  "Wallpaper slideshow": "Diaporama de fonds d’écran",
+  "Requires the Maprisma Theme applet": "Nécessite l’applet Maprisma Theme"
 }

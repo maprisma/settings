@@ -109,6 +109,36 @@ class _WallpaperPageState extends State<WallpaperPage>
     }
   }
 
+  Future<void> slideshow() async {
+    try {
+      final data = await widget.core('theme.slideshow');
+      if (!mounted) return;
+      final value = await showDialog<int>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(tr('Wallpaper slideshow')),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Text(tr('Requires the Maprisma Theme applet')),
+            ),
+            for (final n in [0, 5, 10, 15, 30, 60, 120])
+              ListTile(
+                title: Text(n == 0 ? tr('Off') : trf('{0} minutes', [n])),
+                selected: n == data['minutes'],
+                trailing: n == data['minutes'] ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(ctx, n),
+              ),
+          ],
+        ),
+      );
+      if (value != null && mounted)
+        await widget.core('theme.slideshow', {'minutes': value});
+    } on Object catch (e) {
+      message('$e');
+    }
+  }
+
   Future<void> pick() async {
     try {
       final files = await openFiles(
@@ -436,6 +466,11 @@ class _WallpaperPageState extends State<WallpaperPage>
           SettingsTitle(
             tr('Wallpaper'),
             trailing: [
+              IconButton(
+                tooltip: tr('Wallpaper slideshow'),
+                onPressed: busy ? null : slideshow,
+                icon: const Icon(Icons.slideshow),
+              ),
               IconButton(
                 tooltip: tr('Reload'),
                 onPressed: busy ? null : load,

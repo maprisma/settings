@@ -806,5 +806,12 @@
   "{0} / {1}": "{0} / {1}",
   "{0} plugin updates available · {1} could not be checked": "{0} aktualizacji wtyczek · {1} niesprawdzonych",
   "{0} updated but could not be reopened": "Zaktualizowano {0}, ale ponowne otwarcie nie powiodło się",
-  "{0}% used · {1} used · {2} available on mounted volumes": "Zajęto {0}% · zajęte {1} · dostępne {2} na zamontowanych woluminach"
+  "{0}% used · {1} used · {2} available on mounted volumes": "Zajęto {0}% · zajęte {1} · dostępne {2} na zamontowanych woluminach",
+  "Font & effects…": "Czcionka i efekty…",
+  "Font & effects · {0}": "Czcionka i efekty · {0}",
+  "Blur": "Rozmycie",
+  "No blur": "Bez rozmycia",
+  "Blur strength {0} of 15": "Siła rozmycia {0} z 15",
+  "Wallpaper slideshow": "Pokaz slajdów tapet",
+  "Requires the Maprisma Theme applet": "Wymaga apletu Maprisma Theme"
 }

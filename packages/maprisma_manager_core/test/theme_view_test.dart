@@ -129,6 +129,18 @@ void main() {
     await expectLater(core.call('theme.wallpapers.list', args), throwsA(isA<RouteError>()));
   });
 
+  test('per-theme effects and slideshow share Theme settings without exposing arbitrary preferences', () async {
+    w.writeFile(p.join(w.home,'.config/maprisma-theme/themes/summer/backgrounds/sky.png'), 'fixture');
+    final core = w.core(extra: {'MAPRISMA_THEME_DESKTOP': 'generic'});
+    expect((await core.call('theme.slideshow'))['minutes'], 0);
+    await core.call('theme.slideshow', {'minutes': 15});
+    expect((await core.call('theme.slideshow'))['minutes'], 15);
+    await expectLater(core.call('theme.slideshow', {'minutes': 2}), throwsA(isA<RouteError>()));
+    await expectLater(core.call('theme.settings.set', {'key': 'language', 'value': 'de'}), throwsA(isA<RouteError>()));
+    await core.call('theme.looks.set', {'slug': 'summer', 'look': {'text_color': '#ffaaaa'}});
+    expect((await core.call('theme.looks.get', {'slug': 'summer'}))['look']['text_color'], '#ffaaaa');
+  });
+
   test('MAPRISMA_THEME_CORE names another Theme core build', () async {
     fakeThemeCore(w);
     final other = p.join(w.dir, 'other-core');

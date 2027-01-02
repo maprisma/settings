@@ -14,6 +14,7 @@ import 'flip_picture.dart';
 import 'package:maprisma_ui/settings.dart';
 import 'theme.dart';
 import 'linux_gallery.dart';
+import 'theme_effects.dart';
 
 /// The Theme page: Maprisma Theme's themes in small (`theme.list`, through Theme's core) under a
 /// big preview of the selected one (pointer, click or arrow keys; else the one in use) with its
@@ -219,6 +220,23 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
       if (mounted) setState(() => applying = null);
     }
     await load();
+  }
+
+  Future<void> editEffects(String slug) async {
+    if (applying != null) return;
+    setState(() => applying = slug);
+    try {
+      final result = await widget.core('theme.looks.get', {'slug': slug});
+      if (!mounted) return;
+      final look = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => ThemeEffects(data: result));
+      if (!mounted || look == null) return;
+      await widget.core('theme.looks.set', {'slug': slug, 'look': look});
+      await load();
+    } on ServiceError catch (e) {
+      tellOn(this, failure(e));
+    } finally {
+      if (mounted) setState(() => applying = null);
+    }
   }
 
   Future<void> openTheme() async {
@@ -532,6 +550,8 @@ class ThemePageState extends State<ThemePage> with PageRefreshListener {
                   await showDialog<void>(context: context, builder: (_) => LinuxGallery(core: widget.core));
                   await load();
                 }),
+              if (big != null) IconButton(tooltip: tr('Font & effects…'), icon: const Icon(Icons.text_fields),
+                onPressed: applying == null ? () => editEffects(big['slug'] as String) : null),
               if (big != null) OutlinedButton.icon(icon: const Icon(Icons.wallpaper), label: Text(tr('Wallpaper')),
                 onPressed: applying == null ? () => widget.onWallpaper!(big['slug'] as String) : null),
             ]),

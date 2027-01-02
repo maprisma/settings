@@ -69,15 +69,27 @@ final class ThemeViewService {
     'wallpapers.hide', 'wallpapers.delete', 'wallpapers.undo_delete',
     'auto.workspace_wallpapers', 'auto.set_workspace_wallpaper',
     'wallhaven.search', 'wallhaven.thumb', 'wallhaven.add', 'wallhaven.preview',
+    'looks.get', 'looks.set', 'slideshow',
     'themes.favorite', 'custom.from_wallpaper', 'custom.save',
   };
 
   Future<Map<String, dynamic>> library(String route, Map<String, dynamic> params) {
     if (!Platform.isLinux || !libraryRoutes.contains(route)) throw RouteError('unknown_route', route);
+    if (route == 'slideshow') return _slideshow(params);
+    if (route == 'looks.set') {
+      return _call(route, {'slug': params['slug'], 'look': params['look']});
+    }
     if (route == 'custom.save') {
       return _call(route, {for (final k in ['name', 'colors', 'wallpaper']) k: params[k]});
     }
     return _call(route, params);
+  }
+
+  Future<Map<String, dynamic>> _slideshow(Map<String, dynamic> params) async {
+    final result = params.containsKey('minutes')
+        ? await _call('settings.set', {'key': 'slideshow_minutes', 'value': params['minutes']})
+        : await _call('settings.get', {});
+    return {'minutes': result['settings']['slideshow_minutes']};
   }
 
   static final slugRe = RegExp(r'^[A-Za-z0-9_][A-Za-z0-9._+-]*$');
